@@ -70,6 +70,11 @@ jobs:
             tag=""
             version="0.0.0-dev.${GITHUB_RUN_NUMBER}"
           fi
+          # Fail before the matrix spends its minutes: the release job needs this section for its notes.
+          if [ -n "$tag" ] && ! build/changelog-section.sh "$version" CHANGELOG.md > /dev/null; then
+            echo "::error::CHANGELOG.md has no [$version] section"
+            exit 1
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "VERSION=$version" >> "$GITHUB_ENV"
@@ -86,6 +91,14 @@ jobs:
           -p:DebugType=embedded -p:Version="$VERSION"
           -o dist
 
+      # The binary bundles the runtime, so its notices travel with it, in the version that was bundled.
+      - name: Copy the .NET runtime notices
+        shell: bash
+        run: |
+          notices=(~/.nuget/packages/microsoft.netcore.app.runtime."${RID}"/*/THIRD-PARTY-NOTICES.TXT)
+          [ "${#notices[@]}" -eq 1 ] || { echo "::error::expected one runtime pack, found: ${notices[*]}"; exit 1; }
+          cp "${notices[0]}" dist/dotnet-THIRD-PARTY-NOTICES.TXT
+
       - name: Smoke-test the binary
         if: matrix.smoke
         shell: bash
@@ -98,7 +111,8 @@ jobs:
         if: runner.os != 'Windows'
         shell: bash
         run: |
-          tar -czf "ody-$RID.tar.gz" -C dist ody -C .. LICENSE THIRD-PARTY-NOTICES.md
+          # The second -C steps back from dist/ to the repo root for the license files.
+          tar -czf "ody-$RID.tar.gz" -C dist ody dotnet-THIRD-PARTY-NOTICES.TXT -C .. LICENSE THIRD-PARTY-NOTICES.md
           if command -v sha256sum > /dev/null; then
             sha256sum "ody-$RID.tar.gz" > "ody-$RID.tar.gz.sha256"
           else
@@ -109,7 +123,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          Compress-Archive -Path dist\ody.exe, LICENSE, THIRD-PARTY-NOTICES.md -DestinationPath "ody-$env:RID.zip"
+          Compress-Archive -Path dist\ody.exe, dist\dotnet-THIRD-PARTY-NOTICES.TXT, LICENSE, THIRD-PARTY-NOTICES.md -DestinationPath "ody-$env:RID.zip"
           $hash = (Get-FileHash "ody-$env:RID.zip" -Algorithm SHA256).Hash.ToLower()
           "$($hash)  ody-$env:RID.zip" | Out-File -Encoding ascii -NoNewline "ody-$env:RID.zip.sha256"
 
@@ -150,6 +164,10 @@ jobs:
     env:
       VERSION: ${{ needs.build.outputs.version }}
       TAG: ${{ needs.build.outputs.tag }}
+      # A step's `if` cannot see its own `env`, so the gates live here; the secrets stay in their steps.
+      HAS_NUGET_API_KEY: ${{ secrets.NUGET_API_KEY != '' }}
+      HAS_HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN != '' }}
+      HAS_NPM_TOKEN: ${{ secrets.NPM_TOKEN != '' }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -163,7 +181,7 @@ jobs:
           cat >> notes.md <<'EOF'
 
           Install with the scripts, a package manager or the archives below: see the [README](https://github.com/odyscan/ody#readme).
-          Check that an archive came from this repo's release workflow with `gh attestation verify <archive> --repo odyscan/ody`.
+          Check that an archive came from this repo's release workflow with `gh attestation verify <archive> --repo odyscan/ody --signer-workflow odyscan/ody/.github/workflows/release.yml`.
           EOF
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -255,7 +273,7 @@ jobs:
       # documented no-op. A duplicate version fails loudly: NuGet versions are
       # immutable, and re-publishing a moved tag must not keep old bits silently.
       - name: Push dotnet tool to nuget.org
-        if: env.NUGET_API_KEY != ''
+        if: env.HAS_NUGET_API_KEY == 'true'
         env:
           NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
         shell: bash
@@ -269,7 +287,7 @@ jobs:
       # exist; the checklist lives in distribution/<channel>/README.md.
 
       - name: Push formula to the Homebrew tap
-        if: env.HOMEBREW_TAP_TOKEN != ''
+        if: env.HAS_HOMEBREW_TAP_TOKEN == 'true'
         env:
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
@@ -285,7 +303,7 @@ jobs:
           gh api "${args[@]}"
 
       - name: Publish @odyscan/ody to npm
-        if: env.NPM_TOKEN != ''
+        if: env.HAS_NPM_TOKEN == 'true'
         env:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         shell: bash
@@ -318,15 +336,17 @@ jobs:
     env:
       VERSION: ${{ needs.build.outputs.version }}
       TAG: ${{ needs.build.outputs.tag }}
+      HAS_WINGET_TOKEN: ${{ secrets.WINGET_TOKEN != '' }}
 
     steps:
       # Pinned by full commit SHA — the v2 tag is mutable third-party code that
       # holds an org token.
       - name: Update the WinGet manifest
-        if: env.WINGET_TOKEN != ''
+        if: env.HAS_WINGET_TOKEN == 'true'
         env:
           WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
-        uses: vedantmgoyal9/winget-releaser@4ffc7888bffd451b357355dc214d43bb9f23917e # v2
+        # The action publishes only a moving v2 tag, so the pin names a commit date instead of a version.
+        uses: vedantmgoyal9/winget-releaser@4ffc7888bffd451b357355dc214d43bb9f23917e # main, 2024-11-27
         with:
           identifier: odyscan.ody
           version: ${{ env.VERSION }}

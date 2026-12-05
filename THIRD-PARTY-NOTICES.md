@@ -10,13 +10,13 @@ keeps its own license. This file goes in every release archive.
 | OpenTelemetry .NET | Apache-2.0 | Copyright The OpenTelemetry Authors | https://github.com/open-telemetry/opentelemetry-dotnet |
 | SQLitePCLRaw | Apache-2.0 | Copyright 2014-2025 SourceGear, LLC | https://github.com/ericsink/SQLitePCL.raw |
 | SQLite | Public domain | | https://sqlite.org/copyright.html |
-| Spectre.Console | MIT | Copyright (c) Patrik Svensson, Phil Scott, Nils Andresen, Cédric Luthi | https://github.com/spectreconsole/spectre.console |
+| Spectre.Console, Spectre.Console.Ansi | MIT | Copyright (c) Patrik Svensson, Phil Scott, Nils Andresen, Cédric Luthi | https://github.com/spectreconsole/spectre.console |
 | YamlDotNet | MIT | Copyright (c) Antoine Aubry and contributors | https://github.com/aaubry/YamlDotNet |
 | TextCopy | MIT | Copyright (c) 2018 Simon Cropp | https://github.com/CopyText/TextCopy |
 | PrettyPrompt | MPL-2.0 | The PrettyPrompt contributors | https://github.com/waf/PrettyPrompt |
 
-The .NET runtime lists the third-party code it includes in its own
-[THIRD-PARTY-NOTICES](https://github.com/dotnet/runtime/blob/main/THIRD-PARTY-NOTICES.TXT).
+The .NET runtime lists the third-party code it includes in its own notices file. Every release archive
+carries the copy that matches the bundled runtime, as `dotnet-THIRD-PARTY-NOTICES.TXT`.
 
 ## PrettyPrompt (MPL-2.0)
 
