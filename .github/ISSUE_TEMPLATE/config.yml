@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or help
+    url: https://github.com/odyscan/ody/discussions
+    about: Ask how to use ody, or share an idea before it becomes an issue.
+  - name: Security problem
+    url: https://github.com/odyscan/ody/security/policy
+    about: Report a vulnerability in private. Do not open a public issue.

@@ -1,0 +1,10 @@
+# Finding NuGet and npm updates is what ody does, so we run it on this repo. Dependabot covers Actions only.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
