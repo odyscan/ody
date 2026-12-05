@@ -17,4 +17,4 @@ into `main` and ship in the next release. A version table will replace this sect
 
 `ody` is built to be safe to point at a repository you have not read and do not trust. That promise,
 the boundary that keeps it, and the risks it leaves open on purpose are described in
-[the security section of the README](README.md#security).
+[the security model](docs/security.md).
