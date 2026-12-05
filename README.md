@@ -108,7 +108,8 @@ Every release archive has a signed build attestation, which proves this repo's r
 To check an archive you downloaded yourself:
 
 ```bash
-gh attestation verify ody-linux-x64.tar.gz --repo odyscan/ody
+gh attestation verify ody-linux-x64.tar.gz --repo odyscan/ody \
+  --signer-workflow odyscan/ody/.github/workflows/release.yml
 ```
 
 ## ⚙️ How it works
