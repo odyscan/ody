@@ -3,8 +3,6 @@
 # default is listed here as off; Sonar's categories hold spaces, which a config key cannot, so rules
 # cannot be turned off by category. A Sonar version bump means regenerating this list from the new
 # package, or the rules it adds are on.
-#
-# Each build root carries a copy of this file and of its SonarLint.xml files; keep the copies identical.
 is_global = true
 
 dotnet_diagnostic.S107.severity = warning
