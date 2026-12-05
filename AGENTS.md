@@ -3,6 +3,11 @@
 `ody` finds changes in a repository's NuGet and npm dependencies and writes one markdown change report per
 upgrade. [`README.md`](README.md) covers what it does and how to use it.
 
+- **Before writing, changing or reviewing code**, read [`CODING_STANDARDS.md`](CODING_STANDARDS.md). It
+  holds every coding and test rule; the list under Code below is only the short form.
+- **Before opening a PR**, read [`CONTRIBUTING.md`](CONTRIBUTING.md): which changes need an agreed issue
+  first, and what the PR must pass.
+
 ## Build and test
 
 ```bash
