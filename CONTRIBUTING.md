@@ -13,12 +13,13 @@ written is in [`CODING_STANDARDS.md`](CODING_STANDARDS.md).
 
 ## What pull requests we take
 
-- **Bug fixes, tests and docs**: welcome anywhere in the repo. Open the PR directly.
+- **Bug fixes and tests in `Odyssey.OpenCli`, and docs**: welcome. Open the PR directly.
 - **New features, new commands or options, and new ecosystems**: open an issue first and wait until a
   maintainer agrees to it. A PR without one may be closed with a link back here.
-- **Changes to public types** in `Odyssey.Abstractions`, `Odyssey.NuGet`, `Odyssey.Npm`,
-  `Odyssey.Orchestration` or `Odyssey.Reporting`: issue first too. Code outside this repo builds on these
-  projects, so a change there needs more care than it looks.
+- **Any change to the shared projects**: `Odyssey.Abstractions`, `Odyssey.ConsoleUi`, `Odyssey.NuGet`,
+  `Odyssey.Npm`, `Odyssey.Orchestration`, `Odyssey.Reporting` and the `Odyssey.Tests.Common*` projects.
+  Issue first, bug fixes included. Code outside this repo builds on these projects, so a change there
+  needs more care than it looks.
 
 Keep each PR to one change. A small PR gets reviewed sooner.
 
