@@ -1,0 +1,29 @@
+{
+  "name": "@odyscan/ody",
+  "version": "0.0.0-dev",
+  "description": "Local-first dependency change detection for NuGet and npm — npm distribution channel for the ody binary",
+  "license": "Apache-2.0",
+  "keywords": ["dependency", "changelog", "nuget", "npm", "cli", "odyssey"],
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/odyscan/ody.git",
+    "directory": "distribution/npm"
+  },
+  "homepage": "https://github.com/odyscan/ody",
+  "bin": {
+    "ody": "lib/ody.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "lib/",
+    "install.js",
+    "README.md"
+  ],
+  "scripts": {
+    "postinstall": "node install.js",
+    "test": "node --test test/*.test.mjs"
+  }
+}

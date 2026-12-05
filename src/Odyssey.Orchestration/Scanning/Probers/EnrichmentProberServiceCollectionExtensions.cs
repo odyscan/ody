@@ -1,0 +1,43 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Odyssey.Abstractions.Security.CredentialTrust;
+using Odyssey.Abstractions.Security.NetworkTrust;
+using Odyssey.Abstractions.Scanner;
+
+namespace Odyssey.Orchestration.Scanning.Probers;
+
+internal static class EnrichmentProberServiceCollectionExtensions
+{
+    extension(IServiceCollection services)
+    {
+        /// <summary>
+        /// Registers the prober, its HttpClient, options and address guard. Both scanning and discovery call
+        /// this, so it is safe to call more than once.
+        /// </summary>
+        public IServiceCollection AddEnrichmentProber()
+        {
+            services.AddHttpClient(EnrichmentSourceProber.HttpClientName, client =>
+            {
+                client.DefaultRequestHeaders.UserAgent.Clear();
+                client.DefaultRequestHeaders.Add("User-Agent", "Odyssey-EnrichmentProber");
+                client.Timeout = TimeSpan.FromSeconds(10);
+            })
+            .AddCredentialSafeRedirects(HostNamedBy.Feed);
+
+            services.AddPublicAddressGuard();
+
+            services.AddOptions<EnrichmentProberOptions>();
+
+            services.TryAddSingleton<IEnrichmentSourceProber>(sp => new EnrichmentSourceProber(
+                sp.GetRequiredService<IHttpClientFactory>(),
+                sp.GetRequiredService<IOptions<EnrichmentProberOptions>>(),
+                sp.GetRequiredService<ILogger<EnrichmentSourceProber>>(),
+                sp.GetRequiredService<IPublicAddressGuard>(),
+                sp.ResolveTenancy()));
+
+            return services;
+        }
+    }
+}

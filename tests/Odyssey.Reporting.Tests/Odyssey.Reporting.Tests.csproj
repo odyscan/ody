@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="TUnit" />
+    <PackageReference Include="TUnit.Assertions" />
+    <PackageReference Include="NSubstitute" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Odyssey.Reporting\Odyssey.Reporting.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Not just *.md: the bare dialect's own filenames are conventionally .txt, and so are its fixtures. -->
+    <None Update="Fixtures\Changelogs\*.*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

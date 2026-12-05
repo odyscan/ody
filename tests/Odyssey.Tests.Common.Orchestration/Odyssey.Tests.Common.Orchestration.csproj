@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Shared test-support library, not a test project itself (no test runner). -->
+    <IsTestProject>false</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Separate from Odyssey.Tests.Common so the eight projects that only want the Abstractions-level
+         fakes don't compile against an engine. Everything here needs Odyssey.Orchestration. -->
+    <ProjectReference Include="..\..\src\Odyssey.Orchestration\Odyssey.Orchestration.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,17 @@
+<Project>
+  <!-- Chain to the repo's root Directory.Build.props -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <!-- The test size limits, one notch above production's. -->
+    <SonarLintFile>$(MSBuildThisFileDirectory)SonarLint.xml</SonarLintFile>
+    <!-- Tests don't need XML doc comments -->
+    <NoWarn>$(NoWarn);1591</NoWarn>
+    <!-- Exit 8 is "Zero tests ran", which a category-filtered run legitimately produces in some
+         assemblies. Waived here for that run only: ci.yml runs this solution unfiltered and
+         blanks this property, so an assembly that stopped producing tests still fails CI. -->
+    <TestingPlatformCommandLineArguments>--ignore-exit-code 8</TestingPlatformCommandLineArguments>
+  </PropertyGroup>
+</Project>

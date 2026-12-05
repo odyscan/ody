@@ -1,0 +1,89 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
+using Odyssey.Abstractions;
+using Odyssey.OpenCli.Reporting;
+using Odyssey.OpenCli.Store;
+
+namespace Odyssey.OpenCli.Commands.Report;
+
+/// <summary>The JSON envelope every change-report command writes, so their shapes can't drift apart.</summary>
+internal static class ReportEnvelopeJsonWriter
+{
+    public static void Write(
+        TextWriter output,
+        string commandLabel,
+        string repositoryPath,
+        IReadOnlyList<ChangeReportRecord> reports,
+        bool pretty,
+        bool includeMarkdown,
+        bool includeSummary) =>
+        Write(output, Build(commandLabel, repositoryPath, reports, includeMarkdown, includeSummary), pretty);
+
+    /// <summary>The envelope, for a command that adds fields of its own before writing it.</summary>
+    public static JsonObject Build(
+        string commandLabel,
+        string repositoryPath,
+        IReadOnlyList<ChangeReportRecord> reports,
+        bool includeMarkdown,
+        bool includeSummary)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(commandLabel);
+        ArgumentException.ThrowIfNullOrWhiteSpace(repositoryPath);
+        ArgumentNullException.ThrowIfNull(reports);
+
+        var items = new JsonArray();
+        foreach (var report in reports)
+        {
+            var item = Row(report);
+            if (includeMarkdown)
+            {
+                item["markdown"] = report.ToMarkdown();
+            }
+            items.Add(item);
+        }
+
+        var root = new JsonObject
+        {
+            ["command"] = commandLabel,
+            ["path"] = repositoryPath,
+            ["reports"] = items,
+        };
+
+        if (includeSummary)
+        {
+            root["summary"] = new JsonObject
+            {
+                ["total"] = reports.Count,
+                ["suppressed"] = reports.Count(r => r.IsSuppressed),
+            };
+        }
+
+        return root;
+    }
+
+    public static void Write(TextWriter output, JsonObject envelope, bool pretty)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+        ArgumentNullException.ThrowIfNull(envelope);
+
+        output.WriteLine(envelope.ToJsonString(pretty ? CliBootstrapper.PrettyJson : CliBootstrapper.CompactJson));
+        output.Flush();
+    }
+
+    /// <summary>
+    /// One report as JSON. <c>registryStanding</c> is empty on a report that grades a version change rather than
+    /// the current version; <c>transitive</c> means resolved by the lock files but declared by no manifest.
+    /// </summary>
+    private static JsonObject Row(ChangeReportRecord report) => new()
+    {
+        ["ecosystem"] = report.Ecosystem,
+        ["package"] = report.Identifier,
+        ["fromVersion"] = report.FromVersion,
+        ["toVersion"] = report.ToVersion,
+        ["severity"] = report.Severity,
+        ["status"] = report.Status,
+        ["registryStanding"] = report.Content.Standing?.Word ?? string.Empty,
+        ["transitive"] = report.IsTransitive,
+        ["generatedAt"] = report.GeneratedAt.ToString("o", CultureInfo.InvariantCulture),
+    };
+}

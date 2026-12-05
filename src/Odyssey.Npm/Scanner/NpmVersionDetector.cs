@@ -1,0 +1,225 @@
+﻿using System.Diagnostics;
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Odyssey.Abstractions;
+using Odyssey.Abstractions.Scanner;
+using Odyssey.Abstractions.Versioning;
+
+namespace Odyssey.Npm.Scanner;
+
+/// <summary>Detects an npm package's versions from its registry packument.</summary>
+/// <remarks>
+/// With no <see cref="ScanContext.AfterVersion"/>, it reads the full packument and returns every version. With one, it
+/// reads the much smaller abbreviated packument: versions semver-above it are new, and only they get a version document
+/// fetched. Dates need the full packument, so it is fetched once, and only when something needs a date.
+/// </remarks>
+internal sealed partial class NpmVersionDetector(
+    NpmRegistryClient registryClient,
+    ILogger<NpmVersionDetector> logger,
+    IOptions<NpmScannerOptions> options) : IVersionDetector
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    };
+
+    public async Task<VersionDetection> DetectVersionsAsync(
+        SourceDescriptor source,
+        ScanContext context,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(source.PackageId))
+        {
+            logger.LogWarning(
+                "Skipping the npm version check for source '{Url}': PackageId is not set.",
+                source.SafeUrl);
+            return VersionDetection.None;
+        }
+
+        using var activity = NpmTelemetry.Source.StartActivity(NpmTelemetry.DetectSpanName);
+        activity?.SetTag("integration.name", context.IntegrationName);
+        activity?.SetTag("package.name", source.PackageId);
+        activity?.SetTag("registry.url", source.SafeUrl);
+        activity?.SetTag("scan.type", context.AfterVersion is null ? "initial" : "incremental");
+        activity?.SetTag("prerelease.included", context.IncludePrerelease);
+
+        try
+        {
+            logger.LogDebug(
+                "Detecting npm versions for package '{PackageId}' from '{RegistryUrl}' (afterVersion='{AfterVersion}')",
+                source.PackageId, source.SafeUrl, context.AfterVersion ?? "none");
+
+            var results = context.AfterVersion is null
+                ? await RunInitialScanAsync(source, context, cancellationToken)
+                : await RunIncrementalScanAsync(source, context, cancellationToken);
+
+            activity?.SetTag("version.count", results.Versions.Count);
+            activity?.SetTag("versions.enumerated", results.Enumerated);
+            if (results.Versions.Count > 0)
+                activity?.SetTag("version.detected", results.Versions[^1].Version);
+
+            return results;
+        }
+        catch (Exception ex)
+        {
+            activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
+            throw;
+        }
+    }
+
+    private async Task<VersionDetection> RunInitialScanAsync(
+        SourceDescriptor source,
+        ScanContext context,
+        CancellationToken cancellationToken)
+    {
+        var packument = await registryClient.GetFullPackumentAsync(
+            source.Url, source.PackageId!, source.Credential, cancellationToken);
+
+        if (packument?.Versions is null || packument.Versions.Count == 0)
+        {
+            logger.LogDebug(
+                "No versions found for '{PackageId}' at '{RegistryUrl}' (initial scan).",
+                source.PackageId, source.SafeUrl);
+
+            return VersionDetection.None;
+        }
+
+        var results = new List<VersionInfo>(packument.Versions.Count);
+        var dropped = false;
+
+        foreach (var version in packument.Versions.Keys)
+        {
+            if (!context.IncludePrerelease && VersionNormalizer.IsPrerelease(version))
+                continue;
+
+            if (packument.ReadVersion(version, logger) is not { } doc)
+            {
+                dropped = true;
+                continue;
+            }
+
+            var publishedAt = ParseTimestamp(packument.Time, version);
+            var meta = NpmVersionMetadata.From(doc);
+            results.Add(new VersionInfo(version, publishedAt, SerializeMetadata(meta)));
+        }
+
+        logger.LogInformation(
+            "Initial scan detected {Count} npm versions for '{PackageId}' (prereleases {Prerelease}).",
+            results.Count, source.PackageId, context.IncludePrerelease ? "included" : "excluded");
+
+        return new VersionDetection(results, Enumerated: context.IncludePrerelease && !dropped);
+    }
+
+    private async Task<(string Version, NpmVersionDocument? Doc, bool Error)[]> FetchVersionDocumentsAsync(
+        SourceDescriptor source,
+        IEnumerable<string> versions,
+        IReadOnlySet<string> awaited,
+        CancellationToken cancellationToken)
+    {
+        using var semaphore = new SemaphoreSlim(options.Value.MaxConcurrentRequests);
+        return await Task.WhenAll(versions.Select(async version =>
+        {
+            await semaphore.WaitAsync(cancellationToken);
+            try
+            {
+                return await registryClient.GetVersionMetadataAsync(
+                    source.Url, source.PackageId!, version, source.Credential, cancellationToken)
+                    is { } doc
+                    ? (version, doc, error: false)
+                    : (version, doc: null, error: true);
+            }
+            catch (Exception ex) when (awaited.Contains(version) && ex.IsFailureNotCancellation(cancellationToken))
+            {
+                logger.LogWarning(ex,
+                    "Version metadata for '{PackageId}@{Version}' could not be read; its restatement will have less detail.",
+                    source.PackageId, version);
+                return (version, doc: null, error: true);
+            }
+            catch (JsonException ex)
+            {
+                logger.LogWarning(ex,
+                    "Version metadata for '{PackageId}@{Version}' could not be read; skipping it.",
+                    source.PackageId, version);
+                return (version, doc: null, error: true);
+            }
+            finally
+            {
+                semaphore.Release();
+            }
+        }));
+    }
+
+    private static string SerializeDeprecation(string? deprecated) =>
+        JsonSerializer.Serialize(
+            new NpmDeprecationWrapper(
+                new NpmDeprecationDto(
+                    IsDeprecated: !string.IsNullOrEmpty(deprecated),
+                    DeprecationMessage: string.IsNullOrEmpty(deprecated)
+                        ? null
+                        : deprecated.Truncated(MetadataBounds.MaxDeprecationMessageLength)),
+                RegistryStandingBag.OfferedNode),
+            JsonOptions);
+
+    private async Task<Dictionary<string, string>?> ReadPublishTimesAsync(
+        SourceDescriptor source,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (await registryClient.GetPublishTimesAsync(
+                    source.Url, source.PackageId!, source.Credential, cancellationToken) is { } time)
+            {
+                return time;
+            }
+
+            logger.LogWarning(
+                "The full packument for '{PackageId}' has no publish dates; its new versions get no date.",
+                source.PackageId);
+        }
+        catch (Exception ex) when (ex.IsFailureNotCancellation(cancellationToken))
+        {
+            logger.LogWarning(ex,
+                "The full packument for '{PackageId}' could not be read; its new versions get no date.",
+                source.PackageId);
+        }
+
+        return null;
+    }
+
+    private static DateTime? ParseTimestamp(Dictionary<string, string>? timeMap, string version)
+    {
+        if (timeMap is null || !timeMap.TryGetValue(version, out var raw))
+            return null;
+
+        return TryParseTimestamp(raw, out var parsed) ? parsed : null;
+    }
+
+    private static bool TryParseTimestamp(string raw, out DateTime result)
+    {
+        return DateTime.TryParse(raw, null,
+            DateTimeStyles.AdjustToUniversal |
+            DateTimeStyles.AssumeUniversal,
+            out result);
+    }
+
+    private static string SerializeMetadata(NpmVersionMetadata meta)
+    {
+        return JsonSerializer.Serialize(
+            new NpmMetadataWrapper(meta.Bounded(), RegistryStandingBag.OfferedNode), JsonOptions);
+    }
+
+    private sealed record NpmMetadataWrapper(
+        [property: JsonPropertyName(NpmEcosystem.Key)] NpmVersionMetadata Npm,
+        [property: JsonPropertyName(RegistryStandingBag.Namespace)] RegistryStandingBag.Node Odyssey);
+
+    private sealed record NpmDeprecationWrapper(
+        [property: JsonPropertyName(NpmEcosystem.Key)] NpmDeprecationDto Npm,
+        [property: JsonPropertyName(RegistryStandingBag.Namespace)] RegistryStandingBag.Node Odyssey);
+
+    private sealed record NpmDeprecationDto(
+        [property: JsonPropertyName(NpmVersionMetadataBag.IsDeprecatedKey)] bool IsDeprecated,
+        [property: JsonPropertyName(NpmVersionMetadataBag.DeprecationMessageKey)] string? DeprecationMessage);
+}

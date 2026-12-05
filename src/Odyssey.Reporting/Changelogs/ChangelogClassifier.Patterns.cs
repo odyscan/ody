@@ -1,0 +1,137 @@
+using System.Text.RegularExpressions;
+
+namespace Odyssey.Reporting.Changelogs;
+
+internal static partial class ChangelogClassifier
+{
+    /// <summary>
+    /// Changelog bodies are third-party input, so every pattern here runs with a timeout. It matches the
+    /// enricher that fetched the text.
+    /// </summary>
+    private const int MatchTimeoutMs = 1000;
+
+    private const string ListItemPrefix = @"(?:[-*+]\s+|\d+[.)]\s+)";
+
+    /// <summary>Bold or italic emphasis, which changelogs wrap their labels in.</summary>
+    private const string Emphasis = @"(?:\*\*|__)?";
+
+    /// <summary>
+    /// A category label opening a bullet, optionally emphasised: <c>* Change - Removed …</c>. At most two
+    /// words before the dash, or the rule turns into "a category word somewhere left of a dash".
+    /// </summary>
+    private const string CategoryLabel =
+        @"(?<label>[\p{L}][\p{L}\p{N}']*(?:\s+[\p{L}\p{N}']+)?)"
+        + Emphasis
+        + @"\s+[-–—]\s+";
+
+    /// <summary>Verbs that count in any document, past tense so they describe what a release did.</summary>
+    private const string PastVerbs = "Added|New|Introduced|Implemented|Removed|Dropped|Deprecated|Obsoleted";
+
+    /// <summary>
+    /// Present-tense forms, which count only in a bare entry list. Elsewhere "Remove the old key" is as
+    /// likely to be an instruction to the reader as a description of the release.
+    /// </summary>
+    private const string PresentVerbs =
+        "Adds?|Introduces?|Implements?|Removes?|Drops?|Deprecates?|Obsoletes?";
+
+    [GeneratedRegex(
+        @"^(?<hashes>#{1,6})\s+(?<text>.+)$",
+        RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: MatchTimeoutMs)]
+    private static partial Regex HeadingRegex();
+
+    [GeneratedRegex(@"^(?:```|~~~)", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: MatchTimeoutMs)]
+    private static partial Regex CodeFenceRegex();
+
+    [GeneratedRegex(@"[\p{L}\p{N}']+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: MatchTimeoutMs)]
+    private static partial Regex FirstWordRegex();
+
+    [GeneratedRegex("^" + ListItemPrefix, RegexOptions.CultureInvariant, matchTimeoutMilliseconds: MatchTimeoutMs)]
+    private static partial Regex ListItemRegex();
+
+    /// <summary>
+    /// A break announcement opening its line: <c>**[BREAKING]**</c> or <c>BREAKING CHANGE:</c>. Only the
+    /// position makes it a marker, so "contains no breaking change" and a "[Breaking Changes](#…)" link
+    /// don't match, and neither does "Breaking changes: none".
+    /// </summary>
+    [GeneratedRegex(
+        "^" + ListItemPrefix + "?" + Emphasis + @"(?:\[\s*BREAKING(?:[ -]CHANGES?)?\s*\]"
+        + "|" + @"BREAKING(?:[ -]CHANGES?)?" + Emphasis + @"\s*:(?!\s*(?:none|nothing|n/?a)\b))",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: MatchTimeoutMs)]
+    private static partial Regex BreakingMarkerRegex();
+
+    /// <summary>
+    /// An instruction to the consumer, opening its line, so "No manual intervention is required" doesn't
+    /// match. Bare <c>upgrade</c> / <c>migrate</c> are left out: "Upgraded the bundled zlib" is no step.
+    /// </summary>
+    [GeneratedRegex(
+        "^" + ListItemPrefix + "?" + Emphasis + @"(?:action required|manual intervention|you must|to migrate)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: MatchTimeoutMs)]
+    private static partial Regex ImperativeRegex();
+
+    /// <summary>
+    /// A category verb opening the bullet, or opening the sentence after a category label. The list
+    /// marker is required ("Removed APIs are documented in the guide" is a sentence), and so is text after
+    /// the verb, which keeps a bare <c>**Removed**</c> pseudo-heading out.
+    /// </summary>
+    [GeneratedRegex(
+        "^" + ListItemPrefix + "(?:" + Emphasis + CategoryLabel + ")?" + Emphasis
+        + "(?<verb>" + PastVerbs + @")\b(?![*_\s]*$)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: MatchTimeoutMs)]
+    private static partial Regex VerbPositionRegex();
+
+    /// <summary>
+    /// The verb rule inside a bare entry list: every line there is already an entry, so the marker is
+    /// optional and the present tense counts too.
+    /// </summary>
+    [GeneratedRegex(
+        "^" + ListItemPrefix + "?" + Emphasis
+        + "(?<verb>" + PastVerbs + "|" + PresentVerbs + @")\b(?![*_\s]*$)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: MatchTimeoutMs)]
+    private static partial Regex BareEntryVerbRegex();
+
+    /// <summary>
+    /// A category label opening a bullet, matched on its own so the label can name the category
+    /// (<c>* Fix - …</c>).
+    /// </summary>
+    [GeneratedRegex(
+        "^" + ListItemPrefix + Emphasis + CategoryLabel,
+        RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: MatchTimeoutMs)]
+    private static partial Regex LabelledEntryRegex();
+
+    /// <summary>
+    /// A bullet that is only a label of one or two words and a colon (<c>- **Breaking:**</c>). It is not an
+    /// entry: it names the section of the items under it.
+    /// </summary>
+    [GeneratedRegex(
+        "^" + ListItemPrefix + Emphasis + @"(?<label>[\p{L}][\p{L}\p{N}']*(?:[ -][\p{L}\p{N}']+)?)"
+        + Emphasis + @"\s*:\s*" + Emphasis + "$",
+        RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: MatchTimeoutMs)]
+    private static partial Regex LabelBulletRegex();
+
+    /// <summary>GitHub's "New Contributors" heading, after any emoji the first-word read also skips.</summary>
+    [GeneratedRegex(
+        @"^[^\p{L}\p{N}']*new\s+contributors?\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: MatchTimeoutMs)]
+    private static partial Regex NewContributorsRegex();
+
+    /// <summary>
+    /// A release opening a line by itself: the line ends after the version or goes on with punctuation, so
+    /// <c>2.5x faster startup</c> and <c>1.2.3 was skipped</c> are prose. Must accept the same forms as
+    /// <c>GitHubChangelogEnricher</c>'s <c>VersionHeaderRegex</c> and <c>ReleaseSeparators</c>, or a bare
+    /// section the enricher hands over is left unclassified.
+    /// </summary>
+    [GeneratedRegex(@"^\[?v?\d+(?:\.\d+)+\S*\s*(?:[-–—(:,\[]|$)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: MatchTimeoutMs)]
+    private static partial Regex BareReleaseLineRegex();
+
+    /// <summary>A conventional-commit prefix, the shape GitHub's auto-generated release notes use.</summary>
+    [GeneratedRegex(
+        "^" + ListItemPrefix + @"?(?<type>[A-Za-z]+)(?:\([^)]*\))?(?<bang>!)?:\s",
+        RegexOptions.CultureInvariant, matchTimeoutMilliseconds: MatchTimeoutMs)]
+    private static partial Regex ConventionalPrefixRegex();
+}

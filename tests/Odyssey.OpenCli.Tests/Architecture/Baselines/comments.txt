@@ -1,0 +1,3 @@
+# Files with // or /* */ comments, with how many comment lines. XML docs, #pragma reasons and the
+# one-line markers in CommentRatchetTests.Markers do not count. A count may only go down: delete a comment,
+# then lower its count or delete its line. build/checks.sh fails a count that rose.

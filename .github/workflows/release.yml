@@ -1,0 +1,317 @@
+name: release
+
+# Packages and publishes the `ody` CLI.
+#
+# Triggers:
+#   - push of a `v<version>` tag → build all RIDs, smoke-test, create the GitHub release with per-RID archives +
+#     SHA-256 checksums, push the dotnet tool and the package-manager channels.
+#   - workflow_dispatch → build + smoke only (dry run; no release, no uploads), regardless of the ref it is
+#     dispatched on.
+#
+# Hardening note: tag/ref-derived values never enter run: scripts via ${{ }}
+# interpolation; they flow through GITHUB_ENV / job outputs into quoted shell
+# variables only.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch: {}
+
+env:
+  RELEASE_TAG_PREFIX: v
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+
+permissions:
+  contents: read # release publishing escalates to write at the job level
+
+jobs:
+  build:
+    name: ody ${{ matrix.rid }}
+    runs-on: ${{ matrix.os }}
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # smoke: run the produced binary on this runner. osx-x64 and win-arm64 are
+        # cross-compiled (no matching GitHub runner / no Rosetta guarantee), so the
+        # binary is built but not executed there.
+        include:
+          - { rid: win-x64,     os: windows-latest,   smoke: true }
+          - { rid: win-arm64,   os: windows-latest,   smoke: false }
+          - { rid: linux-x64,   os: ubuntu-latest,    smoke: true }
+          - { rid: linux-arm64, os: ubuntu-24.04-arm, smoke: true }
+          - { rid: osx-x64,     os: macos-latest,     smoke: false }
+          - { rid: osx-arm64,   os: macos-latest,     smoke: true }
+
+    env:
+      RID: ${{ matrix.rid }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Resolve version from tag
+        id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/"$RELEASE_TAG_PREFIX"* ]]; then
+            tag="${GITHUB_REF#refs/tags/}"
+            version="${tag#"$RELEASE_TAG_PREFIX"}"
+          else
+            tag=""
+            version="0.0.0-dev.${GITHUB_RUN_NUMBER}"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      # Self-contained single-file (not Native AOT): Microsoft.Data.Sqlite and
+      # PrettyPrompt are not AOT/trim-verified.
+      # IncludeNativeLibrariesForSelfExtract bundles e_sqlite3 into the one file.
+      - name: Publish single-file binary
+        shell: bash
+        run: >
+          dotnet publish src/Odyssey.OpenCli/Odyssey.OpenCli.csproj
+          -c Release -r "$RID" --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:DebugType=embedded -p:Version="$VERSION"
+          -o dist
+
+      - name: Smoke-test the binary
+        if: matrix.smoke
+        shell: bash
+        run: |
+          ./dist/ody --version | grep -qF "$VERSION"
+          ./dist/ody --help > /dev/null
+          echo "smoke ok: $RID ($VERSION)"
+
+      - name: Archive + checksum (unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          tar -czf "ody-$RID.tar.gz" -C dist ody
+          if command -v sha256sum > /dev/null; then
+            sha256sum "ody-$RID.tar.gz" > "ody-$RID.tar.gz.sha256"
+          else
+            shasum -a 256 "ody-$RID.tar.gz" > "ody-$RID.tar.gz.sha256"
+          fi
+
+      - name: Archive + checksum (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Compress-Archive -Path dist\ody.exe -DestinationPath "ody-$env:RID.zip"
+          $hash = (Get-FileHash "ody-$env:RID.zip" -Algorithm SHA256).Hash.ToLower()
+          "$($hash)  ody-$env:RID.zip" | Out-File -Encoding ascii -NoNewline "ody-$env:RID.zip.sha256"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ody-${{ matrix.rid }}
+          path: ody-${{ matrix.rid }}.*
+          if-no-files-found: error
+
+      # RID-agnostic: pack the dotnet tool once, on the linux-x64 leg, instead of
+      # recompiling from source in the release job.
+      - name: Pack dotnet tool
+        if: matrix.rid == 'linux-x64'
+        shell: bash
+        run: >
+          dotnet pack src/Odyssey.OpenCli/Odyssey.OpenCli.csproj
+          -c Release -p:Version="$VERSION" -o pkg
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.rid == 'linux-x64'
+        with:
+          name: ody-nupkg
+          path: pkg/*.nupkg
+          if-no-files-found: error
+
+  release:
+    name: Create release
+    needs: build
+    # Push-tag only: a workflow_dispatch run on a tag ref must stay a dry run.
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write # creating the GitHub release and uploading assets
+
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      TAG: ${{ needs.build.outputs.tag }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Verify the artifact set matches the distribution contract
+        # The asset names (ody-{os}-{arch}.{tar.gz|zip}) are the contract shared
+        # with every channel consumer — install.sh / install.ps1, the Homebrew
+        # formula, the npm downloader, winget, mise; the canonical checklist is
+        # distribution/README.md. Fail at release time, not at install
+        # time, if a matrix change breaks it.
+        shell: bash
+        run: |
+          expected="ody-linux-x64.tar.gz ody-linux-arm64.tar.gz ody-osx-x64.tar.gz ody-osx-arm64.tar.gz ody-win-x64.zip ody-win-arm64.zip"
+          for asset in $expected; do
+            [ -f "dist/$asset" ] || { echo "::error::missing release asset $asset"; exit 1; }
+            [ -f "dist/$asset.sha256" ] || { echo "::error::missing checksum for $asset"; exit 1; }
+          done
+
+      - name: Render Homebrew formula
+        # Rendered from the real checksums and attached to the release so the
+        # @odyscan tap can open with a reviewable formula from day one.
+        shell: bash
+        run: |
+          sha() { sha256sum "dist/$1" | awk '{print $1}'; }
+          cat > ody.rb <<EOF
+          # Rendered by the ody release workflow for ${TAG}. Intended for the odyscan Homebrew tap.
+          class Ody < Formula
+            desc "Local-first dependency change detection for NuGet and npm"
+            homepage "https://github.com/odyscan/ody"
+            version "${VERSION}"
+            on_macos do
+              if Hardware::CPU.arm?
+                url "https://github.com/odyscan/ody/releases/download/${TAG}/ody-osx-arm64.tar.gz"
+                sha256 "$(sha ody-osx-arm64.tar.gz)"
+              end
+              if Hardware::CPU.intel?
+                url "https://github.com/odyscan/ody/releases/download/${TAG}/ody-osx-x64.tar.gz"
+                sha256 "$(sha ody-osx-x64.tar.gz)"
+              end
+            end
+            on_linux do
+              if Hardware::CPU.arm? && Hardware::CPU.is_64_bit?
+                url "https://github.com/odyscan/ody/releases/download/${TAG}/ody-linux-arm64.tar.gz"
+                sha256 "$(sha ody-linux-arm64.tar.gz)"
+              end
+              if Hardware::CPU.intel? && Hardware::CPU.is_64_bit?
+                url "https://github.com/odyscan/ody/releases/download/${TAG}/ody-linux-x64.tar.gz"
+                sha256 "$(sha ody-linux-x64.tar.gz)"
+              end
+            end
+            def install
+              bin.install "ody"
+            end
+            test do
+              assert_match version.to_s, shell_output("#{bin}/ody --version")
+            end
+          end
+          EOF
+
+      - name: Create GitHub release
+        # Idempotent: on a re-run after a partial failure the release already
+        # exists, and re-uploading with --clobber replaces the assets.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh release create "$TAG" \
+            --title "ody $VERSION" \
+            --notes "Open-source Odyssey CLI (\`ody\`) $VERSION.
+
+          Install: see the [README](https://github.com/odyscan/ody#install).
+
+          Per-RID single-file binaries with SHA-256 checksums are attached; \`install.sh\`/\`install.ps1\` pick the right one automatically." \
+            dist/ody-* ody.rb \
+          || gh release upload "$TAG" dist/ody-* ody.rb --clobber
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      # `dotnet tool` is one channel among several, not the primary one.
+      # The step activates once the NUGET_API_KEY secret exists; until then it is a
+      # documented no-op. A duplicate version fails loudly: NuGet versions are
+      # immutable, and re-publishing a moved tag must not keep old bits silently.
+      - name: Push dotnet tool to nuget.org
+        if: env.NUGET_API_KEY != ''
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        shell: bash
+        run: >
+          dotnet nuget push "dist/Odyscan.Ody.$VERSION.nupkg"
+          --source https://api.nuget.org/v3/index.json
+          --api-key "$NUGET_API_KEY"
+
+      # ── Package-manager channels ──────────────────────────────────
+      # Each step is a secret-gated no-op until the org-side prerequisites
+      # exist; the checklist lives in distribution/<channel>/README.md.
+
+      - name: Push formula to the Homebrew tap
+        if: env.HOMEBREW_TAP_TOKEN != ''
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        shell: bash
+        run: |
+          # Replace Formula/ody.rb in odyscan/homebrew-tap via the contents
+          # API; passing the file's current SHA makes re-runs idempotent.
+          sha="$(gh api repos/odyscan/homebrew-tap/contents/Formula/ody.rb --jq .sha 2>/dev/null || true)"
+          args=(--method PUT repos/odyscan/homebrew-tap/contents/Formula/ody.rb
+                -f message="ody $VERSION"
+                -f content="$(base64 -w0 ody.rb)")
+          [ -n "$sha" ] && args+=(-f sha="$sha")
+          gh api "${args[@]}"
+
+      - name: Publish @odyscan/ody to npm
+        if: env.NPM_TOKEN != ''
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        shell: bash
+        run: |
+          npm version "$VERSION" --no-git-tag-version --allow-same-version \
+            --prefix distribution/npm
+          # The tarball must carry the bin shim — a bin/ ignore rule
+          # once silently excluded it; npm pack does not warn about a missing
+          # bin target, so guard the contract here.
+          npm pack --dry-run --prefix distribution/npm 2>&1 |
+            grep -q 'lib/ody.js' ||
+            { echo '::error::npm tarball is missing the ody bin shim'; exit 1; }
+          npm publish distribution/npm --access public \
+            --//registry.npmjs.org/:_authToken="$NPM_TOKEN"
+
+  winget:
+    name: Update the WinGet manifest
+    # Own job, deliberately outside `release`: a third-party action consuming
+    # WINGET_TOKEN must never run beside the release job's contents:write
+    # GITHUB_TOKEN. Needs `release` (assets must exist before WinGet picks them
+    # up) and `build` (the version/tag outputs).
+    needs: [build, release]
+    # Push-tag only: a workflow_dispatch run on a tag ref must stay a dry run.
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      TAG: ${{ needs.build.outputs.tag }}
+
+    steps:
+      # Pinned by full commit SHA — the v2 tag is mutable third-party code that
+      # holds an org token.
+      - name: Update the WinGet manifest
+        if: env.WINGET_TOKEN != ''
+        env:
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        uses: vedantmgoyal9/winget-releaser@4ffc7888bffd451b357355dc214d43bb9f23917e # v2
+        with:
+          identifier: odyscan.ody
+          version: ${{ env.VERSION }}
+          release-tag: ${{ env.TAG }}
+          installers-regex: 'ody-win-.*\.zip$'
+          max-versions-to-keep: 3
+          token: ${{ secrets.WINGET_TOKEN }}

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="TUnit" />
+    <PackageReference Include="TUnit.Assertions" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Odyssey.OpenCli\Odyssey.OpenCli.csproj" />
+    <ProjectReference Include="..\Odyssey.Tests.Common\Odyssey.Tests.Common.csproj" />
+    <ProjectReference Include="..\Odyssey.Tests.Common.Orchestration\Odyssey.Tests.Common.Orchestration.csproj" />
+  </ItemGroup>
+
+</Project>

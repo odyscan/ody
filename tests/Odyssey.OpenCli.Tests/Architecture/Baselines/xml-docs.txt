@@ -1,0 +1,2 @@
+# path<TAB>lines past 6 in the file's XML doc blocks. A block that starts a '<remarks>security: <reason>'
+# does not count. Lower a count when a block shrinks; build/checks.sh fails a count that rose.

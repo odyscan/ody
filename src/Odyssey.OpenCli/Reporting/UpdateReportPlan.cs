@@ -1,0 +1,138 @@
+using System.Text.Json.Nodes;
+using Odyssey.Abstractions;
+using Odyssey.Abstractions.Advisories;
+using Odyssey.OpenCli.Store;
+using Odyssey.Orchestration.Scanning;
+using Odyssey.Orchestration.Scanning.Models;
+using Odyssey.Reporting.Models;
+
+namespace Odyssey.OpenCli.Reporting;
+
+/// <summary>
+/// The update report from the version the workspace runs to the newest stable new version the registry offers,
+/// graded before its body is generated, and the baseline row that may stand beside it.
+/// </summary>
+internal sealed record UpdateReportPlan
+{
+    private const string UnknownBaseline = "unknown";
+
+    public required ReportInputs Inputs { get; init; }
+
+    public required string FromVersion { get; init; }
+
+    /// <summary>The scan's new versions up to the newest stable one the registry offers, lowest first.</summary>
+    public required IReadOnlyList<VersionDelta> Deltas { get; init; }
+
+    public required UpdateVerdict Update { get; init; }
+
+    /// <summary>The advisories the update row this one replaces states, when the check could not run.</summary>
+    public required IReadOnlyList<SecurityAdvisory> Carried { get; init; }
+
+    /// <summary>The newest stable new version the registry offers, which the update moves to.</summary>
+    public VersionDelta Newest => Deltas[^1];
+
+    public string ToVersion => Newest.VersionString;
+
+    /// <summary>Whether the baseline is a real version, so it may be stored.</summary>
+    public bool HasBaseline => FromVersion != UnknownBaseline;
+
+    /// <summary>The from-version an update off <paramref name="latestKnownVersion"/> is stored with.</summary>
+    /// <param name="latestKnownVersion">The scan floor, or blank when no version was resolved.</param>
+    public static string BaselineOf(string latestKnownVersion) =>
+        string.IsNullOrWhiteSpace(latestKnownVersion) ? UnknownBaseline : latestKnownVersion;
+
+    public static UpdateReportPlan For(ReportInputs inputs, string latestKnownVersion, IReadOnlyList<VersionDelta> deltas)
+    {
+        var fromVersion = BaselineOf(latestKnownVersion);
+
+        var carried = inputs.AdvisoryUnavailable ? inputs.CarriedAdvisories(fromVersion) : [];
+        var update = FreezeSuppressionPolicy.GradeUpdate(
+            inputs.Frozen, hasAdvisory: inputs.HasAdvisory, advisoryUnavailable: inputs.AdvisoryUnavailable,
+            hasStatedAdvisory: carried.Count > 0);
+
+        return new UpdateReportPlan
+        {
+            Inputs = inputs,
+            FromVersion = fromVersion,
+            Deltas = deltas,
+            Update = update,
+            Carried = carried,
+        };
+    }
+
+    public ReportRequest Request(JsonObject? baselineMetadata) =>
+        new(
+            Inputs.Entry.Identifier,
+            Inputs.Entry.Ecosystem,
+            FromVersion,
+            ToVersion,
+            Deltas.Select(d => new VersionChangelog(
+                d.VersionString,
+                d.ReleaseDate,
+                d.Enrichments.Select(e => e.Text).ToList(),
+                d.Metadata)
+            {
+                NotesUrl = d.Enrichments.StoredNotesUrl(),
+            }).ToList())
+        {
+            BaselineMetadata = baselineMetadata,
+        };
+
+    /// <summary>The update row, graded by the worse of the generated body and the advisories it states.</summary>
+    /// <param name="generated">The report body the generator wrote.</param>
+    public ChangeReportRecord Row(ChangeReportResult generated)
+    {
+        var stated = ReportRows.Picked(Update.StatedAdvisories, Inputs.Advisories, Carried);
+        var result = generated with { Severity = generated.Severity.GradedBy(stated) };
+
+        return new ChangeReportRecord
+        {
+            IntegrationId = Inputs.Entry.Id,
+            Ecosystem = Inputs.Entry.Ecosystem,
+            Identifier = Inputs.Entry.Identifier,
+            FromVersion = FromVersion,
+            ToVersion = ToVersion,
+            GeneratedAt = DateTime.UtcNow,
+            Content = new ChangeReportContent(
+                Newest.ReleaseDate,
+                result,
+                Deltas
+                    .Select(d => new ChangeReportContent.IntermediateVersion(
+                        d.VersionString,
+                        d.ReleaseDate,
+                        d.Enrichments.Select(e => e.Text).ToList())
+                    {
+                        NoNotesReason = d.NoNotesReason,
+                        NotesUrl = d.Enrichments.StoredNotesUrl(),
+                    })
+                    .ToList(),
+                Inputs.ManifestPaths,
+                stated),
+        }.WithFreeze(Update.IsSuppressed, Inputs.AdvisoryUnavailable);
+    }
+
+    /// <summary>
+    /// Grades the baseline this update moves off. An update report says nothing about where the registry
+    /// stands, so a standing finding takes its own row beside it; on a scan with deltas only this reports it.
+    /// </summary>
+    /// <param name="concludedStanding">The standing this scan concluded on the baseline, or null.</param>
+    /// <param name="deprecation">The registry's deprecation note on the baseline, or empty.</param>
+    public CurrentVersionVerdict GradeBaseline(RegistryStanding? concludedStanding, string deprecation) =>
+        FreezeSuppressionPolicy.GradeCurrentVersion(Inputs.FactsOn(FromVersion, concludedStanding, deprecation) with
+        {
+            AdvisoryAlreadyAccounted = true,
+            UpdateCarriedStatedAdvisories = Inputs.StatedCurrentVersionAdvisories(FromVersion)
+                .All(a => Carried.Any(c => string.Equals(c.Id, a.Id, StringComparison.Ordinal))),
+        });
+
+    /// <summary>The row on the baseline that <paramref name="verdict"/> asks for, or null.</summary>
+    /// <param name="verdict">The baseline's verdict, from <see cref="GradeBaseline"/>.</param>
+    public ChangeReportRecord? BaselineRow(CurrentVersionVerdict verdict) =>
+        verdict.WritesRow
+            ? ReportRows.CurrentVersion(
+                Inputs,
+                FromVersion,
+                advisories: ReportRows.Picked(verdict.StatedAdvisories, Inputs.Advisories, Inputs.StatedCurrentVersionAdvisories(FromVersion)),
+                verdict)
+            : null;
+}

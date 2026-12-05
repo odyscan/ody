@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Http" />
+    <PackageReference Include="NSubstitute" />
+    <PackageReference Include="RichardSzalay.MockHttp" />
+    <PackageReference Include="TUnit" />
+    <PackageReference Include="TUnit.Assertions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Odyssey.Orchestration\Odyssey.Orchestration.csproj" />
+    <ProjectReference Include="..\..\src\Odyssey.Abstractions\Odyssey.Abstractions.csproj" />
+    <ProjectReference Include="..\Odyssey.Tests.Common\Odyssey.Tests.Common.csproj" />
+    <ProjectReference Include="..\Odyssey.Tests.Common.Orchestration\Odyssey.Tests.Common.Orchestration.csproj" />
+  </ItemGroup>
+
+</Project>

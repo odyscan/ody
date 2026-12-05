@@ -1,0 +1,188 @@
+using System.Text.Json;
+
+namespace Odyssey.OpenCli.Tests.Commands.Report;
+
+public sealed class ReportShowCommandTests : IDisposable
+{
+    private readonly TempWorkspace _temp;
+    private readonly string _repoRoot;
+
+    public ReportShowCommandTests()
+    {
+        _temp = TempWorkspace.Create("odyssey-report-show");
+        _repoRoot = _temp.Root;
+    }
+
+    public void Dispose() => _temp.Dispose();
+
+    [Test]
+    public async Task Show_HelpFlag_ExitsZeroWithFilterOptions()
+    {
+        var (exit, stdout, _) = await OdyCli.InvokeAsync("report", "show", "--help");
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.Success);
+        await Assert.That(stdout).Contains("--path");
+        await Assert.That(stdout).Contains("--identifier");
+        await Assert.That(stdout).Contains("--ecosystem");
+    }
+
+    [Test]
+    public async Task Show_MissingIdentifier_ReturnsInvalidUsage()
+    {
+        var (exit, _, stderr) = await OdyCli.InvokeAsync("report", "show", "--path", _repoRoot);
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.InvalidUsage);
+        await Assert.That(stderr).Contains("--identifier");
+    }
+
+    [Test]
+    public async Task Show_PathDoesNotExist_ReturnsInvalidUsage()
+    {
+        var missing = Path.Combine(Path.GetTempPath(), "odyssey-report-show-missing-" + Guid.NewGuid().ToString("N"));
+
+        var (exit, _, stderr) = await OdyCli.InvokeAsync("report", "show", "-n", "Foo", "--path", missing);
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.InvalidUsage);
+        await Assert.That(stderr).Contains(missing);
+    }
+
+    [Test]
+    public async Task Show_ByIdentifier_PrintsRenderedMarkdown()
+    {
+        await ReportRows.SeedAsync(_repoRoot, "nuget", "FluentValidation", ("12.1.1", "12.3.0"), new()
+        {
+            Severity = "Medium",
+        });
+
+        var (exit, stdout, _) = await OdyCli.InvokeAsync("report", "show", "-e", "nuget", "-n", "FluentValidation", "--path", _repoRoot);
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.Success);
+        await Assert.That(stdout).Contains("# nuget · FluentValidation 12.1.1 → 12.3.0");
+        await Assert.That(stdout).Contains("**Severity:** Medium");
+        await Assert.That(stdout).Contains("**Declared in:** src/App.csproj");
+        await Assert.That(stdout).Contains("removed legacy API");
+        await Assert.That(stdout.EndsWith('\n')).IsTrue();
+        await Assert.That(stdout[^2]).IsNotEqualTo('\n');
+    }
+
+    [Test]
+    public async Task Show_IdentifierIsCaseInsensitiveGlob()
+    {
+        await ReportRows.SeedAsync(_repoRoot, "nuget", "FluentValidation", ("12.1.1", "12.3.0"));
+
+        var (exit, stdout, _) = await OdyCli.InvokeAsync("report", "show", "-n", "fluent*", "--path", _repoRoot);
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.Success);
+        await Assert.That(stdout).Contains("FluentValidation");
+    }
+
+    [Test]
+    public async Task Show_RepeatedIdentifier_ShowsWhatEitherPatternMatches()
+    {
+        await ReportRows.SeedAsync(_repoRoot, "nuget", "FluentValidation", ("12.1.1", "12.3.0"));
+        await ReportRows.SeedAsync(_repoRoot, "nuget", "Polly", ("8.4.0", "8.5.0"));
+        await ReportRows.SeedAsync(_repoRoot, "nuget", "Dapper", ("2.0.0", "2.1.0"));
+
+        var (exit, stdout, _) = await OdyCli.InvokeAsync("report", "show", "-n", "fluent*", "-n", "polly", "--path", _repoRoot);
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.Success);
+        await Assert.That(stdout).Contains("# nuget · FluentValidation");
+        await Assert.That(stdout).Contains("# nuget · Polly");
+        await Assert.That(stdout).DoesNotContain("Dapper");
+    }
+
+    [Test]
+    public async Task Show_NoWorkspaceYet_ReturnsNotFoundWithoutCreatingOne()
+    {
+        var (exit, _, _) = await OdyCli.InvokeAsync("report", "show", "-n", "Anything", "--path", _repoRoot);
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.NotFound);
+        await Assert.That(Directory.Exists(_temp.Workspace.WorkspaceDirectory)).IsFalse();
+    }
+
+    [Test]
+    public async Task Show_NoMatchingReport_ReturnsNotFound()
+    {
+        await ReportRows.SeedAsync(_repoRoot, "nuget", "FluentValidation", ("12.1.1", "12.3.0"));
+
+        var (exit, _, stderr) = await OdyCli.InvokeAsync("report", "show", "-n", "Missing", "--path", _repoRoot);
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.NotFound);
+        await Assert.That(stderr.Length).IsGreaterThan(0);
+    }
+
+    [Test]
+    public async Task Show_EcosystemNarrowsTheMatch()
+    {
+        await ReportRows.SeedAsync(_repoRoot, "nuget", "Polly", ("8.4.0", "8.5.0"));
+        await ReportRows.SeedAsync(_repoRoot, "npm", "Polly", ("1.0.0", "1.1.0"));
+
+        var (exit, stdout, _) = await OdyCli.InvokeAsync("report", "show", "-e", "npm", "-n", "Polly", "--path", _repoRoot);
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.Success);
+        await Assert.That(stdout).Contains("# npm · Polly");
+        await Assert.That(stdout).DoesNotContain("# nuget · Polly");
+    }
+
+    [Test]
+    public async Task Show_SeveralMatches_PrintsEachSeparatedByABlankLine()
+    {
+        await ReportRows.SeedAsync(_repoRoot, "nuget", "Polly", ("8.4.0", "8.5.0"));
+        await ReportRows.SeedAsync(_repoRoot, "npm", "Polly", ("1.0.0", "1.1.0"));
+
+        var (exit, stdout, _) = await OdyCli.InvokeAsync("report", "show", "-n", "Polly", "--path", _repoRoot);
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.Success);
+        await Assert.That(stdout).Contains("# npm · Polly");
+        await Assert.That(stdout).Contains("\n\n# nuget · Polly");
+    }
+
+    [Test]
+    public async Task Show_SuppressedReport_IsShownWhenNamed()
+    {
+        await ReportRows.SeedAsync(_repoRoot, "nuget", "Frozen", ("2.0.0", "2.1.0"), new() { Suppressed = true });
+
+        var (exit, stdout, _) = await OdyCli.InvokeAsync("report", "show", "-n", "Frozen", "--path", _repoRoot);
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.Success);
+        await Assert.That(stdout).Contains("**Frozen:**")
+            .Because("the caller asked for this integration by name, so the held-back report is what they want to see");
+    }
+
+    [Test]
+    public async Task Show_JsonMode_EmitsEnvelopeWithMarkdownAndRow()
+    {
+        await ReportRows.SeedAsync(_repoRoot, "nuget", "FluentValidation", ("12.1.1", "12.3.0"), new()
+        {
+            Severity = "Medium",
+        });
+
+        var (exit, stdout, _) = await OdyCli.InvokeAsync(
+            "report", "show", "-n", "FluentValidation", "--path", _repoRoot, "--json");
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.Success);
+
+        using var document = JsonDocument.Parse(stdout);
+        var root = document.RootElement;
+        await Assert.That(root.GetProperty("command").GetString()).IsEqualTo("report show");
+        await Assert.That(root.GetProperty("path").GetString()).IsEqualTo(Path.GetFullPath(_repoRoot));
+        var report = root.GetProperty("reports")[0];
+        await Assert.That(report.GetProperty("ecosystem").GetString()).IsEqualTo("nuget");
+        await Assert.That(report.GetProperty("package").GetString()).IsEqualTo("FluentValidation");
+        await Assert.That(report.GetProperty("fromVersion").GetString()).IsEqualTo("12.1.1");
+        await Assert.That(report.GetProperty("toVersion").GetString()).IsEqualTo("12.3.0");
+        await Assert.That(report.GetProperty("severity").GetString()).IsEqualTo("Medium");
+        await Assert.That(report.GetProperty("status").GetString()).IsEqualTo("active");
+        await Assert.That(report.GetProperty("markdown").GetString()!).Contains("Breaking changes");
+    }
+
+    [Test]
+    public async Task Show_JsonModeNoMatch_ReturnsNotFoundWithMessage()
+    {
+        var (exit, _, stderr) = await OdyCli.InvokeAsync(
+            "report", "show", "-n", "Missing", "--path", _repoRoot, "--json");
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.NotFound);
+        await Assert.That(stderr.Length).IsGreaterThan(0);
+    }
+}

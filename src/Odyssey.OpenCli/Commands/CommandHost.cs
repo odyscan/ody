@@ -1,0 +1,157 @@
+using System.CommandLine;
+using Microsoft.Extensions.Logging;
+using Odyssey.Abstractions.Discovery;
+using Odyssey.OpenCli.Output;
+using Odyssey.ConsoleUi.Discovery;
+
+namespace Odyssey.OpenCli.Commands;
+
+/// <summary>
+/// Turns a parsed <c>ody</c> command line into a ready <see cref="CommandInvocation"/>: resolves <c>--path</c>,
+/// builds the discovery filter, reads the global flags and picks the service provider.
+/// </summary>
+internal sealed class CommandHost
+{
+    private readonly GlobalOptions _globalOptions = new();
+    private readonly bool _interactive;
+
+    /// <param name="verbose">Makes <c>--verbose</c> the default: <c>ody --verbose</c> reaches each REPL line.</param>
+    /// <param name="interactive">The REPL's tree: every command may use colour and prompt.</param>
+    public CommandHost(bool verbose = false, bool interactive = false)
+    {
+        _interactive = interactive;
+        if (verbose)
+        {
+            _globalOptions.Verbose.DefaultValueFactory = _ => true;
+        }
+    }
+
+    /// <summary>
+    /// Adds the global flags to <paramref name="root"/>; being recursive, all commands get them. The JSON flags
+    /// carry <see cref="JsonAwareParseErrorAction"/>, the one hook that runs before a parse error is printed.
+    /// </summary>
+    public void AddGlobalOptions(RootCommand root)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+
+        var parseErrorAction = new JsonAwareParseErrorAction(this);
+        _globalOptions.Json.Action = parseErrorAction;
+        _globalOptions.JsonPretty.Action = parseErrorAction;
+
+        root.Options.Add(_globalOptions.Json);
+        root.Options.Add(_globalOptions.JsonPretty);
+        root.Options.Add(_globalOptions.Verbose);
+    }
+
+    public OutputFormat Format(ParseResult parseResult)
+    {
+        ArgumentNullException.ThrowIfNull(parseResult);
+
+        return parseResult.GetValue(_globalOptions.Json) || parseResult.GetValue(_globalOptions.JsonPretty)
+            ? OutputFormat.Json
+            : OutputFormat.Text;
+    }
+
+    public bool Pretty(ParseResult parseResult)
+    {
+        ArgumentNullException.ThrowIfNull(parseResult);
+
+        return parseResult.GetValue(_globalOptions.JsonPretty);
+    }
+
+    public bool Verbose(ParseResult parseResult)
+    {
+        ArgumentNullException.ThrowIfNull(parseResult);
+
+        return parseResult.GetValue(_globalOptions.Verbose);
+    }
+
+    /// <summary>Logging for a command's work before or without its service provider.</summary>
+    public ILoggerFactory CreateLoggerFactory(ParseResult parseResult) =>
+        LoggerFactory.Create(logging => logging.AddOpenCliConsole(Verbose(parseResult)));
+
+    /// <summary>
+    /// Sets <paramref name="command"/>'s action. A workspace command gets a <c>--path</c> option and the full
+    /// provider; any other gets the engines-only provider. <paramref name="label"/> is the words a user types to
+    /// reach the command, e.g. <c>report list</c>, and prefixes its usage errors. <paramref name="credentialHosts"/>
+    /// reads the hosts approved on the command line to receive registry credentials.
+    /// </summary>
+    public void SetInvocation(
+        Command command,
+        string label,
+        bool workspace,
+        Func<CommandInvocation, ParseResult, CancellationToken, Task<int>> run,
+        DiscoveryFilterOptions? filterOptions = null,
+        Func<ParseResult, IReadOnlyList<string>?>? credentialHosts = null)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        ArgumentException.ThrowIfNullOrEmpty(label);
+        ArgumentNullException.ThrowIfNull(run);
+
+        WorkspaceOption? pathOption = null;
+        if (workspace)
+        {
+            pathOption = new WorkspaceOption();
+            command.Options.Insert(0, pathOption);
+        }
+
+        command.SetAction(async (parseResult, cancellationToken) =>
+        {
+            var context = CreateContext(parseResult);
+            var repositoryRoot = string.Empty;
+            var filter = DiscoveryFilter.None;
+            string problem;
+
+            if (pathOption is not null)
+            {
+                using var loggerFactory = CreateLoggerFactory(parseResult);
+                if (!WorkspacePathResolver.TryResolve(
+                        label, parseResult.GetValue(pathOption),
+                        loggerFactory.CreateLogger(typeof(WorkspacePathResolver)), out repositoryRoot, out problem))
+                {
+                    return context.Fail(label, ExitCodes.InvalidUsage, problem);
+                }
+            }
+
+            if (filterOptions is not null && !filterOptions.TryBuildFilter(parseResult, out filter, out problem))
+            {
+                return context.Fail(label, ExitCodes.InvalidUsage, problem);
+            }
+
+            var verbose = Verbose(parseResult);
+            await using var invocation = new CommandInvocation(
+                repositoryRoot,
+                filter,
+                context,
+                () => workspace
+                    ? OpenCliHostFactory.Build(repositoryRoot, verbose, credentialHosts?.Invoke(parseResult))
+                    : OpenCliHostFactory.BuildEngines(verbose));
+
+            return await run(invocation, parseResult, cancellationToken).ConfigureAwait(false);
+        });
+    }
+
+    private OutputContext CreateContext(ParseResult parseResult) =>
+        new(
+            Out: parseResult.InvocationConfiguration.Output,
+            Error: parseResult.InvocationConfiguration.Error,
+            Format: Format(parseResult),
+            Pretty: Pretty(parseResult),
+            Color: _interactive,
+            Interactive: _interactive);
+
+    /// <summary>The option that takes the REPL's <c>cd</c> workspace, or <c>null</c> if the command has none.</summary>
+    public static Option? WorkspaceOptionFor(Command command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        return command.Options.OfType<WorkspaceOption>().FirstOrDefault();
+    }
+
+    /// <summary>A type of its own, so the REPL finds the workspace option by type, not by spelling.</summary>
+    private sealed class WorkspaceOption : Option<string>
+    {
+        public WorkspaceOption()
+            : base("--path", "-p") => Description = "Repository root. Defaults to the current directory.";
+    }
+}

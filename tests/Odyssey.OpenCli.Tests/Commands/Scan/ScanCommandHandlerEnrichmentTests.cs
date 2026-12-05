@@ -1,0 +1,222 @@
+using Odyssey.Abstractions.Discovery;
+using Odyssey.Abstractions.Scanner;
+using Odyssey.OpenCli.Output;
+using Odyssey.OpenCli.Store;
+using Odyssey.Tests.Common;
+using Odyssey.Tests.Common.Orchestration;
+using ScannerSource = Odyssey.Abstractions.Scanner.DiscoveredEnrichmentSource;
+using static Odyssey.OpenCli.Tests.Commands.Scan.ScanCommandHandlerFixture;
+
+namespace Odyssey.OpenCli.Tests.Commands.Scan;
+
+public sealed class ScanCommandHandlerEnrichmentTests : IDisposable
+{
+    private readonly ScanCommandHandlerFixture _fixture = new();
+    private readonly SqliteLocalStore _localStore;
+    private readonly FakeIntegrationScanner _scanner;
+    private readonly FakeEnrichmentDiscoverer _enrichmentDiscoverer;
+    private readonly FakeEnrichmentProber _enrichmentProber;
+
+    public ScanCommandHandlerEnrichmentTests()
+    {
+        _localStore = _fixture.LocalStore;
+        _scanner = _fixture.Scanner;
+        _enrichmentDiscoverer = _fixture.EnrichmentDiscoverer;
+        _enrichmentProber = _fixture.EnrichmentProber;
+    }
+
+    public void Dispose() => _fixture.Dispose();
+
+    [Test]
+    public async Task Run_MergesPersistedEnrichmentSourcesIntoScanRequest_AsTypedEnricherSources()
+    {
+        await _localStore.InitializeAsync(CancellationToken.None);
+        var entry = await SeedAsync("nuget", "Polly", "8.4.0");
+        _scanner.WithVersions(entry.Id, NewDelta("8.5.0", new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc)));
+
+        await _localStore.SaveEnrichmentSourcesAsync(
+            entry.Id,
+            [
+                new ScannerSource(ScanSourceType.GitHubReleases,
+                    "https://api.github.com/repos/App-vNext/Polly/releases", "GitHub Releases", "", false),
+                new ScannerSource(ScanSourceType.Changelog,
+                    "https://raw.githubusercontent.com/App-vNext/Polly/HEAD/CHANGELOG.md", "CHANGELOG.md", "", true),
+            ],
+            DateTime.UtcNow,
+            CancellationToken.None);
+
+        var (exit, _, _) = await InvokeAsync(OutputFormat.Text);
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.Success);
+
+        var sources = _scanner.Calls.Single().Sources;
+        await Assert.That(sources).Count().IsEqualTo(3)
+            .Because("the registry detector source joins the two merged enricher sources");
+        await Assert.That(sources.Any(s => s.Type == ScanSourceType.NuGet
+            && s.Url == "https://feed.test/v3/index.json")).IsTrue();
+        await Assert.That(sources.Any(s => s.Type == ScanSourceType.GitHubReleases
+            && s.Url == "https://api.github.com/repos/App-vNext/Polly/releases")).IsTrue();
+        await Assert.That(sources.Any(s => s.Type == ScanSourceType.Changelog
+            && s.Url == "https://raw.githubusercontent.com/App-vNext/Polly/HEAD/CHANGELOG.md")).IsTrue();
+
+        await Assert.That(_enrichmentDiscoverer.Calls).IsEqualTo(0)
+            .Because("the integration is stamped already, so the backfill pre-pass must not re-probe");
+    }
+
+    [Test]
+    public async Task Run_UnstampedIntegration_BackfillResolvesPersistsAndMergesIntoSameScan()
+    {
+        await _localStore.InitializeAsync(CancellationToken.None);
+        var entry = await SeedAsync("nuget", "Polly", "8.4.0");
+        _scanner.WithVersions(entry.Id, NewDelta("8.5.0", new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc)));
+
+        _enrichmentDiscoverer.Hint = new EnrichmentHint([new UrlCandidate("https://github.com/App-vNext/Polly", UrlKind.Repository)]);
+        _enrichmentProber.Result =
+        [
+            new ScannerSource(ScanSourceType.GitHubReleases,
+                "https://api.github.com/repos/App-vNext/Polly/releases", "GitHub Releases", "", false),
+        ];
+
+        var (exit, _, _) = await InvokeAsync(OutputFormat.Text);
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.Success);
+        await Assert.That(_enrichmentDiscoverer.Calls).IsEqualTo(1);
+
+        var refreshed = (await _localStore.ListIntegrationsAsync(CancellationToken.None)).Single(i => i.Identifier == "Polly");
+        await Assert.That(refreshed.EnrichmentSourcesDiscoveredAt).IsNotNull();
+        var persisted = await _localStore.ListEnrichmentSourcesAsync(entry.Id, CancellationToken.None);
+        await Assert.That(persisted).Count().IsEqualTo(1);
+
+        var sources = _scanner.Calls.Single().Sources;
+        await Assert.That(sources.Any(s => s.Type == ScanSourceType.GitHubReleases
+            && s.Url == "https://api.github.com/repos/App-vNext/Polly/releases")).IsTrue();
+    }
+
+    [Test]
+    public async Task Run_NoEnrichment_SkipsBackfillButStillScans()
+    {
+        await _localStore.InitializeAsync(CancellationToken.None);
+        var entry = await SeedAsync("nuget", "Polly", "8.4.0");
+        _scanner.WithVersions(entry.Id, NewDelta("8.5.0", new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc)));
+
+        _enrichmentDiscoverer.Hint = new EnrichmentHint([new UrlCandidate("https://github.com/App-vNext/Polly", UrlKind.Repository)]);
+        _enrichmentProber.Result =
+        [
+            new ScannerSource(ScanSourceType.GitHubReleases,
+                "https://api.github.com/repos/App-vNext/Polly/releases", "GitHub Releases", "", false),
+        ];
+
+        var (exit, _, _) = await InvokeAsync(OutputFormat.Text, noEnrichment: true);
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.Success);
+        await Assert.That(_enrichmentDiscoverer.Calls).IsEqualTo(0);
+        var refreshed = (await _localStore.ListIntegrationsAsync(CancellationToken.None)).Single(i => i.Identifier == "Polly");
+        await Assert.That(refreshed.EnrichmentSourcesDiscoveredAt).IsNull();
+        await Assert.That(_scanner.Calls.Single().Sources[0].Url).IsEqualTo("https://feed.test/v3/index.json");
+    }
+
+    [Test]
+    public async Task Run_AlreadyStampedIntegration_BackfillDoesNotReprobe()
+    {
+        await _localStore.InitializeAsync(CancellationToken.None);
+        var entry = await SeedAsync("nuget", "Polly", "8.4.0");
+        await _localStore.SaveEnrichmentSourcesAsync(
+            entry.Id,
+            [new ScannerSource(ScanSourceType.GitHubReleases,
+                "https://api.github.com/repos/App-vNext/Polly/releases", "GitHub Releases", "", false)],
+            DateTime.UtcNow,
+            CancellationToken.None);
+
+        _enrichmentDiscoverer.Hint = new EnrichmentHint([new UrlCandidate("https://github.com/App-vNext/Polly", UrlKind.Repository)]);
+
+        var (exit, _, _) = await InvokeAsync(OutputFormat.Text);
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.Success);
+        await Assert.That(_enrichmentDiscoverer.Calls).IsEqualTo(0);
+        var persisted = await _localStore.ListEnrichmentSourcesAsync(entry.Id, CancellationToken.None);
+        await Assert.That(persisted).Count().IsEqualTo(1);
+    }
+
+    /// <summary>
+    /// HttpClient reports its own timeout as a TaskCanceledException; with the budget still live that is one
+    /// integration's failure, not the end of the pass.
+    /// </summary>
+    [Test]
+    public async Task Run_BackfillDiscoveryTimesOut_MovesOnToTheNextIntegration()
+    {
+        await _localStore.InitializeAsync(CancellationToken.None);
+        await SeedAsync("nuget", "Polly", "8.4.0");
+        await SeedAsync("nuget", "Serilog", "4.0.0");
+        _enrichmentDiscoverer.FirstCallFailure =
+            new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout.");
+        _enrichmentDiscoverer.Hint = new EnrichmentHint([new UrlCandidate("https://github.com/owner/repo", UrlKind.Repository)]);
+        _enrichmentProber.Result =
+        [
+            new ScannerSource(ScanSourceType.GitHubReleases,
+                "https://api.github.com/repos/owner/repo/releases", "GitHub Releases", "", false),
+        ];
+
+        await InvokeAsync(OutputFormat.Text);
+
+        await Assert.That(_enrichmentDiscoverer.Calls).IsEqualTo(2);
+        var integrations = await _localStore.ListIntegrationsAsync(CancellationToken.None);
+        await Assert.That(integrations.Count(i => i.EnrichmentSourcesDiscoveredAt is not null)).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task Run_BackfillResolveThrows_ScanStillSucceedsAndLeavesStampNull()
+    {
+        await _localStore.InitializeAsync(CancellationToken.None);
+        var entry = await SeedAsync("nuget", "Polly", "8.4.0");
+        _scanner.WithVersions(entry.Id, NewDelta("8.5.0", new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc)));
+
+        _enrichmentDiscoverer.Hint = new EnrichmentHint([new UrlCandidate("https://github.com/App-vNext/Polly", UrlKind.Repository)]);
+        _enrichmentProber.Throw = new InvalidOperationException("network down");
+
+        var (exit, _, _) = await InvokeAsync(OutputFormat.Text);
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.Success);
+        var refreshed = (await _localStore.ListIntegrationsAsync(CancellationToken.None)).Single(i => i.Identifier == "Polly");
+        await Assert.That(refreshed.EnrichmentSourcesDiscoveredAt).IsNull();
+        var persisted = await _localStore.ListEnrichmentSourcesAsync(entry.Id, CancellationToken.None);
+        await Assert.That(persisted).IsEmpty();
+        await Assert.That(_scanner.Calls.Single().Sources).Count().IsEqualTo(1)
+            .Because("the scan itself runs with just the registry source");
+    }
+
+    [Test]
+    public async Task Run_PersistedUnknownEnrichmentType_IsSkippedFromTheMerge()
+    {
+        await _localStore.InitializeAsync(CancellationToken.None);
+        var entry = await SeedAsync("nuget", "Polly", "8.4.0");
+        _scanner.WithVersions(entry.Id, NewDelta("8.5.0", new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc)));
+
+        await _localStore.SaveEnrichmentSourcesAsync(
+            entry.Id,
+            [
+                new ScannerSource(ScanSourceType.Blog, "https://example.com/feed", "Junk", "", false),
+                new ScannerSource(ScanSourceType.Changelog,
+                    "https://raw.githubusercontent.com/App-vNext/Polly/HEAD/CHANGELOG.md", "CHANGELOG.md", "", true),
+            ],
+            DateTime.UtcNow,
+            CancellationToken.None);
+
+        var (exit, _, _) = await InvokeAsync(OutputFormat.Text);
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.Success);
+        var sources = _scanner.Calls.Single().Sources;
+        await Assert.That(sources).Count().IsEqualTo(2)
+            .Because("the registry source joins the one recognised changelog source");
+        await Assert.That(sources.Any(s => s.Url == "https://example.com/feed")).IsFalse();
+        await Assert.That(sources.Any(s => s.Type == ScanSourceType.Changelog)).IsTrue();
+    }
+
+    private Task<(int Exit, string Stdout, string Stderr)> InvokeAsync(
+        OutputFormat format, bool noEnrichment = false, DiscoveryFilter? filter = null) =>
+        _fixture.InvokeAsync(format, noEnrichment, filter);
+
+    private Task<InventoryEntry> SeedAsync(
+        string ecosystem, string name, string version, bool tracked = true,
+        string feedUrl = "https://feed.test/v3/index.json") =>
+        _fixture.SeedAsync(ecosystem, name, version, tracked, feedUrl);
+}

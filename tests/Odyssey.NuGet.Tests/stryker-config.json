@@ -1,0 +1,10 @@
+{
+  "stryker-config": {
+    "test-runner": "mtp",
+    "project": "Odyssey.NuGet.csproj",
+    "test-case-filter": "Category!=Integration",
+    "ignore-mutations": ["string"],
+    "ignore-methods": ["Log*", "*.Log*", "*.SetTag", "*.SetStatus"],
+    "reporters": ["progress", "html", "json"]
+  }
+}

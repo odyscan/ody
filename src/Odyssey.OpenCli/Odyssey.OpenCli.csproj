@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>ody</AssemblyName>
+    <RootNamespace>Odyssey.OpenCli</RootNamespace>
+    <PackageId>Odyscan.Ody</PackageId>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>ody</ToolCommandName>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="README.md" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Odyssey.OpenCli.Tests" />
+    <InternalsVisibleTo Include="Odyssey.OpenCli.E2E.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.CommandLine" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Console" />
+    <PackageReference Include="PrettyPrompt" />
+    <PackageReference Include="Spectre.Console" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Agent skills shipped with the CLI; installed by `ody skills install`. -->
+    <EmbeddedResource Include="Skills\*.md" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Odyssey.ConsoleUi\Odyssey.ConsoleUi.csproj" />
+    <ProjectReference Include="..\Odyssey.Npm\Odyssey.Npm.csproj" />
+    <ProjectReference Include="..\Odyssey.NuGet\Odyssey.NuGet.csproj" />
+    <ProjectReference Include="..\Odyssey.Orchestration\Odyssey.Orchestration.csproj" />
+    <ProjectReference Include="..\Odyssey.Reporting\Odyssey.Reporting.csproj" />
+  </ItemGroup>
+
+</Project>

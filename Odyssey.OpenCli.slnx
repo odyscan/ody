@@ -1,0 +1,23 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Odyssey.Abstractions/Odyssey.Abstractions.csproj" />
+    <Project Path="src/Odyssey.Orchestration/Odyssey.Orchestration.csproj" />
+    <Project Path="src/Odyssey.Reporting/Odyssey.Reporting.csproj" />
+    <Project Path="src/Odyssey.NuGet/Odyssey.NuGet.csproj" />
+    <Project Path="src/Odyssey.Npm/Odyssey.Npm.csproj" />
+    <Project Path="src/Odyssey.ConsoleUi/Odyssey.ConsoleUi.csproj" />
+    <Project Path="src/Odyssey.OpenCli/Odyssey.OpenCli.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Odyssey.Abstractions.Tests/Odyssey.Abstractions.Tests.csproj" />
+    <Project Path="tests/Odyssey.Tests.Common/Odyssey.Tests.Common.csproj" />
+    <Project Path="tests/Odyssey.Tests.Common.Orchestration/Odyssey.Tests.Common.Orchestration.csproj" />
+    <Project Path="tests/Odyssey.Orchestration.Tests/Odyssey.Orchestration.Tests.csproj" />
+    <Project Path="tests/Odyssey.NuGet.Tests/Odyssey.NuGet.Tests.csproj" />
+    <Project Path="tests/Odyssey.Npm.Tests/Odyssey.Npm.Tests.csproj" />
+    <Project Path="tests/Odyssey.Reporting.Tests/Odyssey.Reporting.Tests.csproj" />
+    <Project Path="tests/Odyssey.ConsoleUi.Tests/Odyssey.ConsoleUi.Tests.csproj" />
+    <Project Path="tests/Odyssey.OpenCli.Tests/Odyssey.OpenCli.Tests.csproj" />
+    <Project Path="tests/Odyssey.OpenCli.E2E.Tests/Odyssey.OpenCli.E2E.Tests.csproj" />
+  </Folder>
+</Solution>

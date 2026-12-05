@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Odyssey.Abstractions.Tests" />
+    <InternalsVisibleTo Include="Odyssey.ConsoleUi.Tests" />
+    <InternalsVisibleTo Include="Odyssey.Npm.Tests" />
+    <InternalsVisibleTo Include="Odyssey.NuGet.Tests" />
+    <InternalsVisibleTo Include="Odyssey.Orchestration.Tests" />
+    <InternalsVisibleTo Include="Odyssey.OpenCli.Tests" />
+    <InternalsVisibleTo Include="Odyssey.Tests.Common" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- For AddCredentialSafeRedirects, so every engine shares one safe HttpClient setup. -->
+    <PackageReference Include="Microsoft.Extensions.Http" />
+    <!-- For VersionNormalizer, so the Npm and NuGet engines share one version ordering. -->
+    <PackageReference Include="NuGet.Versioning" />
+    <!-- For AddOdysseyTelemetry, so each project registers its own source and meter with the host. -->
+    <PackageReference Include="OpenTelemetry.Api.ProviderBuilderExtensions" />
+    <!-- For BoundedYamlParser, so every engine can reach the bounded YAML reader. -->
+    <PackageReference Include="YamlDotNet" />
+  </ItemGroup>
+
+</Project>

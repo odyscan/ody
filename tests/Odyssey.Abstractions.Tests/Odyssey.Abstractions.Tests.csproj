@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="TUnit" />
+    <PackageReference Include="TUnit.Assertions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Odyssey.Abstractions\Odyssey.Abstractions.csproj" />
+    <ProjectReference Include="..\Odyssey.Tests.Common\Odyssey.Tests.Common.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,9 @@
+{
+  "profiles": {
+    "OpenCli (repo root)": {
+      "commandName": "Project",
+      "workingDirectory": "..\\..",
+      "commandLineArgs": ""
+    }
+  }
+}

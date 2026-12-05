@@ -1,0 +1,52 @@
+<!-- Verbatim excerpt of https://github.com/lxml/lxml/blob/master/CHANGES.txt (BSD-3-Clause), fetched 2026-08-24. -->
+
+==============
+lxml changelog
+==============
+
+7.0.0b1 (2026-0?-??)
+====================
+
+Bugs fixed
+----------
+
+* LP#2143321: A ``NameError`` in ``doctestcompare`` when the doctests are processed
+  by a non-standard module.
+  Original patch by Rahul Kumar.
+
+* GH#492: Failures in ``htmldiff()`` to string-join the diff result are now propagated
+  instead of silently returning an empty result.
+  Patch by Juan Carlos Carvajal B.
+
+Other changes
+-------------
+
+* Built using Cython 3.3.0b1.
+
+
+7.0.0a3 (2026-06-16)
+====================
+
+Features added
+--------------
+
+* ``.find()`` and ``.findall()`` now take advantage of their read-locked tree
+  to skip tree modification checks, making them visibly faster.
+
+* Python Element proxy instantiation was tuned another bit to shave off more of the
+  performance disadvantages added by tree locking.
+
+* The path compilation cache used by ElementPath uses an LRU eviction scheme.
+  It previously just cleared the whole cache when overflowing.
+
+Bugs fixed
+----------
+
+* Attribute iteration now remembers a safe integer index instead of a tree attribute pointer
+  that is potentially subject of user side modifications.  This may make attribute iteration
+  slightly slower for long sequences of attributes but allows for attribute manipulation
+  between iteration steps, giving similar iteration+manipulation semantics as Python lists.
+
+* Several issues (race conditions, memory leaks on error handling, crashes)
+  were found via an automated review and subsequently resolved.
+  Review contributed by devdanzin.

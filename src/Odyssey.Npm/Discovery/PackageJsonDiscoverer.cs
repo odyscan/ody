@@ -1,0 +1,77 @@
+using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using Odyssey.Abstractions.Discovery;
+
+namespace Odyssey.Npm.Discovery;
+
+/// <summary>
+/// Discovers npm packages declared in one <c>package.json</c>. Workspace members are not followed: each
+/// nested <c>package.json</c> is discovered on its own.
+/// </summary>
+internal sealed class PackageJsonDiscoverer(
+    ILogger<PackageJsonDiscoverer> logger) : ProjectFileDiscovererBase
+{
+    private static readonly string[] DependencyKeys =
+    [
+        "dependencies",
+        "devDependencies",
+        "peerDependencies",
+        "optionalDependencies"
+    ];
+
+    public override IReadOnlyCollection<string> FileNames { get; } = ["package.json"];
+
+    public override Task<DiscoveryResult> DiscoverAsync(
+        string fileContent,
+        string filePath,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(fileContent))
+            return Task.FromResult(DiscoveryResult.Empty);
+
+        try
+        {
+            using var doc = JsonDocument.Parse(fileContent, ManifestBounds.Json);
+            var root = doc.RootElement;
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var integrations = new List<DiscoveredIntegration>();
+
+            CollectDependencies(root, filePath, seen, integrations);
+
+            return Task.FromResult(new DiscoveryResult(integrations, IsSupported: true));
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to parse package.json at '{FilePath}'; skipping it.", filePath);
+            return Task.FromResult(DiscoveryResult.Unparsed);
+        }
+    }
+
+    private static void CollectDependencies(
+        JsonElement root,
+        string sourceFilePath,
+        HashSet<string> seen,
+        List<DiscoveredIntegration> integrations)
+    {
+        foreach (var key in DependencyKeys)
+        {
+            if (!root.TryGetProperty(key, out var section))
+                continue;
+
+            var metadata = NpmOccurrenceMetadata.Section(key);
+
+            foreach (var dep in section.EnumerateObject())
+            {
+                if (!seen.Add(dep.Name))
+                    continue;
+
+                var spec = dep.Value.GetString();
+                var (resolvedVersion, constraint, isFrozen) = NpmVersionConstraintResolver.Resolve(spec);
+                integrations.Add(new DiscoveredIntegration(
+                    dep.Name, resolvedVersion, NpmEcosystem.Key, string.Empty, sourceFilePath, constraint, isFrozen,
+                    metadata));
+            }
+        }
+    }
+}

@@ -1,0 +1,24 @@
+using System.Text.Json.Nodes;
+
+namespace Odyssey.Reporting.Models;
+
+/// <summary>
+/// What a change report is built from: one integration's upgrade between two versions.
+/// <paramref name="Ecosystem"/> is the ecosystem key, such as <c>"nuget"</c>, <c>"npm"</c> or <c>"rest-api"</c>.
+/// <paramref name="VersionChangelogs"/> holds the versions being reported on, oldest first, each with its notes:
+/// the last one is the target.
+/// </summary>
+public sealed record ReportRequest(
+    string IntegrationName,
+    string Ecosystem,
+    string FromVersion,
+    string ToVersion,
+    IReadOnlyList<VersionChangelog> VersionChangelogs
+)
+{
+    /// <summary>
+    /// The registry metadata of <see cref="FromVersion"/>, or null when there is none. The target's is the
+    /// last changelog's <see cref="VersionChangelog.Metadata"/>.
+    /// </summary>
+    public JsonObject? BaselineMetadata { get; init; }
+}

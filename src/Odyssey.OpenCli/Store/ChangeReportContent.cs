@@ -1,0 +1,48 @@
+using System.Text.Json.Serialization;
+using Odyssey.Abstractions;
+using Odyssey.Abstractions.Advisories;
+using Odyssey.Reporting.Models;
+
+namespace Odyssey.OpenCli.Store;
+
+/// <summary>
+/// What a render needs beyond the report's identity, captured at scan time. Stored as JSON: a shape change here or
+/// in its types bumps <see cref="LocalStoreSchema.CurrentSchemaVersion"/>, unless older rows still render the same.
+/// <paramref name="ManifestPaths"/> are the files the reader edits: the declaring manifests, or for a transitive
+/// report (<see cref="ChangeReportRecord.IsTransitive"/>) the lock files that resolve the package.
+/// </summary>
+internal sealed record ChangeReportContent(
+    DateTime ReleasedAt,
+    ChangeReportResult Report,
+    IReadOnlyList<ChangeReportContent.IntermediateVersion> IntermediateVersions,
+    IReadOnlyList<string> ManifestPaths,
+    IReadOnlyList<SecurityAdvisory> SecurityAdvisories)
+{
+    /// <summary>
+    /// Where the registry stood on this report's version when it was graded, or null. Stored as its word, an
+    /// empty word for none, so retirement can tell a standing finding from a plain advisory notice.
+    /// </summary>
+    [JsonConverter(typeof(RegistryStandingWordConverter))]
+    public RegistryStanding? Standing { get; init; }
+
+    /// <summary>
+    /// The registry's deprecation note on this report's version when it was graded, or empty. Stored so
+    /// retirement can tell what the row stood on.
+    /// </summary>
+    public string Deprecation { get; init; } = string.Empty;
+
+    /// <summary>One version the scan found between <c>from</c> and <c>to</c>, the to-version included.</summary>
+    public sealed record IntermediateVersion(
+        string VersionString,
+        DateTime ReleasedAt,
+        IReadOnlyList<string> ChangelogExcerpts)
+    {
+        /// <summary>Why the version has no excerpts, from the scan that wrote the report.</summary>
+        public string NoNotesReason { get; init; } = string.Empty;
+
+        /// <summary>
+        /// Where the version's kept notes can be read in full; empty when unknown, and on rows from before it.
+        /// </summary>
+        public string NotesUrl { get; init; } = string.Empty;
+    }
+}

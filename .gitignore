@@ -1,0 +1,9 @@
+bin/
+obj/
+artifacts/
+coverage/
+TestResults/
+node_modules/
+.vs/
+.idea/
+*.user

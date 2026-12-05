@@ -1,0 +1,146 @@
+using Microsoft.Extensions.Logging;
+using Odyssey.Abstractions.Security.CredentialTrust;
+using Odyssey.Abstractions.Security.NetworkTrust;
+using Odyssey.Abstractions.Security;
+using Odyssey.Abstractions;
+
+namespace Odyssey.NuGet.Scanner;
+
+/// <summary>Reads a version's <c>releaseNotes</c> from its catalog entry, fetching the file when it is a URL.</summary>
+/// <remarks>
+/// The feed can name any host in these values, so the credential goes only to the service index's origin. A private
+/// feed that serves its catalog from another host therefore yields no release notes.
+/// </remarks>
+internal sealed class NuGetReleaseNotesProvider(
+    IHttpClientFactory httpClientFactory,
+    INuGetServiceIndex serviceIndex,
+    ILogger<NuGetReleaseNotesProvider> logger) : INuGetReleaseNotesProvider
+{
+    /// <summary>
+    /// The cap on a file a <c>releaseNotes</c> URL points at. The same as
+    /// <c>GitHubChangelogEnricher.MaxChangelogBytes</c>, since the file is usually a <c>CHANGELOG.md</c>.
+    /// </summary>
+    internal const int MaxReleaseNotesBytes = 4 * 1024 * 1024;
+
+    /// <inheritdoc/>
+    public async Task<NuGetReleaseNotes?> GetReleaseNotesAsync(
+        string serviceIndexUrl,
+        string packageId,
+        string version,
+        AuthCredential credential,
+        CancellationToken cancellationToken)
+    {
+        var feed = new NuGetFeed(httpClientFactory, serviceIndexUrl, credential, logger);
+
+        if (!packageId.TryToRegistrationPathSegment(out var packageSegment)
+            || !version.TryToUrlPathSegment(out var versionSegment))
+        {
+            logger.LogWarning(
+                "Skipping NuGet release notes for '{PackageId}@{Version}': {Reason}",
+                packageId,
+                version,
+                UriPathSegmentExtensions.UnusableSegmentMessage(
+                    packageId.IsUsableAsUrlPathSegment ? version : packageId));
+            return null;
+        }
+
+        var registrationsBaseUrl = await serviceIndex
+            .GetRegistrationsBaseUrlAsync(serviceIndexUrl, credential, cancellationToken);
+
+        var leafUrl = $"{registrationsBaseUrl.TrimEnd('/')}/{packageSegment}/{versionSegment}.json";
+
+        var leaf = await FetchJsonAsync<RegistrationLeafResponse>(feed, leafUrl, cancellationToken);
+        if (string.IsNullOrWhiteSpace(leaf?.CatalogEntry))
+            return null;
+
+        var entry = await FetchJsonAsync<CatalogEntryResponse>(
+            feed, leaf.CatalogEntry, cancellationToken);
+        if (string.IsNullOrWhiteSpace(entry?.ReleaseNotes))
+            return null;
+
+        var trimmed = entry.ReleaseNotes.Trim();
+
+        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var notesUri) || !notesUri.IsHttpOrHttps())
+        {
+            return new NuGetReleaseNotes(trimmed);
+        }
+
+        if (notesUri.ToGitHubFileUrl() is not { } fileUrl)
+        {
+            logger.LogInformation(
+                "Skipping the releaseNotes URL '{Url}' for '{PackageId}@{Version}': a GitHub page, not a file.",
+                trimmed.ToCredentialSafeUrl(), packageId, version);
+            return null;
+        }
+
+        var text = await FetchStringAsync(feed, fileUrl, cancellationToken);
+        return text is null ? null : new NuGetReleaseNotes(text, trimmed.ToCredentialSafeUrl());
+    }
+
+    private static bool LooksLikeHtmlDocument(string body)
+    {
+        var head = body.AsSpan().TrimStart();
+        return head.StartsWith("<!doctype", StringComparison.OrdinalIgnoreCase)
+            || head.StartsWith("<html", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task<T?> FetchJsonAsync<T>(
+        NuGetFeed feed, string url, CancellationToken ct)
+    {
+        using var response = await SendAsync(feed, url, ct);
+        if (response is null || !response.IsSuccessStatusCode)
+            return default;
+
+        return await response.Content.ReadFromJsonAsync<T>(NuGetSerializerOptions.Default, ct);
+    }
+
+    private async Task<string?> FetchStringAsync(
+        NuGetFeed feed, string url, CancellationToken ct)
+    {
+        using var response = await SendAsync(feed, url, ct, MaxReleaseNotesBytes);
+        if (response is null || !response.IsSuccessStatusCode)
+            return null;
+
+        var body = await response.Content.ReadAsStringAsync(ct);
+        var declaredHtml = string.Equals(
+            response.Content.Headers.ContentType?.MediaType, "text/html", StringComparison.OrdinalIgnoreCase);
+        if (declaredHtml || LooksLikeHtmlDocument(body))
+        {
+            logger.LogWarning(
+                "The releaseNotes URL '{Url}' returned an HTML page, not notes; storing nothing.",
+                url.ToCredentialSafeUrl());
+            return null;
+        }
+
+        return body;
+    }
+
+    private async Task<HttpResponseMessage?> SendAsync(
+        NuGetFeed feed,
+        string url,
+        CancellationToken ct,
+        int? maxResponseBytes = null)
+    {
+        try
+        {
+            return await feed.SendAsync(url, ct, maxResponseBytes);
+        }
+        catch (ResponseTooLargeException ex)
+        {
+            logger.LogWarning(
+                "Refusing the URL '{Url}' from the feed: it is at least {ObservedBytes} bytes, "
+                + "over the {MaxBytes} byte limit.",
+                url.ToCredentialSafeUrl(), ex.ObservedBytes, ex.MaxBytes);
+            return null;
+        }
+        catch (HttpRequestException ex) when (ex.IsPublicAddressRefusal())
+        {
+            logger.LogWarning(
+                ex,
+                "Refusing the URL '{Url}' from the feed: its host does not resolve to a public "
+                + "address.",
+                url.ToCredentialSafeUrl());
+            return null;
+        }
+    }
+}

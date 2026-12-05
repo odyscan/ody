@@ -1,0 +1,16 @@
+namespace Odyssey.Abstractions;
+
+/// <summary>Size limits on stored version text.</summary>
+public static class VersionBounds
+{
+    /// <summary>
+    /// Longest release notes kept for a version; the rest is dropped. A stored column width matches it, so
+    /// change both together.
+    /// </summary>
+    public const int MaxReleaseNotesLength = 5000;
+
+    /// <summary>
+    /// Longest release-notes link kept; a longer one is dropped whole. A stored column width matches it.
+    /// </summary>
+    public const int MaxReleaseNotesUrlLength = 2048;
+}

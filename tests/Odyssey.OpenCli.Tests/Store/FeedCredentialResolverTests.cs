@@ -1,0 +1,283 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using Odyssey.Abstractions.Security.CredentialTrust;
+using Odyssey.Abstractions.Discovery;
+using Odyssey.Tests.Common;
+using Odyssey.Npm;
+using Odyssey.Npm.Discovery;
+using Odyssey.NuGet;
+using Odyssey.NuGet.Discovery;
+using Odyssey.OpenCli.Store;
+
+namespace Odyssey.OpenCli.Tests.Store;
+
+public sealed class FeedCredentialResolverTests : IDisposable
+{
+    private const string FeedUrl = "https://nuget.acme.internal/v3/index.json";
+
+    private readonly string _repoRoot;
+    private readonly OdysseyWorkspace _workspace;
+
+    public FeedCredentialResolverTests()
+    {
+        _repoRoot = Path.Combine(Path.GetTempPath(), "odyssey-credresolver-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_repoRoot);
+        _workspace = new OdysseyWorkspace(_repoRoot);
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_repoRoot))
+        {
+            Directory.Delete(_repoRoot, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// The configs live in the scanned repository, which is untrusted, so the feed host is allowlisted to keep
+    /// the trust rule out of tests about dispatch and search order.
+    /// </summary>
+    private static readonly CredentialHostAllowlist Allowlist =
+        CredentialHostAllowlist.Parse(["nuget.acme.internal", "npm.acme.internal"]);
+
+    private FeedCredentialResolver CreateResolver() => CreateResolver(Allowlist);
+
+    private FeedCredentialResolver CreateResolver(CredentialHostAllowlist allowlist)
+    {
+        var fileSystem = new RealFileSystem();
+        var trustPolicy = new CredentialTrustPolicy(allowlist);
+        return new FeedCredentialResolver(
+            _workspace,
+            [
+                new NuGetCredentialReader(fileSystem, trustPolicy, NullLogger<NuGetCredentialReader>.Instance),
+                new NpmCredentialReader(fileSystem, trustPolicy, NullLogger<NpmCredentialReader>.Instance),
+            ]);
+    }
+
+    private void WriteNuGetConfig(string relativeDirectory, string password)
+    {
+        var directory = Path.Combine(_repoRoot, relativeDirectory);
+        Directory.CreateDirectory(directory);
+        File.WriteAllText(Path.Combine(directory, "nuget.config"), $"""
+            <?xml version="1.0" encoding="utf-8"?>
+            <configuration>
+              <packageSources>
+                <add key="acme" value="{FeedUrl}" />
+              </packageSources>
+              <packageSourceCredentials>
+                <acme>
+                  <add key="ClearTextPassword" value="{password}" />
+                </acme>
+              </packageSourceCredentials>
+            </configuration>
+            """);
+    }
+
+    [Test]
+    public async Task Resolve_UnknownEcosystem_ReturnsNone()
+    {
+        var credential = CreateResolver().Resolve("cargo", FeedUrl);
+
+        await Assert.That(credential).IsEqualTo(AuthCredential.None);
+    }
+
+    [Test]
+    public async Task Resolve_EmptyFeed_ReturnsNone()
+    {
+        var credential = CreateResolver().Resolve(NuGetEcosystem.Key, string.Empty);
+
+        await Assert.That(credential).IsEqualTo(AuthCredential.None);
+    }
+
+    [Test]
+    public async Task Resolve_RepoRootConfig_ReturnsCredential()
+    {
+        WriteNuGetConfig(relativeDirectory: ".", password: "root-secret");
+
+        var credential = CreateResolver().Resolve(NuGetEcosystem.Key, FeedUrl);
+
+        await Assert.That(credential.Token).IsEqualTo("root-secret");
+    }
+
+    [Test]
+    public async Task Resolve_NestedManifestConfig_IsFoundFromManifestDirectory()
+    {
+        WriteNuGetConfig(relativeDirectory: "src/app", password: "nested-secret");
+
+        var fromNested = CreateResolver()
+            .Resolve(NuGetEcosystem.Key, FeedUrl, ["src/app"]);
+        var fromRootOnly = CreateResolver()
+            .Resolve(NuGetEcosystem.Key, FeedUrl);
+
+        await Assert.That(fromNested.Token).IsEqualTo("nested-secret");
+        await Assert.That(fromRootOnly).IsEqualTo(AuthCredential.None)
+            .Because("without the manifest directory the nested config is out of reach, so the feed scans anonymously");
+    }
+
+    [Test]
+    public async Task Resolve_CredentialDeclaredOnlyInsideTheRepository_ReturnsNone()
+    {
+        WriteNuGetConfig(relativeDirectory: ".", password: "repo-secret");
+        var fileSystem = new RealFileSystem();
+        var trustPolicy = new CredentialTrustPolicy(CredentialHostAllowlist.Empty);
+        var resolver = new FeedCredentialResolver(
+            _workspace,
+            [
+                new NuGetCredentialReader(fileSystem, trustPolicy, NullLogger<NuGetCredentialReader>.Instance),
+                new NpmCredentialReader(fileSystem, trustPolicy, NullLogger<NpmCredentialReader>.Instance),
+            ]);
+
+        var credential = resolver.Resolve(NuGetEcosystem.Key, FeedUrl);
+
+        await Assert.That(credential).IsEqualTo(AuthCredential.None)
+            .Because("the config is committed in the scanned repository and nothing else names the host");
+    }
+
+    [Test]
+    public async Task Resolve_WhenScanningBeneathTheCheckoutRoot_StillDistrustsTheRepositorysOwnConfig()
+    {
+        Directory.CreateDirectory(Path.Combine(_repoRoot, ".git"));
+        WriteNuGetConfig(relativeDirectory: ".", password: "repo-secret");
+        var scanPath = Path.Combine(_repoRoot, "src", "app");
+        Directory.CreateDirectory(scanPath);
+
+        var fileSystem = new RealFileSystem();
+        var trustPolicy = new CredentialTrustPolicy(CredentialHostAllowlist.Empty);
+        var resolver = new FeedCredentialResolver(
+            new OdysseyWorkspace(scanPath),
+            [
+                new NuGetCredentialReader(fileSystem, trustPolicy, NullLogger<NuGetCredentialReader>.Instance),
+                new NpmCredentialReader(fileSystem, trustPolicy, NullLogger<NpmCredentialReader>.Instance),
+            ]);
+
+        var credential = resolver.Resolve(NuGetEcosystem.Key, FeedUrl);
+
+        await Assert.That(credential).IsEqualTo(AuthCredential.None)
+            .Because("'ody scan --path src/app' puts the repository's own config above the scan path, and it is "
+                + "still the repository's, so it must not vouch for its host");
+    }
+
+    [Test]
+    public async Task Resolve_WhenTheGateDenies_WarnsOnceRatherThanOncePerManifestDirectory()
+    {
+        WriteNuGetConfig(relativeDirectory: ".", password: "repo-secret");
+        var manifestDirectories = Enumerable.Range(0, 5).Select(i => $"src/app{i}").ToArray();
+        foreach (var directory in manifestDirectories)
+        {
+            Directory.CreateDirectory(Path.Combine(_repoRoot, directory));
+        }
+
+        var fileSystem = new RealFileSystem();
+        var trustPolicy = new CredentialTrustPolicy(CredentialHostAllowlist.Empty);
+        var logger = new CapturingLogger<NuGetCredentialReader>();
+        var resolver = new FeedCredentialResolver(
+            _workspace,
+            [
+                new NuGetCredentialReader(fileSystem, trustPolicy, logger),
+                new NpmCredentialReader(fileSystem, trustPolicy, NullLogger<NpmCredentialReader>.Instance),
+            ]);
+
+        var credential = resolver.Resolve(NuGetEcosystem.Key, FeedUrl, manifestDirectories);
+
+        await Assert.That(credential).IsEqualTo(AuthCredential.None);
+        await Assert.That(logger.Warnings).HasSingleItem()
+            .Because("every other root would be refused the same way, so asking them only repeats the warning");
+    }
+
+    [Test]
+    public async Task Resolve_NpmEcosystem_DispatchesToTheNpmReaderWithTheSameArgumentOrder()
+    {
+        var directory = Path.Combine(_repoRoot, "src", "web");
+        Directory.CreateDirectory(directory);
+        await File.WriteAllTextAsync(
+            Path.Combine(directory, ".npmrc"), "//npm.acme.internal/:_authToken=npm-secret");
+
+        var credential = CreateResolver().Resolve(NpmEcosystem.Key, "https://npm.acme.internal/", ["src/web"]);
+
+        await Assert.That(credential.Token).IsEqualTo("npm-secret")
+            .Because("the npm reader takes two string paths that are easy to swap");
+    }
+
+    [Test]
+    public async Task Resolve_WhenTheGateRefuses_RecordsTheRefusalForTheScanReport()
+    {
+        WriteNuGetConfig(relativeDirectory: ".", password: "repo-secret");
+        var resolver = CreateResolver(CredentialHostAllowlist.Empty);
+
+        resolver.Resolve(NuGetEcosystem.Key, FeedUrl);
+
+        var denied = resolver.Denials.Single();
+        await Assert.That(denied.Ecosystem).IsEqualTo(NuGetEcosystem.Key);
+        await Assert.That(denied.FeedUrl).IsEqualTo(FeedUrl);
+        await Assert.That(denied.Denial.Host).IsEqualTo("nuget.acme.internal")
+            .Because("the warning is only a log line; the scan's output needs the host and the file that named it");
+        await Assert.That(denied.Denial.DeclaringConfigPath).Contains("nuget.config");
+        await Assert.That(denied.Denial.Reason).IsEqualTo(CredentialTrustDenial.UntrustedHost);
+    }
+
+    [Test]
+    public async Task Resolve_WhenNothingIsRefused_RecordsNothing()
+    {
+        WriteNuGetConfig(relativeDirectory: ".", password: "root-secret");
+        var resolver = CreateResolver();
+
+        resolver.Resolve(NuGetEcosystem.Key, FeedUrl);
+
+        await Assert.That(resolver.Denials).IsEmpty();
+    }
+
+    [Test]
+    public async Task Resolve_TheSameRefusedFeedTwice_RecordsOneRefusal()
+    {
+        WriteNuGetConfig(relativeDirectory: ".", password: "repo-secret");
+        var resolver = CreateResolver(CredentialHostAllowlist.Empty);
+
+        resolver.Resolve(NuGetEcosystem.Key, FeedUrl);
+        resolver.Resolve(NuGetEcosystem.Key, FeedUrl);
+
+        await Assert.That(resolver.Denials).Count().IsEqualTo(1)
+            .Because("many integrations share one feed, and the report names hosts, not attempts");
+    }
+
+    [Test]
+    public async Task Resolve_CachesResolvedCredential_AcrossConfigDeletion()
+    {
+        WriteNuGetConfig(relativeDirectory: ".", password: "cached-secret");
+        var resolver = CreateResolver();
+
+        var first = resolver.Resolve(NuGetEcosystem.Key, FeedUrl);
+
+        File.Delete(Path.Combine(_repoRoot, "nuget.config"));
+        var second = resolver.Resolve(NuGetEcosystem.Key, FeedUrl);
+
+        await Assert.That(first.Token).IsEqualTo("cached-secret");
+        await Assert.That(second.Token).IsEqualTo("cached-secret")
+            .Because("a feed resolves to one credential per run, so deleting the config must not change the second result");
+    }
+
+    [Test]
+    public async Task ResolveForAsync_FeedAlreadyResolved_DoesNotReadOccurrencesAgain()
+    {
+        var readIds = new List<Guid>();
+        Func<Guid, CancellationToken, Task<IReadOnlyList<OccurrenceRecord>>> listOccurrences = (id, _) =>
+        {
+            readIds.Add(id);
+            return Task.FromResult<IReadOnlyList<OccurrenceRecord>>([]);
+        };
+        var resolver = CreateResolver();
+        var entry = new InventoryEntry
+        {
+            Ecosystem = NuGetEcosystem.Key,
+            Identifier = "Polly",
+            ResolvedFeedUrl = FeedUrl,
+            DiscoveredAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow,
+        };
+
+        await resolver.ResolveForAsync(entry, listOccurrences, CancellationToken.None);
+        var sameFeed = entry with { Id = Guid.CreateVersion7() };
+        await resolver.ResolveForAsync(sameFeed, listOccurrences, CancellationToken.None);
+
+        await Assert.That(readIds).IsEquivalentTo([entry.Id])
+            .Because("scan asks twice per entry and many entries share a feed, so only the first ask reads the directories");
+    }
+}

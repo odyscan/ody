@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Shared test-support library, not a test project itself (no test runner). -->
+    <IsTestProject>false</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Odyssey.Abstractions only. Fakes that need an engine belong in a sibling library, so a consumer
+         picks up the engine graph by asking for it — see Odyssey.Tests.Common.Orchestration. -->
+    <ProjectReference Include="..\..\src\Odyssey.Abstractions\Odyssey.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>

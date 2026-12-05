@@ -1,0 +1,140 @@
+using System.Net;
+using NuGet.Frameworks;
+using NuGet.Versioning;
+using Odyssey.Abstractions.Security.CredentialTrust;
+
+namespace Odyssey.NuGet.Scanner;
+
+/// <summary>
+/// Reads a package's versions from the V3 registration resource: its index, then any page the index
+/// does not inline.
+/// </summary>
+internal sealed class NuGetRegistrationClient(NuGetFeed feed, string registrationsBaseUrl) : INuGetRegistrationClient
+{
+    /// <summary>The dependency group target of a group that names no framework.</summary>
+    internal const string AnyFramework = "any";
+
+    private const int UnlistedPublishedYear = 1900;
+
+    private const int MaxConcurrentPageFetches = 8;
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<NuGetVersionMetadata>> GetAllVersionsAsync(
+        string packageId,
+        CancellationToken cancellationToken)
+    {
+        var entries = await GetCatalogEntriesAsync(packageId, cancellationToken);
+
+        return [.. entries.Select(ToVersionMetadata)];
+    }
+
+    /// <inheritdoc/>
+    public async Task<NuGetVersionMetadata?> GetVersionAsync(
+        string packageId,
+        string version,
+        CancellationToken cancellationToken)
+    {
+        if (!NuGetVersion.TryParse(version, out var wanted))
+            return null;
+
+        var entries = await GetCatalogEntriesAsync(packageId, cancellationToken, page => MayHold(page, wanted));
+        var entry = entries.FirstOrDefault(e => ParseVersion(e) == wanted);
+        return entry is null ? null : ToVersionMetadata(entry);
+    }
+
+    /// <summary>
+    /// Every catalog entry for <paramref name="packageId"/>, listed or not, on the pages <paramref name="readPage"/>
+    /// accepts. Empty when the feed does not hold the package.
+    /// </summary>
+    internal async Task<IReadOnlyList<RegistrationCatalogEntry>> GetCatalogEntriesAsync(
+        string packageId,
+        CancellationToken cancellationToken,
+        Func<RegistrationPage, bool>? readPage = null)
+    {
+        var indexUrl = $"{registrationsBaseUrl.TrimEnd('/')}/{Uri.EscapeDataString(packageId.ToLowerInvariant())}/index.json";
+        var index = await feed.GetJsonAsync<RegistrationIndex>(indexUrl, cancellationToken);
+        if (index is null)
+            return [];
+
+        using var throttle = new SemaphoreSlim(MaxConcurrentPageFetches);
+        var leavesByPage = await Task.WhenAll((index.Items ?? [])
+            .Where(page => readPage?.Invoke(page) ?? true)
+            .Select(async page =>
+            {
+                if (page.Items is not null)
+                    return page.Items;
+
+                await throttle.WaitAsync(cancellationToken);
+                try { return await FetchPageItemsAsync(page.Id, cancellationToken); }
+                finally { throttle.Release(); }
+            }));
+
+        return [.. leavesByPage.SelectMany(leaves => leaves).Select(l => l.CatalogEntry).OfType<RegistrationCatalogEntry>()];
+    }
+
+    /// <summary>False only when the page's bounds parse and leave <paramref name="version"/> outside them.</summary>
+    private static bool MayHold(RegistrationPage page, NuGetVersion version) =>
+        !NuGetVersion.TryParse(page.Lower, out var lower)
+        || !NuGetVersion.TryParse(page.Upper, out var upper)
+        || (version >= lower && version <= upper);
+
+    private async Task<List<RegistrationLeaf>> FetchPageItemsAsync(string pageUrl, CancellationToken cancellationToken)
+    {
+        var page = await feed.GetJsonAsync<RegistrationPage>(pageUrl, cancellationToken);
+        return page?.Items ?? throw new HttpRequestException(
+            $"The NuGet feed did not return the registration page '{pageUrl.ToCredentialSafeUrl()}' that its index lists.",
+            inner: null,
+            page is null ? HttpStatusCode.NotFound : null);
+    }
+
+    internal static bool IsListed(RegistrationCatalogEntry entry) =>
+        entry.Listed != false && entry.Published?.Year != UnlistedPublishedYear;
+
+    private static DateTime? PublishedAt(RegistrationCatalogEntry entry) =>
+        entry.Published is { } published && published.Year != UnlistedPublishedYear
+            ? published.UtcDateTime
+            : null;
+
+    internal static NuGetVersion? ParseVersion(RegistrationCatalogEntry entry) =>
+        NuGetVersion.TryParse(entry.Version, out var version) ? version : null;
+
+    /// <summary>The short folder name of the group's framework, or <see cref="AnyFramework"/>.</summary>
+    internal static string TargetFrameworkOf(RegistrationDependencyGroup group) =>
+        string.IsNullOrWhiteSpace(group.TargetFramework)
+            ? AnyFramework
+            : NuGetFramework.Parse(group.TargetFramework).GetShortFolderName();
+
+    private static NuGetVersionMetadata ToVersionMetadata(RegistrationCatalogEntry entry)
+    {
+        var version = ParseVersion(entry);
+        var tfms = new List<string>();
+        var deps = new Dictionary<string, IReadOnlyList<NuGetPackageDependency>>();
+
+        foreach (var group in entry.DependencyGroups ?? [])
+        {
+            var tfm = TargetFrameworkOf(group);
+            if (!tfms.Contains(tfm))
+                tfms.Add(tfm);
+
+            deps[tfm] = [.. (group.Dependencies ?? []).Select(d => new NuGetPackageDependency(d.Id, NormalizeRange(d.Range)))];
+        }
+
+        return new NuGetVersionMetadata(
+            Version: version?.ToNormalizedString() ?? entry.Version,
+            PublishedAt: PublishedAt(entry),
+            IsPrerelease: version?.IsPrerelease ?? false,
+            IsListed: IsListed(entry),
+            IsDeprecated: entry.Deprecation is not null,
+            DeprecationMessage: entry.Deprecation?.Message,
+            AlternatePackageId: entry.Deprecation?.AlternatePackage?.Id ?? string.Empty,
+            LicenseExpression: string.IsNullOrWhiteSpace(entry.LicenseExpression) ? null : entry.LicenseExpression,
+            TargetFrameworks: tfms,
+            DependencyGroups: deps);
+    }
+
+    /// <summary>A range as NuGet normalizes it: <c>13.0.1</c> reads <c>[13.0.1, )</c>; absent is any version.</summary>
+    private static string NormalizeRange(string? range) =>
+        string.IsNullOrWhiteSpace(range)
+            ? VersionRange.All.ToString()
+            : VersionRange.TryParse(range, out var parsed) ? parsed.ToString() : range;
+}

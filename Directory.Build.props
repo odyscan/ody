@@ -1,0 +1,71 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <!-- Every warning is an error. StrykerRun=true (env) lifts this: mutants trip warnings and Stryker then
+         drops the whole method. -->
+    <TreatWarningsAsErrors Condition="'$(StrykerRun)' != 'true'">true</TreatWarningsAsErrors>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <NuGetAuditMode>all</NuGetAuditMode>
+  </PropertyGroup>
+
+  <!--
+    The analyzer gate. EnforceCodeStyleInBuild runs the IDE rules on build, and IDE0005 (unused usings)
+    needs the documentation file. Rule severities are in .editorconfig and Sonar.globalconfig; the size
+    limits are in SonarLint.xml, and tests/Directory.Build.props points tests at their own.
+  -->
+  <PropertyGroup>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <SonarLintFile>$(MSBuildThisFileDirectory)SonarLint.xml</SonarLintFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <GlobalAnalyzerConfigFiles Include="$(MSBuildThisFileDirectory)Sonar.globalconfig" />
+    <AdditionalFiles Include="$(SonarLintFile)" Visible="false" />
+  </ItemGroup>
+
+  <!--
+    CVE-2025-6965 (High; found by NuGetAuditMode=all, triaged 2026-08): memory corruption in SQLite
+    < 3.50.2 from crafted aggregate queries, via SQLitePCLRaw.lib.e_sqlite3 2.1.11 from
+    Microsoft.Data.Sqlite. No patched build exists yet. The CLI runs only its own SQL, but the database
+    is <repo>/.ody/odyssey.db, so a cloned repo could ship a crafted one whose views or triggers run on
+    that SQL. Remove once Microsoft.Data.Sqlite bundles SQLite >= 3.50.2.
+  -->
+  <ItemGroup>
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-2m69-gcr7-jv3q" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <Authors>Odyssey team</Authors>
+    <Company>Odyssey team</Company>
+    <Product>Odyssey</Product>
+    <Title>Odyssey</Title>
+    <Description>Dependency change detection and auto-remediation platform</Description>
+    <Copyright>Copyright (c) Odyssey team 2026</Copyright>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/odyscan/ody</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/odyscan/ody.git</RepositoryUrl>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <PackageTags>dependency;dependencies;changelog;vulnerability;nuget;npm;upgrade</PackageTags>
+  </PropertyGroup>
+
+  <!--
+    CI overrides a part with /p:VersionPatch=42 and marks a pre-release with /p:VersionSuffix=preview.1.
+  -->
+  <PropertyGroup>
+    <VersionMajor>0</VersionMajor>
+    <VersionMinor>0</VersionMinor>
+    <VersionPatch>6</VersionPatch>
+    <VersionPrefix>$(VersionMajor).$(VersionMinor).$(VersionPatch)</VersionPrefix>
+  </PropertyGroup>
+</Project>

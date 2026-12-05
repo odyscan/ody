@@ -1,0 +1,393 @@
+using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging.Abstractions;
+using Odyssey.Abstractions.Advisories;
+using Odyssey.Abstractions.Scanner;
+using Odyssey.Npm.Scanner;
+using Odyssey.OpenCli.Reporting;
+using Odyssey.OpenCli.Store;
+using Odyssey.Orchestration.Scanning;
+using Odyssey.Orchestration.Scanning.Models;
+using Odyssey.Reporting.Generators;
+using Odyssey.Reporting.Models;
+using static Odyssey.OpenCli.Tests.Reporting.LocalReportWriterSetup;
+
+namespace Odyssey.OpenCli.Tests.Reporting;
+
+/// <summary>
+/// The update row a scan with new versions writes: its versions, its key, what it supersedes and what it counts.
+/// </summary>
+public sealed class LocalReportWriterTests : IDisposable
+{
+    private readonly LocalReportWriterFixture _fixture = new();
+
+    public void Dispose() => _fixture.Dispose();
+
+    [Test]
+    public async Task WriteReportsAsync_WithNewTransition_WritesRowAndReturnsOne()
+    {
+        await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
+        var entry = await _fixture.SeedAsync("nuget", "FluentValidation", "12.1.1", "src/App.csproj");
+        var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
+
+        var context = new ReportWriteContext(
+            entry.Id,
+            LatestKnownVersion: "12.1.1",
+            VersionDeltas: new[]
+            {
+                new VersionDelta(
+                    "12.3.0",
+                    new DateTime(2026, 3, 4, 0, 0, 0, DateTimeKind.Utc),
+                    new[] { new VersionEnrichment(ScanSourceType.NuGet, "Added Validator-level NotEmpty rules.") },
+                    Metadata: null),
+            },
+            VersionToTransitionId: new Dictionary<string, Guid> { ["12.3.0"] = Guid.NewGuid() });
+
+        var written = await writer.WriteReportsAsync(context, CancellationToken.None);
+
+        await Assert.That(written.Written).IsEqualTo(1);
+
+        var row = (await _fixture.RowsAsync(entry.Id)).Single();
+        await Assert.That(row.FromVersion).IsEqualTo("12.1.1");
+        await Assert.That(row.ToVersion).IsEqualTo("12.3.0");
+        await Assert.That(row.IsSuppressed).IsFalse();
+
+        var markdown = row.ToMarkdown();
+        await Assert.That(markdown).Contains("# nuget · FluentValidation");
+        await Assert.That(markdown).Contains("12.1.1 → 12.3.0");
+        await Assert.That(markdown).Contains("**Declared in:** src/App.csproj");
+    }
+
+    [Test]
+    public async Task WriteReportsAsync_StoredCommonJsBaseline_ListsTheEsModuleSwitchAndGradesCritical()
+    {
+        await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
+        var entry = await _fixture.SeedAsync("npm", "chalk", "4.1.2", "package.json");
+        await _fixture.Versions.PersistVersionsAndTransitionsAsync(
+            entry.Id,
+            [new IntegrationVersion(Guid.CreateVersion7(), "4.1.2", DateTime.UtcNow, string.Empty,
+                """{"npm":{"hasTypes":true,"license":"MIT"}}""")],
+            [],
+            CancellationToken.None);
+        var generator = new RuleBasedReportGenerator(
+            NullLogger<RuleBasedReportGenerator>.Instance, [new NpmVersionMetadataComparer()]);
+        var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean, generator);
+        var target = new JsonObject
+        {
+            ["npm"] = new JsonObject { ["hasTypes"] = true, ["license"] = "MIT", ["moduleType"] = "module" },
+        };
+
+        await writer.WriteReportsAsync(
+            new ReportWriteContext(
+                entry.Id,
+                "4.1.2",
+                [new VersionDelta("4.1.3", DateTime.UtcNow, [], target)],
+                new Dictionary<string, Guid> { ["4.1.3"] = Guid.NewGuid() }),
+            CancellationToken.None);
+
+        var report = (await _fixture.RowsAsync(entry.Id)).Single().Content.Report;
+        await Assert.That(report.Severity).IsEqualTo(Severity.Critical);
+        await Assert.That(report.Metadata.BreakingChanges.Single()).Contains("CommonJS to ES modules");
+    }
+
+    [Test]
+    public async Task WriteReportsAsync_TwoConsecutiveCallsForSameTransition_CountsOneAndKeepsOneRow()
+    {
+        await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
+        var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/App.csproj");
+        var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
+
+        var first = await writer.WriteReportsAsync(SingleDeltaContext(entry.Id, "8.4.0", "8.5.0"), CancellationToken.None);
+        var second = await writer.WriteReportsAsync(SingleDeltaContext(entry.Id, "8.4.0", "8.5.0"), CancellationToken.None);
+
+        await Assert.That(first.Written).IsEqualTo(1);
+        await Assert.That(second.Written).IsEqualTo(0)
+            .Because("a repeat call, such as a retry, replaces the same key and counts nothing new");
+        await Assert.That(await _fixture.RowsAsync(entry.Id)).Count().IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task WriteReportsAsync_NewerVersionOnALaterScan_SupersedesTheEarlierRow()
+    {
+        await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
+        var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/App.csproj");
+        var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
+
+        await writer.WriteReportsAsync(SingleDeltaContext(entry.Id, "8.4.0", "8.5.0"), CancellationToken.None);
+        var second = await writer.WriteReportsAsync(SingleDeltaContext(entry.Id, "8.4.0", "8.6.0"), CancellationToken.None);
+
+        await Assert.That(second.Written).IsEqualTo(1);
+        var rows = await _fixture.RowsAsync(entry.Id);
+        await Assert.That(rows).HasSingleItem()
+            .Because("an integration has one open report, or the list would show it twice");
+        await Assert.That(rows.Single().ToVersion).IsEqualTo("8.6.0");
+    }
+
+    [Test]
+    public async Task WriteReportsAsync_EmptyVersionToTransitionId_ReturnsZeroAndWritesNothing()
+    {
+        await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
+        var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/App.csproj");
+        var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
+
+        var context = new ReportWriteContext(
+            entry.Id,
+            LatestKnownVersion: "8.4.0",
+            VersionDeltas: new[]
+            {
+                new VersionDelta("8.3.0", DateTime.UtcNow, Array.Empty<VersionEnrichment>(), null),
+            },
+            VersionToTransitionId: new Dictionary<string, Guid>());
+
+        var written = await writer.WriteReportsAsync(context, CancellationToken.None);
+
+        await Assert.That(written.Written).IsEqualTo(0);
+        await Assert.That(await _fixture.RowsAsync(entry.Id)).IsEmpty();
+    }
+
+    [Test]
+    public async Task WriteReportsAsync_UnknownIntegrationId_ReturnsZero()
+    {
+        await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
+        var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
+
+        var written = await writer.WriteReportsAsync(
+            SingleDeltaContext(Guid.NewGuid(), "1.0.0", "1.1.0"), CancellationToken.None);
+
+        await Assert.That(written.Written).IsEqualTo(0);
+    }
+
+    /// <summary>8.4.1 came from an earlier scan, so it is not a to-version candidate.</summary>
+    [Test]
+    public async Task WriteReportsAsync_PicksLatestNewVersionAsToVersion_AndIgnoresAlreadyPersistedDeltas()
+    {
+        await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
+        var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/App.csproj");
+        var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
+
+        var context = new ReportWriteContext(
+            entry.Id,
+            LatestKnownVersion: "8.4.0",
+            VersionDeltas: new[]
+            {
+                new VersionDelta("8.4.1", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), Array.Empty<VersionEnrichment>(), null),
+                new VersionDelta("8.5.0", new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc), Array.Empty<VersionEnrichment>(), null),
+                new VersionDelta("8.6.0", new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc), Array.Empty<VersionEnrichment>(), null),
+            },
+            VersionToTransitionId: new Dictionary<string, Guid>
+            {
+                ["8.5.0"] = Guid.NewGuid(),
+                ["8.6.0"] = Guid.NewGuid(),
+            });
+
+        var written = await writer.WriteReportsAsync(context, CancellationToken.None);
+
+        await Assert.That(written.Written).IsEqualTo(1);
+        var row = (await _fixture.RowsAsync(entry.Id)).Single();
+        await Assert.That(row.ToVersion).IsEqualTo("8.6.0");
+    }
+
+    [Test]
+    public async Task WriteReportsAsync_MultipleNewVersions_RollsUpIntermediateSectionsIntoSingleReport()
+    {
+        await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
+        var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/App.csproj");
+        var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
+
+        var context = new ReportWriteContext(
+            entry.Id,
+            LatestKnownVersion: "8.4.0",
+            VersionDeltas: new[]
+            {
+                new VersionDelta(
+                    "8.5.0",
+                    new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+                    new[] { new VersionEnrichment(ScanSourceType.NuGet, "feat: ResiliencePipeline timeouts.") },
+                    null),
+                new VersionDelta(
+                    "8.6.0",
+                    new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc),
+                    new[] { new VersionEnrichment(ScanSourceType.NuGet, "fix: rate limiter regression.") },
+                    null),
+                new VersionDelta(
+                    "8.7.0",
+                    new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc),
+                    new[] { new VersionEnrichment(ScanSourceType.NuGet, "feat: hedging strategy.") },
+                    null),
+            },
+            VersionToTransitionId: new Dictionary<string, Guid>
+            {
+                ["8.5.0"] = Guid.NewGuid(),
+                ["8.6.0"] = Guid.NewGuid(),
+                ["8.7.0"] = Guid.NewGuid(),
+            });
+
+        var written = await writer.WriteReportsAsync(context, CancellationToken.None);
+
+        await Assert.That(written.Written).IsEqualTo(1);
+
+        var row = (await _fixture.RowsAsync(entry.Id)).Single();
+        await Assert.That(row.ToVersion).IsEqualTo("8.7.0");
+
+        var markdown = row.ToMarkdown();
+        await Assert.That(markdown).Contains("## Versions in this upgrade")
+            .Because("the rendering input survives the JSON round trip through the row");
+        await Assert.That(markdown).Contains("### 8.5.0");
+        await Assert.That(markdown).Contains("### 8.6.0");
+        await Assert.That(markdown).Contains("### 8.7.0");
+        await Assert.That(markdown).Contains("feat: ResiliencePipeline timeouts.");
+        await Assert.That(markdown).Contains("fix: rate limiter regression.");
+        await Assert.That(markdown).Contains("feat: hedging strategy.");
+    }
+
+    [Test]
+    public async Task WriteReportsAsync_VersionWithNoNotes_KeepsWhyThroughTheRow()
+    {
+        await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
+        var entry = await _fixture.SeedAsync("nuget", "TUnit", "1.0.0", "src/App.csproj");
+        var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
+
+        var context = new ReportWriteContext(
+            entry.Id,
+            LatestKnownVersion: "1.0.0",
+            VersionDeltas: new[]
+            {
+                new VersionDelta("1.1.0", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), [], null)
+                {
+                    NoNotesReason = "github-releases: rate-limited",
+                },
+                new VersionDelta(
+                    "1.2.0",
+                    new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc),
+                    new[] { new VersionEnrichment(ScanSourceType.GitHubReleases, "fix: null guard.") },
+                    null),
+            },
+            VersionToTransitionId: new Dictionary<string, Guid>
+            {
+                ["1.1.0"] = Guid.NewGuid(),
+                ["1.2.0"] = Guid.NewGuid(),
+            });
+
+        await writer.WriteReportsAsync(context, CancellationToken.None);
+
+        var markdown = (await _fixture.RowsAsync(entry.Id)).Single().ToMarkdown();
+        await Assert.That(markdown).Contains("No release notes. github-releases: rate-limited.");
+    }
+
+    [Test]
+    public async Task WriteReportsAsync_VersionWithANotesLink_KeepsItThroughTheRow()
+    {
+        await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
+        var entry = await _fixture.SeedAsync("nuget", "TUnit", "1.0.0", "src/App.csproj");
+        var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
+
+        var context = new ReportWriteContext(
+            entry.Id,
+            LatestKnownVersion: "1.0.0",
+            VersionDeltas: new[]
+            {
+                new VersionDelta(
+                    "1.1.0",
+                    new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+                    new[]
+                    {
+                        new VersionEnrichment(
+                            ScanSourceType.GitHubReleases, "fix: null guard.", "https://example.test/1.1.0"),
+                    },
+                    null),
+            },
+            VersionToTransitionId: new Dictionary<string, Guid> { ["1.1.0"] = Guid.NewGuid() });
+
+        await writer.WriteReportsAsync(context, CancellationToken.None);
+
+        var row = (await _fixture.RowsAsync(entry.Id)).Single();
+        await Assert.That(row.ToMarkdown()).Contains("Release notes: `https://example.test/1.1.0`");
+        await Assert.That(row.Content.Report.Metadata.Versions.Single().NotesUrl)
+            .IsEqualTo("https://example.test/1.1.0");
+    }
+
+    [Test]
+    public async Task WriteReportsAsync_OnlyABackportsTransition_StillWritesTheCurrentVersionReport()
+    {
+        await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
+        var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/App.csproj", isFrozen: false);
+        var provider = new FakeSecurityAdvisoryProvider(AdvisoryLookup.Found([new SecurityAdvisory("X", "HIGH", null, "", "", "")]));
+        var writer = _fixture.CreateWriter(provider);
+        var backportOnly = new ReportWriteContext(
+            entry.Id, "8.4.0", VersionDeltas: [], VersionToTransitionId: new Dictionary<string, Guid> { ["7.9.1"] = Guid.NewGuid() });
+
+        var result = await writer.WriteReportsAsync(backportOnly, CancellationToken.None);
+
+        await Assert.That(result.Written).IsEqualTo(1);
+        await Assert.That(result.Vulnerable).IsEqualTo(1);
+        await Assert.That((await _fixture.RowsAsync(entry.Id)).Single().IsCurrentVersionReport).IsTrue();
+    }
+
+    [Test]
+    public async Task WriteReportsAsync_CancelledMidWrite_LeavesNoRowBehind()
+    {
+        await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
+        var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/App.csproj");
+        using var cts = new CancellationTokenSource();
+        var writer = _fixture.CreateWriter(
+            FakeSecurityAdvisoryProvider.Clean, new CancellingReportGenerator(_fixture.Generator, cts));
+
+        await Assert.That(async () => await writer.WriteReportsAsync(
+                SingleDeltaContext(entry.Id, "8.4.0", "8.5.0"), cts.Token))
+            .Throws<OperationCanceledException>();
+
+        await Assert.That(await _fixture.RowsAsync(entry.Id)).IsEmpty();
+    }
+
+    [Test]
+    public async Task WriteReportsAsync_NullContext_Throws()
+    {
+        var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
+
+        await Assert.That(async () => await writer.WriteReportsAsync(null!, CancellationToken.None)).Throws<ArgumentNullException>();
+    }
+
+    [Test]
+    public async Task WriteReportsAsync_BlankBaseline_WritesTheUpdateFromUnknown()
+    {
+        await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
+        var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/App.csproj");
+        var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
+
+        await writer.WriteReportsAsync(SingleDeltaContext(entry.Id, " ", "8.5.0"), CancellationToken.None);
+
+        var row = (await _fixture.RowsAsync(entry.Id)).Single();
+        await Assert.That(row.FromVersion).IsEqualTo("unknown");
+        await Assert.That(row.ToVersion).IsEqualTo("8.5.0");
+    }
+
+    [Test]
+    public async Task WriteReportsAsync_SeveralManifests_ListsEachPathOnceInOrdinalOrder()
+    {
+        await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
+        var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/b/App.csproj");
+        await _fixture.LocalStore.ReplaceOccurrencesAsync(entry.Id,
+        [
+            new OccurrenceRecord { IntegrationId = entry.Id, ManifestPath = "src/b/App.csproj", ResolvedVersion = "8.4.0", IsFrozen = false },
+            new OccurrenceRecord { IntegrationId = entry.Id, ManifestPath = "src/a/App.csproj", ResolvedVersion = "8.4.0", IsFrozen = false },
+            new OccurrenceRecord { IntegrationId = entry.Id, ManifestPath = "src/b/App.csproj", ResolvedVersion = "8.4.0", IsFrozen = false },
+        ], CancellationToken.None);
+        var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
+
+        await writer.WriteReportsAsync(SingleDeltaContext(entry.Id, "8.4.0", "8.5.0"), CancellationToken.None);
+
+        var row = (await _fixture.RowsAsync(entry.Id)).Single();
+        await Assert.That(row.Content.ManifestPaths).IsEquivalentTo(new[] { "src/a/App.csproj", "src/b/App.csproj" });
+        await Assert.That(row.Content.ManifestPaths[0]).IsEqualTo("src/a/App.csproj");
+    }
+
+    /// <summary>Cancels the scan right after the report body is generated, the last step before the write.</summary>
+    private sealed class CancellingReportGenerator(IReportGenerator inner, CancellationTokenSource cts) : IReportGenerator
+    {
+        public async Task<ChangeReportResult> GenerateAsync(ReportRequest request, CancellationToken cancellationToken)
+        {
+            var result = await inner.GenerateAsync(request, cancellationToken);
+            await cts.CancelAsync();
+            return result;
+        }
+    }
+}

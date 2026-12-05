@@ -1,0 +1,98 @@
+# `dotnet format` checks every rule here in CI. Left unset on purpose: charset (files mix UTF-8 with
+# and without BOM) and using order, which the code mixes. Every analyzer rule here holds in every file.
+root = true
+
+[*]
+indent_style = space
+indent_size = 4
+trim_trailing_whitespace = true
+insert_final_newline = true
+
+# Two trailing spaces in Markdown are a hard line break.
+[*.md]
+trim_trailing_whitespace = false
+max_line_length = off
+
+[*.{csproj,vbproj,fsproj,props,targets,xml,ruleset}]
+indent_size = 2
+
+[*.{yml,yaml,json}]
+indent_size = 2
+
+[*.{cs,vb}]
+csharp_new_line_before_open_brace = all
+csharp_new_line_before_else = true
+csharp_new_line_before_catch = true
+csharp_new_line_before_finally = true
+csharp_new_line_before_members_in_object_initializers = true
+csharp_new_line_before_members_in_anonymous_types = true
+
+csharp_indent_case_contents = true
+csharp_indent_case_contents_when_block = true
+csharp_indent_switch_labels = true
+csharp_indent_labels = one_less_than_current
+csharp_indent_block_contents = true
+csharp_indent_braces = false
+
+csharp_space_after_cast = false
+csharp_space_after_keywords_in_control_flow_statements = true
+csharp_space_between_parentheses = false
+csharp_space_before_colon_in_inheritance_clause = true
+csharp_space_after_colon_in_inheritance_clause = true
+csharp_space_around_binary_operators = before_and_after
+csharp_space_between_method_declaration_parameter_list_parentheses = false
+csharp_space_between_method_declaration_empty_parameter_list_parentheses = false
+csharp_space_between_method_call_parameter_list_parentheses = false
+csharp_space_between_method_call_empty_parameter_list_parentheses = false
+csharp_space_after_comma = true
+csharp_space_before_comma = false
+
+csharp_preserve_single_line_statements = true
+csharp_preserve_single_line_blocks = true
+
+# TUnit raises these on existing tests and offers no code fix. As warnings they would fail
+# `dotnet format --verify-no-changes`.
+dotnet_diagnostic.TUnitAssertions0005.severity = suggestion
+dotnet_diagnostic.TUnit0018.severity = suggestion
+
+# The analyzer gate. Warnings are errors, so each rule below fails the build in every file. A spot
+# where a rule is wrong gets a suppression with its reason, counted by SuppressionArchitectureTests.
+# Unused private members, parameters and fields.
+dotnet_diagnostic.IDE0051.severity = warning
+dotnet_diagnostic.IDE0052.severity = warning
+dotnet_diagnostic.IDE0060.severity = warning
+dotnet_diagnostic.CA1823.severity = warning
+# Unused usings. Needs GenerateDocumentationFile.
+dotnet_diagnostic.IDE0005.severity = warning
+# Whitespace and layout: the `dotnet format whitespace` rules, checked on build.
+dotnet_diagnostic.IDE0055.severity = warning
+# Names and member access that can be simpler.
+dotnet_diagnostic.IDE0001.severity = warning
+dotnet_diagnostic.IDE0002.severity = warning
+# Primary constructors.
+dotnet_diagnostic.IDE0290.severity = warning
+# Braces on statements that span more than one line.
+csharp_prefer_braces = when_multiline
+dotnet_diagnostic.IDE0011.severity = warning
+# Seal internal types that nothing derives from.
+dotnet_diagnostic.CA1852.severity = warning
+# `var` when the type is apparent from the right-hand side.
+csharp_style_var_when_type_is_apparent = true
+dotnet_diagnostic.IDE0007.severity = warning
+
+# EF Core writes the migrations, and a merged one is never edited.
+[**/Migrations/**.cs]
+dotnet_diagnostic.IDE0001.severity = none
+dotnet_diagnostic.IDE0002.severity = none
+dotnet_diagnostic.IDE0005.severity = none
+dotnet_diagnostic.IDE0007.severity = none
+dotnet_diagnostic.IDE0011.severity = none
+dotnet_diagnostic.IDE0051.severity = none
+dotnet_diagnostic.IDE0052.severity = none
+dotnet_diagnostic.IDE0060.severity = none
+dotnet_diagnostic.IDE0290.severity = none
+dotnet_diagnostic.CA1823.severity = none
+dotnet_diagnostic.CA1852.severity = none
+dotnet_diagnostic.S107.severity = none
+dotnet_diagnostic.S138.severity = none
+dotnet_diagnostic.S3776.severity = none

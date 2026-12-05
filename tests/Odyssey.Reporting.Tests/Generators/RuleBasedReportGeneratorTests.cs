@@ -1,0 +1,114 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Odyssey.Reporting.Generators;
+using Odyssey.Reporting.Models;
+
+namespace Odyssey.Reporting.Tests.Generators;
+
+public sealed class RuleBasedReportGeneratorTests
+{
+    private readonly ILogger<RuleBasedReportGenerator> _logger;
+    private readonly RuleBasedReportGenerator _generator;
+
+    public RuleBasedReportGeneratorTests()
+    {
+        _logger = NullLogger<RuleBasedReportGenerator>.Instance;
+        _generator = new RuleBasedReportGenerator(_logger, []);
+    }
+
+    [Test]
+    public async Task GenerateAsync_WithSeveralChangelogs_ReadsEachOnItsOwn()
+    {
+        var request = new ReportRequest("Test", "npm", "1.0.0", "1.2.0", [
+            new VersionChangelog(
+                "1.1.0",
+                DateTime.UtcNow,
+                ["### Removed\n- The v1 endpoint"],
+                null),
+            new VersionChangelog(
+                "1.2.0",
+                DateTime.UtcNow,
+                ["- Tidied up the internal logging"],
+                null)
+        ]);
+
+        var result = await _generator.GenerateAsync(request, CancellationToken.None);
+
+        await Assert.That(result.Metadata.BreakingChanges).Count().IsEqualTo(1)
+            .Because("the trailing \"### Removed\" must not claim the next document's opening line");
+        await Assert.That(result.Metadata.BreakingChanges[0]).Contains("v1 endpoint");
+    }
+
+    [Test]
+    public async Task GenerateAsync_WithBreakingChangelog_ReturnsCriticalSeverity()
+    {
+        var request = CreateRequestWithChangelog("1.0.0", "2.0.0", "BREAKING CHANGE: Removed old API endpoint");
+
+        var result = await _generator.GenerateAsync(request, CancellationToken.None);
+
+        await Assert.That(result).IsNotNull();
+        await Assert.That(result.Severity).IsEqualTo(Severity.Critical);
+        await Assert.That(result.Metadata.BreakingChanges.Length).IsGreaterThanOrEqualTo(1);
+    }
+
+    [Test]
+    public async Task GenerateAsync_WithMajorVersionBump_ReturnsHighSeverity()
+    {
+        var request = CreateRequestWithChangelog("1.5.0", "2.0.0", "Added new features");
+
+        var result = await _generator.GenerateAsync(request, CancellationToken.None);
+
+        await Assert.That(result).IsNotNull();
+        await Assert.That(result.Severity).IsEqualTo(Severity.High);
+    }
+
+    [Test]
+    public async Task GenerateAsync_WithMinorVersionBump_ReturnsMediumSeverity()
+    {
+        var request = CreateRequestWithChangelog("1.2.0", "1.3.0", "Added feature");
+
+        var result = await _generator.GenerateAsync(request, CancellationToken.None);
+
+        await Assert.That(result).IsNotNull();
+        await Assert.That(result.Severity).IsEqualTo(Severity.Medium);
+    }
+
+    [Test]
+    public async Task GenerateAsync_WithPatchVersionBump_ReturnsLowSeverity()
+    {
+        var request = CreateRequestWithChangelog("1.2.0", "1.2.1", "Fixed bug");
+
+        var result = await _generator.GenerateAsync(request, CancellationToken.None);
+
+        await Assert.That(result).IsNotNull();
+        await Assert.That(result.Severity).IsEqualTo(Severity.Low);
+    }
+
+    [Test]
+    public async Task GenerateAsync_WithEmptyChangelog_ReturnsEmptyArrays()
+    {
+        var request = CreateRequestWithChangelog("1.0.0", "1.0.1", "");
+
+        var result = await _generator.GenerateAsync(request, CancellationToken.None);
+
+        await Assert.That(result).IsNotNull();
+        await Assert.That(result.Metadata.BreakingChanges).IsEmpty();
+    }
+
+    [Test]
+    public async Task GenerateAsync_WithNoChangelogSources_HandlesGracefully()
+    {
+        var request = new ReportRequest("Test", "npm", "1.0.0", "1.1.0", [new("1.1.0", DateTime.UtcNow, [], null)]);
+
+        var result = await _generator.GenerateAsync(request, CancellationToken.None);
+
+        await Assert.That(result).IsNotNull();
+        await Assert.That(result.Metadata.BreakingChanges).IsEmpty();
+    }
+
+    private static ReportRequest CreateRequestWithChangelog(string fromVersion, string toVersion, string changelogText)
+    {
+        return new ReportRequest(
+            "Test", "npm", fromVersion, toVersion, [new(toVersion, DateTime.UtcNow, [changelogText], null)]);
+    }
+}

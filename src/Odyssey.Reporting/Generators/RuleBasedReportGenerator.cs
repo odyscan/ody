@@ -1,0 +1,157 @@
+using System.Diagnostics;
+using Microsoft.Extensions.Logging;
+using Odyssey.Abstractions;
+using Odyssey.Abstractions.Reporting;
+using Odyssey.Abstractions.Telemetry;
+using Odyssey.Reporting.Changelogs;
+using Odyssey.Reporting.Models;
+using NuGet.Versioning;
+
+namespace Odyssey.Reporting.Generators;
+
+/// <summary>
+/// Builds a change report from fixed rules: severity from the semver bump, changelog lines sorted into
+/// categories, and the two ends' registry metadata compared by the ecosystem's
+/// <see cref="IVersionMetadataComparer"/>. Any breaking change makes the report Critical.
+/// </summary>
+public sealed class RuleBasedReportGenerator(
+    ILogger<RuleBasedReportGenerator> logger,
+    IEnumerable<IVersionMetadataComparer> comparers) : IReportGenerator
+{
+    private readonly ILogger<RuleBasedReportGenerator> _logger = logger;
+    private readonly IReadOnlyDictionary<string, IVersionMetadataComparer> _comparers = comparers.ByEcosystem();
+
+    public async Task<ChangeReportResult> GenerateAsync(
+        ReportRequest request,
+        CancellationToken cancellationToken)
+    {
+        using var activity = ReportingTelemetry.Source.StartActivity(ReportingTelemetry.GenerateSpanName);
+        activity?.SetTag("integration.name", request.IntegrationName);
+        activity?.SetTag("version.from", request.FromVersion);
+        activity?.SetTag("version.to", request.ToVersion);
+        activity?.SetTag("changelog.count", request.VersionChangelogs.Count);
+
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            _logger.LogInformation(
+                "Generating report for {IntegrationName} from {FromVersion} to {ToVersion} with {ChangelogCount} version changelogs",
+                request.IntegrationName,
+                request.FromVersion,
+                request.ToVersion,
+                request.VersionChangelogs.Count);
+
+            var severity = DetermineSemverBump(request);
+
+            var classification = ChangelogClassifier.Classify(
+                request.VersionChangelogs
+                    .SelectMany(changelog => changelog.Notes));
+
+            var registry = CompareRegistryMetadata(request);
+            string[] breakingChanges = [.. classification.BreakingChanges, .. registry.BreakingChanges];
+            var newFeatures = classification.NewFeatures;
+
+            if (breakingChanges.Length > 0)
+            {
+                severity = Severity.Critical;
+            }
+
+            var summary = ChangeReportSummary.Format(request, severity, breakingChanges.Length, newFeatures.Length);
+
+            var metadata = new ChangeReportMetadata(
+                BreakingChanges: breakingChanges,
+                Deprecations: classification.Deprecations,
+                NewFeatures: newFeatures,
+                MigrationSteps: classification.MigrationSteps
+            )
+            {
+                CompatibilityNotes = [.. registry.CompatibilityNotes],
+                Versions = [.. request.VersionChangelogs.Select(Reported)],
+                LicenseChange = registry.LicenseChange,
+            };
+
+            _logger.LogInformation(
+                "Report generated: {Summary}, Severity: {Severity}, Breaking: {BreakingCount}, Deprecations: {DeprecationCount}, Features: {FeatureCount}",
+                summary,
+                severity,
+                breakingChanges.Length,
+                classification.Deprecations.Length,
+                newFeatures.Length);
+
+            activity?.SetTag("change.breaking_count", breakingChanges.Length);
+            activity?.SetTag("change.warning_count", classification.Deprecations.Length);
+            activity?.SetTag("change.info_count", newFeatures.Length);
+            activity?.SetTag("report.severity", severity.ToString());
+            SetChangelogSignalTags(activity, classification.Signals);
+            activity?.SetStatus(ActivityStatusCode.Ok);
+            OdysseyMetrics.ReportsGenerated.Add(1);
+
+            return new ChangeReportResult(summary, severity, metadata);
+        }
+        catch (Exception ex)
+        {
+            activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
+            throw;
+        }
+    }
+
+    private static ReportedVersion Reported(VersionChangelog changelog) =>
+        new(
+            changelog.VersionString,
+            changelog.ReleaseDate == DateTime.MinValue ? null : AsUtc(changelog.ReleaseDate),
+            changelog.NotesUrl.Length == 0 ? null : changelog.NotesUrl);
+
+    private static DateTime AsUtc(DateTime date) =>
+        date.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(date, DateTimeKind.Utc) : date.ToUniversalTime();
+
+    private VersionMetadataComparison CompareRegistryMetadata(ReportRequest request) =>
+        request.VersionChangelogs.Count > 0 && _comparers.TryGetValue(request.Ecosystem, out var comparer)
+            ? comparer.Compare(
+                new VersionMetadata(request.FromVersion, request.BaselineMetadata),
+                new VersionMetadata(request.ToVersion, request.VersionChangelogs[^1].Metadata))
+            : VersionMetadataComparison.None;
+
+    private Severity DetermineSemverBump(ReportRequest request)
+    {
+        try
+        {
+            var fromVersion = NuGetVersion.Parse(request.FromVersion);
+            var toVersion = NuGetVersion.Parse(request.ToVersion);
+
+            if (toVersion.Major > fromVersion.Major)
+            {
+                return Severity.High;
+            }
+
+            return toVersion.Minor > fromVersion.Minor ? Severity.Medium : Severity.Low;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not parse the versions as semantic versions; using Medium severity.");
+            return Severity.Medium;
+        }
+    }
+
+    /// <summary>
+    /// Records which signal classified each changelog line, so a changelog style that stops matching
+    /// shows up as a falling rate instead of a quietly empty report.
+    /// </summary>
+    private static void SetChangelogSignalTags(Activity? activity, ChangelogSignalCounts signals)
+    {
+        if (activity is null)
+        {
+            return;
+        }
+
+        activity.SetTag("changelog.lines_scanned", signals.LinesScanned);
+        activity.SetTag("changelog.lines_classified", signals.LinesClassified);
+        activity.SetTag("changelog.signal.section", signals.Section);
+        activity.SetTag("changelog.signal.breaking_marker", signals.BreakingMarker);
+        activity.SetTag("changelog.signal.imperative", signals.Imperative);
+        activity.SetTag("changelog.signal.verb", signals.Verb);
+        activity.SetTag("changelog.signal.conventional", signals.Conventional);
+        activity.SetTag("changelog.signal.label", signals.Label);
+        activity.SetTag("changelog.signal.bare_verb", signals.BareVerb);
+    }
+}
