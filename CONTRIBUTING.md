@@ -57,6 +57,13 @@ build/audit-commits.sh --messages origin/main HEAD
 - CI must pass: build, tests and the commit audit.
 - A maintainer reviews every PR. We merge by rebase, so each commit lands as you wrote it.
 - Say in the description what changed and why, and link the issue.
+- A change users will notice adds a line under `[Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md).
+
+## Releases
+
+Maintainers only. Before pushing a `v<version>` tag, rename `[Unreleased]` in `CHANGELOG.md` to
+`[<version>] - <date>`. The release workflow takes the release notes from that section and stops at once
+if it is missing.
 
 ## Using AI tools
 

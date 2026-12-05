@@ -2,7 +2,7 @@
 
 `ody scan` is built to be safe to point at **a repository you have not read and do not trust**:
 one you are thinking of using as a dependency, a pull request from a fork that you are reviewing,
-something you cloned five minutes ago. This section says what that covers, and what it does not
+something you cloned five minutes ago. This page says what that covers, and what it does not
 cover on purpose.
 
 To report a vulnerability, see [SECURITY.md](../SECURITY.md).
@@ -27,7 +27,7 @@ To report a vulnerability, see [SECURITY.md](../SECURITY.md).
   memory while it runs.
   Nothing secret is written to `.ody/` or `~/.ody/`.
 - **It does not phone home.** Telemetry is sent only if you set `OTEL_EXPORTER_OTLP_ENDPOINT`
-  to a collector you choose. There is no default endpoint and no collector run by Odyssey.
+  to a collector you choose. There is no default endpoint and no collector run by the ody maintainers.
 
 ## The trust boundary
 
@@ -110,7 +110,7 @@ Writing the `http://` form lets the credential go to that host **unencrypted**. 
 entry grants, which is why you have to type it. Paths, user info and wildcards are refused, so an
 entry never matches something other than what it says.
 
-`ody trust` manages host **names** only. Odyssey never stores a credential.
+`ody trust` manages host **names** only. `ody` never stores a credential.
 
 ## A GitHub token for release notes
 
