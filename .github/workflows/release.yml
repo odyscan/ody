@@ -51,9 +51,11 @@ jobs:
       RID: ${{ matrix.rid }}
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
@@ -96,7 +98,7 @@ jobs:
         if: runner.os != 'Windows'
         shell: bash
         run: |
-          tar -czf "ody-$RID.tar.gz" -C dist ody
+          tar -czf "ody-$RID.tar.gz" -C dist ody -C .. LICENSE THIRD-PARTY-NOTICES.md
           if command -v sha256sum > /dev/null; then
             sha256sum "ody-$RID.tar.gz" > "ody-$RID.tar.gz.sha256"
           else
@@ -107,11 +109,11 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          Compress-Archive -Path dist\ody.exe -DestinationPath "ody-$env:RID.zip"
+          Compress-Archive -Path dist\ody.exe, LICENSE, THIRD-PARTY-NOTICES.md -DestinationPath "ody-$env:RID.zip"
           $hash = (Get-FileHash "ody-$env:RID.zip" -Algorithm SHA256).Hash.ToLower()
           "$($hash)  ody-$env:RID.zip" | Out-File -Encoding ascii -NoNewline "ody-$env:RID.zip.sha256"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ody-${{ matrix.rid }}
           path: ody-${{ matrix.rid }}.*
@@ -126,7 +128,7 @@ jobs:
           dotnet pack src/Odyssey.OpenCli/Odyssey.OpenCli.csproj
           -c Release -p:Version="$VERSION" -o pkg
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: matrix.rid == 'linux-x64'
         with:
           name: ody-nupkg
@@ -142,15 +144,29 @@ jobs:
 
     permissions:
       contents: write # creating the GitHub release and uploading assets
+      id-token: write # signing the build attestations
+      attestations: write # storing the build attestations
 
     env:
       VERSION: ${{ needs.build.outputs.version }}
       TAG: ${{ needs.build.outputs.tag }}
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/download-artifact@v8
+      - name: Take the release notes from CHANGELOG.md
+        shell: bash
+        run: |
+          build/changelog-section.sh "$VERSION" CHANGELOG.md > notes.md
+          cat >> notes.md <<'EOF'
+
+          Install with the scripts, a package manager or the archives below: see the [README](https://github.com/odyscan/ody#readme).
+          Check that an archive came from this repo's release workflow with `gh attestation verify <archive> --repo odyscan/ody`.
+          EOF
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
           merge-multiple: true
@@ -168,6 +184,13 @@ jobs:
             [ -f "dist/$asset" ] || { echo "::error::missing release asset $asset"; exit 1; }
             [ -f "dist/$asset.sha256" ] || { echo "::error::missing checksum for $asset"; exit 1; }
           done
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/ody-*.tar.gz
+            dist/ody-*.zip
+            dist/*.nupkg
 
       - name: Render Homebrew formula
         # Rendered from the real checksums and attached to the release so the
@@ -219,15 +242,11 @@ jobs:
         run: |
           gh release create "$TAG" \
             --title "ody $VERSION" \
-            --notes "Open-source Odyssey CLI (\`ody\`) $VERSION.
-
-          Install: see the [README](https://github.com/odyscan/ody#install).
-
-          Per-RID single-file binaries with SHA-256 checksums are attached; \`install.sh\`/\`install.ps1\` pick the right one automatically." \
+            --notes-file notes.md \
             dist/ody-* ody.rb \
           || gh release upload "$TAG" dist/ody-* ody.rb --clobber
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
 
