@@ -3,7 +3,7 @@ using Spectre.Console;
 
 namespace Odyssey.OpenCli.Repl;
 
-/// <summary>Renders the REPL welcome: the Odyssey logo, the version and a one-line hint.</summary>
+/// <summary>Renders the REPL welcome: the logo, the version and a one-line hint.</summary>
 internal static class ReplBanner
 {
     private static readonly string[] Logo =

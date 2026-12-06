@@ -7,7 +7,7 @@ namespace Odyssey.OpenCli.Commands.Trust;
 
 /// <summary>The <c>ody trust</c> parent command, with <c>add</c>, <c>list</c> and <c>remove</c>.</summary>
 /// <remarks>
-/// It manages host names only. Odyssey never stores a credential: they come from the developer's own
+/// It manages host names only. ody never stores a credential: they come from the developer's own
 /// <c>.npmrc</c> / <c>nuget.config</c>, read fresh on every scan.
 /// </remarks>
 internal static class TrustCommand

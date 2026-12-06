@@ -10,7 +10,7 @@ we look into it. Tell us if you would like credit in the fix announcement.
 
 ## Supported versions
 
-Odyssey is not yet at 1.0. There is no long-term support branch and no backporting policy: fixes go
+ody is not yet at 1.0. There is no long-term support branch and no backporting policy: fixes go
 into `main` and ship in the next release. A version table will replace this section at 1.0.
 
 ## What the scanner promises

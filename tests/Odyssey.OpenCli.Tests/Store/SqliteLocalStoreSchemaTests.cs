@@ -36,20 +36,17 @@ public sealed class SqliteLocalStoreSchemaTests : IDisposable
     }
 
     [Test]
-    [Arguments(3)]
-    [Arguments(4)]
-    [Arguments(5)]
-    [Arguments(6)]
-    [Arguments(7)]
-    public async Task InitializeAsync_OutdatedSchema_DropsLegacyDataAndRebuildsAtCurrentVersion(int seedVersion)
+    [Arguments(-1)]
+    [Arguments(1)]
+    public async Task InitializeAsync_OtherSchemaVersion_DropsItsDataAndRebuildsAtCurrentVersion(int offset)
     {
-        await SeedLegacyDatabaseAsync(seedVersion);
+        await SeedLegacyDatabaseAsync(LocalStoreSchema.CurrentSchemaVersion + offset);
 
         var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
 
         await Assert.That(await store.ListIntegrationsAsync(CancellationToken.None)).IsEmpty()
-            .Because("an outdated schema is reset, not migrated, so no half-migrated row is left with an unresolvable feed");
+            .Because("a schema at another version is reset, not migrated, so no half-migrated row is left with an unresolvable feed");
 
         await store.UpsertIntegrationAsync(SampleIntegration("Fresh", "1.0.0"), CancellationToken.None);
         var integrations = await store.ListIntegrationsAsync(CancellationToken.None);
@@ -57,9 +54,9 @@ public sealed class SqliteLocalStoreSchemaTests : IDisposable
     }
 
     [Test]
-    public async Task InitializeAsync_OutdatedSchema_IsIdempotent()
+    public async Task InitializeAsync_OtherSchemaVersion_IsIdempotent()
     {
-        await SeedLegacyDatabaseAsync(3);
+        await SeedLegacyDatabaseAsync(LocalStoreSchema.CurrentSchemaVersion + 1);
         var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
         await store.UpsertIntegrationAsync(SampleIntegration("Fresh", "1.0.0"), CancellationToken.None);
