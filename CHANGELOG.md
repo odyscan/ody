@@ -16,6 +16,6 @@ below, so add each change under Unreleased as it lands.
 - `ody search` and `ody details` look up packages on the public NuGet and npm registries.
 - `ody trust` manages the hosts allowed to receive registry credentials.
 - `ody skills install` writes guides for coding agents.
-- Install scripts for macOS, Linux and Windows, plus Homebrew, npm and the .NET tool.
+- Install scripts for macOS, Linux and Windows, plus Homebrew, WinGet, npm, the .NET tool and mise.
 
 [Unreleased]: https://github.com/odyscan/ody/commits/main

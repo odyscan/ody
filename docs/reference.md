@@ -1,0 +1,75 @@
+# Reference
+
+## What ody reads
+
+ody reads files. It never builds, restores or runs anything from the repository.
+
+### NuGet (`nuget`)
+
+| File | What ody takes from it |
+|---|---|
+| `*.csproj`, `*.fsproj`, `*.vbproj` | `PackageReference` entries |
+| `Directory.Packages.props` | Central package versions |
+| `Directory.Build.props` | The target frameworks its projects inherit |
+| `packages.config` | Packages of older projects |
+| `packages.lock.json` | The versions restore picked |
+| `.config/dotnet-tools.json` | .NET local tools |
+| `nuget.config` | Feeds and their credentials |
+
+A version such as `1.2.3` is the lowest NuGet may pick, so ody takes the lock file's version when there is
+one. Only `[1.2.3]` pins one exact version, which makes the integration *frozen*.
+
+### npm (`npm`)
+
+| File | What ody takes from it |
+|---|---|
+| `package.json` | `dependencies`, `devDependencies`, `peerDependencies`, `optionalDependencies` |
+| `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml` | The versions installed |
+| `.nvmrc`, `.node-version` | The project's Node version |
+| `.npmrc` | Registries and their credentials |
+
+An exact version such as `"1.2.3"` makes the integration *frozen*. A range such as `"^1.2.3"` does not.
+
+Reports for a frozen integration are hidden from `ody report list` unless the pinned version has a security
+advisory. `--all` shows them.
+
+### Online sources
+
+`ody scan` reads:
+
+- The package registry or feed: nuget.org, the npm registry, or the feeds your config names.
+- GitHub releases and changelogs, and RSS feeds, for release notes.
+- The [OSV](https://osv.dev/) database, for security advisories.
+
+## Files ody writes
+
+| Path | What it holds |
+|---|---|
+| `.ody/ody.db` in the repository | The integrations, their versions and the change reports. A SQLite database. |
+| `~/.ody/trusted-hosts` | The hosts you trusted with `ody trust`. One per line. |
+| `~/.ody/bin/ody` | The binary, when you used an install script. |
+| `.agents/skills/` in the repository | The guides `ody skills install` writes. |
+
+Add `.ody/` to the repository's `.gitignore`. The store holds your machine's view of the repository, and a
+fresh clone builds its own with `ody discover`.
+
+A new ody version may change the store's layout. When it does, ody starts the store over: your tracking
+choices are kept, and the next `ody discover` and `ody scan` fill in the rest.
+
+## Environment variables
+
+| Variable | What it does |
+|---|---|
+| `GITHUB_TOKEN`, `GH_TOKEN` | A GitHub token for release notes. See [security](security.md#a-github-token-for-release-notes). |
+| `ODY_ALLOWED_CREDENTIAL_HOSTS` | Hosts allowed to receive registry credentials, split by commas. See [security](security.md#granting-trust). |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Sends traces, metrics and logs to this OpenTelemetry collector. |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`, `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | The same, for one signal. |
+
+Telemetry is off unless one of the four `OTEL_EXPORTER_OTLP_*ENDPOINT` variables is set. There is no
+default collector. When it is on, ody also reads the other standard `OTEL_*` variables, such as
+`OTEL_SERVICE_NAME`.
+
+ody also reads the variables your `.npmrc` and `nuget.config` refer to, such as `${NPM_TOKEN}`.
+
+The install scripts read `ODY_VERSION`, `ODY_INSTALL_DIR`, `ODY_REPO` and `ODY_RELEASE_PREFIX`. See
+[install](install.md#options).

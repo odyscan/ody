@@ -1,0 +1,112 @@
+# Quickstart
+
+From a fresh install to your first change report. [Install ody](install.md) first.
+
+```mermaid
+flowchart LR
+    discover["ody discover"] --> scan["ody scan"]
+    scan --> list["ody report list"]
+    list --> show["ody report show"]
+    show --> handoff["ody handoff"]
+    handoff --> upgrade["You or an agent upgrade"]
+    upgrade -->|scan again| scan
+```
+
+## Find the dependencies
+
+```bash
+cd /path/to/your/repo
+ody discover
+```
+
+`ody discover` reads the repository's manifests and lock files, such as `package.json` and `.csproj`
+files, and lists every NuGet and npm package it finds. [Reference](reference.md#what-ody-reads) lists
+every file it reads. ody calls each package it tracks an *integration*.
+
+Every new integration is tracked. To choose which ones to track, run `ody manage`
+in [the interactive shell](#use-the-interactive-shell), or use `ody untrack` (see [commands](commands.md#track--untrack)).
+
+The first run creates `.ody/` in the repository root. Everything ody knows about the repository lives in
+`.ody/ody.db`. Add `.ody/` to your `.gitignore`: the store belongs to your machine, not to the repository.
+
+## Scan
+
+```bash
+ody scan
+```
+
+`ody scan` asks the package registries for new versions of each tracked integration. For each upgrade it
+finds, it gathers the release notes, changelog entries and security advisories, and writes a change report.
+Add `--verbose` to see each request in detail.
+
+Release notes come from GitHub, which allows 60 requests an hour without a token. Sign in with `gh auth
+login`, or set `GITHUB_TOKEN`, to raise that to 5,000. See [security](security.md#a-github-token-for-release-notes).
+
+## Read the reports
+
+```bash
+ody report list
+```
+
+This lists the open reports, worst first. Severity is one of:
+
+| Severity | Meaning |
+|---|---|
+| Critical | At least one breaking change |
+| High | A major version bump |
+| Medium | A minor version bump |
+| Low | A patch bump |
+
+To read the reports for one integration in full:
+
+```bash
+ody report show -i commander
+```
+
+A report shows the versions between yours and the newest, the release notes for each, and the breaking
+changes, deprecations, license changes and advisories ody found.
+
+### Why is the list empty?
+
+An integration pinned to one exact version, such as `"commander": "13.1.0"` in `package.json` or
+`[13.1.0]` in a `.csproj`, is *frozen*: you chose that version on purpose. ody keeps its update reports
+out of the list. It still shows them when the pinned version has a security advisory.
+`ody report list --all` shows the hidden reports too.
+
+## Act on the reports
+
+```bash
+ody handoff
+```
+
+`ody handoff` puts the open reports into one Markdown document that a coding agent can work from. ody
+itself never edits your repository.
+
+After you upgrade, run `ody discover` and `ody scan` again. ody sees the new version and grades the next
+upgrade from there.
+
+`ody skills install` writes guides into `.agents/skills/` that teach a coding agent to run `discover` and
+`scan` and to apply the upgrades.
+
+## Use the interactive shell
+
+```bash
+ody
+```
+
+Bare `ody` opens an interactive shell. Type the same commands without the `ody` prefix, with completion and
+highlighting. In the shell, `discover` and `manage` let you pick what to track. It adds a few commands of its own:
+
+| Command | What it does |
+|---|---|
+| `cd <path>` | Work on another repository |
+| `history` | Show the commands entered this session |
+| `clear`, `cls` | Clear the screen |
+| `help`, `?` | List the commands |
+| `exit`, `quit`, Ctrl-D | Leave the shell |
+
+## Next
+
+- [Commands](commands.md) for every option.
+- [Use ody in CI](ci.md) to scan on every build.
+- [Security](security.md) before you scan a repository that uses a private feed.

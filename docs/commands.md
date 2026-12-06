@@ -1,0 +1,184 @@
+# Commands
+
+`ody --help` and `ody <command> --help` always match the version you have installed.
+
+| Command | What it does |
+|---|---|
+| [`discover`](#discover) | Find the dependencies in the repository's manifests. |
+| [`scan`](#scan) (alias `check`) | Check tracked integrations for new versions and write change reports. |
+| [`track` / `untrack`](#track--untrack) | Start or stop checking integrations. |
+| [`manage`](#manage) | Review integrations and choose which to track. |
+| [`report list` / `report show`](#report) | List and read change reports. |
+| [`handoff`](#handoff) | Put the open reports into one document for a coding agent. |
+| [`search` / `details`](#search--details) | Look up packages in a registry. |
+| [`trust`](#trust) | Choose the hosts allowed to receive registry credentials. |
+| [`skills install`](#skills-install) | Write guides for coding agents into the repository. |
+
+Bare `ody` opens the interactive shell. See [the quickstart](quickstart.md#use-the-interactive-shell).
+
+## Options every command takes
+
+| Option | What it does |
+|---|---|
+| `--json` | Print one line of JSON on stdout instead of text. |
+| `--json-pretty` | Print indented JSON. Implies `--json`. |
+| `-v`, `--verbose` | Print detailed logs on stderr. |
+| `-h`, `-?`, `--help` | Show help. |
+
+## Options for choosing integrations
+
+The commands that work on a repository take:
+
+| Option | What it does |
+|---|---|
+| `-p`, `--path <path>` | The repository root. Defaults to the current directory. |
+| `-e`, `--ecosystem <ecosystem>` | Only this ecosystem: `nuget` or `npm`. Repeatable. |
+| `-i`, `-n`, `--identifier`, `--name <glob>` | Only integrations whose identifier matches the glob. `*` and `?` work, case is ignored. Repeat it (`-i a -i b`) to match any of several. |
+
+`--path` works with `discover`, `scan`, `track`, `untrack`, `manage`, `report list`, `report show`,
+`handoff` and `skills install`. `--ecosystem` and `--identifier` work with all of those except
+`report list` and `skills install`.
+
+The identifier is the npm package name with its scope (`lodash`, `@angular/core`) or the NuGet package ID
+(`FluentValidation`). Quote a glob so your shell does not expand it: `-i "Microsoft.*"`.
+
+## discover
+
+```bash
+ody discover [-p <path>] [-e <ecosystem>] [-i <glob>] [--prune | --untrack-absent] [--no-enrichment]
+```
+
+Reads the manifests and lock files, records the integrations in `.ody/ody.db` and prints the tracking
+review. New integrations are tracked. In [the interactive shell](quickstart.md#use-the-interactive-shell)
+you can change that in the review before it is saved.
+
+- `-e` and `-i` limit the run. Only matching integrations change.
+- An integration that was found before but is gone now stays tracked, and `discover` warns about it. Pass
+  one of these to handle it:
+  - `--untrack-absent` keeps it but stops scanning it.
+  - `--prune` deletes it. Within the `-e` and `-i` limits only, but check them first: a wrong limit
+    deletes more than you meant.
+- `--no-enrichment` skips looking for release-note and changelog sources. The next scan looks instead.
+
+## scan
+
+```bash
+ody scan [-p <path>] [-e <ecosystem>] [-i <glob>] [--no-enrichment] [--allow-credential-host <host>]
+```
+
+Checks each tracked integration for new versions and writes one change report per upgrade. A scan
+again is cheap: ody skips versions it has already seen.
+
+- `--no-enrichment` skips looking online for missing release-note and changelog sources. Sources found
+  earlier are still used.
+- `--allow-credential-host <host>` lets a host receive the registry credentials set in the scanned
+  repository, for this run. Repeatable. See [security](security.md#granting-trust).
+
+With no `.ody/` folder, `scan` prints a hint to run `ody discover` and exits 0.
+
+## track / untrack
+
+```bash
+ody track   [-p <path>] [-e <ecosystem>] [-i <glob>]
+ody untrack [-p <path>] [-e <ecosystem>] [-i <glob>]
+```
+
+Start or stop checking integrations, without a discovery run. Untracked integrations stay in the store, but
+scans skip them. Pass `-e` or `-i`. `-i "*"` changes every integration.
+
+## manage
+
+```bash
+ody manage [-p <path>] [-e <ecosystem>] [-i <glob>]
+```
+
+Shows the tracking review of what is already in the store. In the interactive shell you can change which
+integrations are tracked. Outside it, `manage` only prints the review.
+
+## report
+
+```bash
+ody report list [-p <path>] [-a | --all]
+ody report show -i <glob> [-p <path>] [-e <ecosystem>]
+```
+
+`report list` shows the open reports, worst first. `--all` adds the reports hidden because their
+integration is frozen (see [the quickstart](quickstart.md#why-is-the-list-empty)).
+
+`report show` prints the full Markdown of the open reports for the matching integrations. `-i` is
+required.
+
+## handoff
+
+```bash
+ody handoff [-p <path>] [-e <ecosystem>] [-i <glob>] [-a | --all]
+```
+
+Puts the open reports into one Markdown document for a coding agent: the findings, the versions and the
+release notes. Without `-e` or `-i` it covers every integration. `--all` adds the reports hidden because
+their integration is frozen.
+
+## search / details
+
+```bash
+ody search npm <query>     [-t | --take <n>] [-r | --registry <url>]
+ody search nuget <query>   [-t | --take <n>] [-r | --registry <url>]
+ody details npm <package>   [-r | --registry <url>]
+ody details nuget <package> [-r | --registry <url>]
+```
+
+Look up packages without a repository. `search` lists the packages that match the query, 20 by default.
+`details` shows one package's versions, license and other data.
+
+`--registry` picks another registry: the npm registry's base URL, or a NuGet feed's V3 service index URL.
+The defaults are `https://registry.npmjs.org` and `https://api.nuget.org/v3/index.json`.
+
+## trust
+
+```bash
+ody trust add <host>
+ody trust list
+ody trust remove <host>
+```
+
+Choose which hosts may receive the registry credentials set in a scanned repository. The list is per user,
+in `~/.ody/trusted-hosts`. `trust list` also shows the hosts from `ODY_ALLOWED_CREDENTIAL_HOSTS`. See
+[security](security.md#granting-trust).
+
+## skills install
+
+```bash
+ody skills install [-p <path>] [--force]
+```
+
+Writes three guides for coding agents into `.agents/skills/`: `discover`, `scan` and `apply`. They cover the
+steps in the quickstart. A guide that is already there is kept unless you pass `--force`.
+
+## Exit codes
+
+| Code | Meaning | `error.code` in JSON |
+|---|---|---|
+| 0 | Success | |
+| 1 | Any other failure, or a mistyped option or command | `general-error`, or `invalid-usage` for the mistype |
+| 2 | Wrong usage, such as `--prune` with `--untrack-absent`, or a `--path` folder that does not exist | `invalid-usage` |
+| 3 | A file could not be read or written | `io-error` |
+| 4 | A network request failed | `network-error` |
+| 5 | Not found | `not-found` |
+
+Some cases worth knowing:
+
+- `scan` exits 1 when any integration failed to scan. It still checks the rest and prints its full result.
+- `scan` exits 0 when a credential was held back. See [security](security.md#the-trust-boundary) for why.
+- `report show`, `details` and `trust remove` exit 5 when there is nothing to show or remove.
+
+When a command fails, it prints the reason on stderr. With `--json` it also prints one object on stdout:
+
+```json
+{"command":"report show","error":{"code":"not-found","message":"no change report matches the given scope."}}
+```
+
+`command` is `ody` when no command matched. For an unexpected error the message holds only the error's
+type; the full message is on stderr. A command that already printed its result, such as `scan`, keeps
+stdout to that result, and only the exit code shows the failure.
+
+The JSON each command prints on success is described in [use ody in CI](ci.md#read-the-json).

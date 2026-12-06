@@ -66,8 +66,6 @@ reports. `ody --help` covers every command.
 
 ## 📦 Install
 
-`ody` ships as a self-contained binary, so you do not need a .NET runtime.
-
 ```bash
 # macOS / Linux
 curl -fsSL https://raw.githubusercontent.com/odyscan/ody/main/install.sh | bash
@@ -78,52 +76,15 @@ curl -fsSL https://raw.githubusercontent.com/odyscan/ody/main/install.sh | bash
 irm https://raw.githubusercontent.com/odyscan/ody/main/install.ps1 | iex
 ```
 
-Or with a package manager:
+Homebrew, WinGet, npm, the .NET tool and mise work too. [Install](docs/install.md) lists them, and says
+how to check the download, update and uninstall.
 
-```bash
-brew install odyscan/tap/ody        # Homebrew (macOS, Linux)
-npm install -g @odyscan/ody         # npm (postinstall downloads the binary)
-dotnet tool install --global Odyscan.Ody   # .NET tool (needs the .NET 11 SDK or runtime)
-winget install odyscan.ody          # WinGet (Windows)
-mise use -g ubi:odyscan/ody         # mise (ubi backend)
-```
+## 📖 Docs
 
-<details>
-<summary>Install script options</summary>
-
-Both scripts find your OS and architecture, download the latest release from GitHub, check its SHA-256
-checksum and stop if it does not match, install to `~/.ody/bin` (Windows: `%USERPROFILE%\.ody\bin`) and
-put it on `PATH`. Each script's header lists these options:
-
-- Pin a version with `curl -fsSL … | ODY_VERSION=<version> bash`. The form
-  `ODY_VERSION=<v> curl … | bash` sets the variable for `curl`, not for the installer.
-- Install somewhere else with `ODY_INSTALL_DIR`.
-- Use a different release source with `ODY_REPO` / `ODY_RELEASE_PREFIX`.
-
-</details>
-
-Every release archive has a signed build attestation, which proves this repo's release workflow built it.
-To check an archive you downloaded yourself:
-
-```bash
-gh attestation verify ody-linux-x64.tar.gz --repo odyscan/ody \
-  --signer-workflow odyscan/ody/.github/workflows/release.yml
-```
-
-## ⚙️ How it works
-
-```mermaid
-flowchart LR
-    A["Manifests and<br>lock files"] -->|ody discover| B[("Inventory<br>in .ody/")]
-    B -->|ody scan| C["NuGet and npm<br>feeds"]
-    C --> D["Release notes, changelogs,<br>OSV advisories"]
-    D --> E["One report<br>per upgrade"]
-    E -->|ody handoff| F["You or a<br>coding agent"]
-```
-
-`ody` reads files and makes HTTPS requests. It never builds, restores or runs anything from the repository.
-Release notes come from GitHub, which allows 60 requests an hour without a token. Set `GITHUB_TOKEN` or
-sign in with `gh auth login` to raise that to 5,000.
+- [Quickstart](docs/quickstart.md): your first scan and report.
+- [Commands](docs/commands.md): every command, option and exit code.
+- [Use ody in CI](docs/ci.md): scan on a schedule and fail a build on a finding.
+- [Reference](docs/reference.md): the files ody reads and writes, and its environment variables.
 
 ## How ody fits with Dependabot and Renovate
 
