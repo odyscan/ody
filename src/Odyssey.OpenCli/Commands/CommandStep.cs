@@ -34,7 +34,7 @@ internal sealed class CommandStep(ILogger logger, OutputContext context, string 
         }
 
         logger.LogInformation("No workspace at '{Workspace}'; {Command} reads nothing.", workspace.RepositoryRoot, label);
-        context.Error.WriteLine($"ody {label}: no Odyssey workspace in '{workspace.RepositoryRoot}'. Run 'ody discover' first.");
+        context.Error.WriteLine($"ody {label}: no ody workspace in '{workspace.RepositoryRoot}'. Run 'ody discover' first.");
         return false;
     }
 

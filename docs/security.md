@@ -95,7 +95,7 @@ ways to write an explicit entry:
 |---|---|
 | `ody trust add <host>` | kept, per user; writes `~/.ody/trusted-hosts` |
 | `~/.ody/trusted-hosts` | the same file, editable by hand; comments and order are kept |
-| `ODYSSEY_ALLOWED_CREDENTIAL_HOSTS` | one environment, entries split by commas |
+| `ODY_ALLOWED_CREDENTIAL_HOSTS` | one environment, entries split by commas |
 | `--allow-credential-host <host>` | one run |
 
 ```bash

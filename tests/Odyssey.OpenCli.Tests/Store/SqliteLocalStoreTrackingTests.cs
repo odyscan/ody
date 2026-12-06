@@ -1,6 +1,5 @@
 using System.Text.Json.Nodes;
 using Microsoft.Data.Sqlite;
-using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.OpenCli.Store;
 using static Odyssey.OpenCli.Tests.Store.SqliteLocalStoreSetup;
 
@@ -15,7 +14,7 @@ public sealed class SqliteLocalStoreTrackingTests : IDisposable
     [Test]
     public async Task DeleteIntegrationsAsync_CascadesToOccurrences()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
 
         var integration = await store.UpsertIntegrationAsync(
@@ -33,7 +32,7 @@ public sealed class SqliteLocalStoreTrackingTests : IDisposable
     [Test]
     public async Task DeleteIntegrationsAsync_EmptyCollection_IsNoOp()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
         await store.UpsertIntegrationAsync(SampleIntegration("Kept", "1.0.0"), CancellationToken.None);
 
@@ -46,7 +45,7 @@ public sealed class SqliteLocalStoreTrackingTests : IDisposable
     [Test]
     public async Task DeleteIntegrationsAsync_DeletesOnlyTheGivenIds()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
         var gone = await store.UpsertIntegrationAsync(SampleIntegration("Gone", "1.0.0"), CancellationToken.None);
         var alsoGone = await store.UpsertIntegrationAsync(SampleIntegration("AlsoGone", "3.0.0"), CancellationToken.None);
@@ -63,7 +62,7 @@ public sealed class SqliteLocalStoreTrackingTests : IDisposable
     [Test]
     public async Task SetTrackingAsync_FlipsIsTracked_AndReturnsCount()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
         var entry = await store.UpsertIntegrationAsync(SampleIntegration("Polly", "8.0.0"), CancellationToken.None);
 
@@ -81,7 +80,7 @@ public sealed class SqliteLocalStoreTrackingTests : IDisposable
     [Test]
     public async Task SetTrackingAsync_EmptyCollection_IsNoOp()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
         var entry = await store.UpsertIntegrationAsync(SampleIntegration("Kept", "1.0.0"), CancellationToken.None);
 
@@ -95,7 +94,7 @@ public sealed class SqliteLocalStoreTrackingTests : IDisposable
     [Test]
     public async Task SetTrackingAsync_TouchesOnlyTheGivenIds()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
         var target = await store.UpsertIntegrationAsync(SampleIntegration("Target", "1.0.0"), CancellationToken.None);
         var alsoTarget = await store.UpsertIntegrationAsync(SampleIntegration("AlsoTarget", "3.0.0"), CancellationToken.None);
@@ -113,7 +112,7 @@ public sealed class SqliteLocalStoreTrackingTests : IDisposable
     [Test]
     public async Task UpsertIntegrationAsync_NewIntegration_DefaultsToTracked()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
 
         await store.UpsertIntegrationAsync(SampleIntegration("Polly", "8.0.0"), CancellationToken.None);
@@ -125,7 +124,7 @@ public sealed class SqliteLocalStoreTrackingTests : IDisposable
     [Test]
     public async Task UpsertIntegrationAsync_Rediscovery_PreservesUntracked()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
         var first = await store.UpsertIntegrationAsync(SampleIntegration("Polly", "8.0.0"), CancellationToken.None);
 
@@ -142,7 +141,7 @@ public sealed class SqliteLocalStoreTrackingTests : IDisposable
     [Test]
     public async Task UpsertIntegrationAsync_Rediscovery_OverwritesMetadataButPreservesTracking()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
 
         var first = SampleIntegration("react", "18.3.1", ecosystem: "npm") with

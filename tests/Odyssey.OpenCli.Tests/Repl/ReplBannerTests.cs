@@ -25,6 +25,6 @@ public sealed class ReplBannerTests
         await Assert.That(output).Contains("help");
         await Assert.That(output).Contains("exit");
         await Assert.That(output).Contains($"{ReplBanner.ProductName} {ReplBanner.VersionLabel}");
-        await Assert.That(ReplBanner.ProductName).IsEqualTo("Odyssey Open CLI");
+        await Assert.That(ReplBanner.ProductName).IsEqualTo("ody");
     }
 }

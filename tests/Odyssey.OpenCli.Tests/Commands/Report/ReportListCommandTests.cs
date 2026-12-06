@@ -43,7 +43,7 @@ public sealed class ReportListCommandTests : IDisposable
         var (exit, _, stderr) = await OdyCli.InvokeAsync("report", "list", "--path", _repoRoot);
 
         await Assert.That(exit).IsEqualTo(ExitCodes.Success);
-        await Assert.That(stderr).Contains("ody report list: no Odyssey workspace in");
+        await Assert.That(stderr).Contains("ody report list: no ody workspace in");
         await Assert.That(Directory.Exists(_temp.Workspace.WorkspaceDirectory)).IsFalse()
             .Because("a read must not create the workspace");
     }

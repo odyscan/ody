@@ -21,7 +21,7 @@ public sealed class TrackingCommandHandlerTests : IDisposable
     {
         _temp = TempWorkspace.Create("odyssey-tracking");
         _workspace = _temp.Workspace;
-        _store = new SqliteLocalStore(new SqliteWorkspaceConnection(_workspace, NullLogger.Instance));
+        _store = new SqliteLocalStore(new SqliteWorkspaceConnection(_workspace));
     }
 
     public void Dispose() => _temp.Dispose();
@@ -313,7 +313,7 @@ public sealed class TrackingCommandHandlerTests : IDisposable
             tracked: false, format: OutputFormat.Json, filter: new DiscoveryFilter([], "*"), output: output, error: error);
 
         await Assert.That(exitCode).IsEqualTo(ExitCodes.Success);
-        await Assert.That(error.ToString()).Contains("ody untrack: no Odyssey workspace in");
+        await Assert.That(error.ToString()).Contains("ody untrack: no ody workspace in");
         await Assert.That(error.ToString()).Contains("Run 'ody discover' first.");
         using var document = JsonDocument.Parse(output.ToString());
         await Assert.That(document.RootElement.GetProperty("matched").GetInt32()).IsEqualTo(0);

@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
-using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.Abstractions;
 using Odyssey.OpenCli.Store;
 using Odyssey.Reporting.Models;
@@ -20,7 +19,7 @@ public sealed class ChangeReportStoreStandingTests : IDisposable
     public ChangeReportStoreStandingTests()
     {
         _temp = TempWorkspace.Create("odyssey-change-report-standing");
-        var connection = new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance);
+        var connection = new SqliteWorkspaceConnection(_temp.Workspace);
         _store = new SqliteLocalStore(connection);
         _reports = new ChangeReportStore(connection);
     }

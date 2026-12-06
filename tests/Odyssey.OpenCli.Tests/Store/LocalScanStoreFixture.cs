@@ -20,7 +20,7 @@ internal sealed class LocalScanStoreFixture : IDisposable
 
     public LocalScanStoreFixture()
     {
-        Connection = new SqliteWorkspaceConnection(Workspace, NullLogger.Instance);
+        Connection = new SqliteWorkspaceConnection(Workspace);
         LocalStore = new SqliteLocalStore(Connection);
         Versions = new IntegrationVersionStore(Connection, NullLogger<IntegrationVersionStore>.Instance);
         ScanStore = new LocalScanStore(

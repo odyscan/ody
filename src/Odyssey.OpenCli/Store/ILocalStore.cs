@@ -5,7 +5,7 @@ using Odyssey.Orchestration.Scanning;
 namespace Odyssey.OpenCli.Store;
 
 /// <summary>
-/// The integration inventory in <c>.ody/odyssey.db</c>, keyed by <c>(ecosystem, identifier)</c>, with each
+/// The integration inventory in <c>.ody/ody.db</c>, keyed by <c>(ecosystem, identifier)</c>, with each
 /// integration's occurrences and enrichment sources. Advisories, change reports and transitive packages have
 /// their own stores; the known versions are reached through <see cref="IScanStore"/>.
 /// </summary>

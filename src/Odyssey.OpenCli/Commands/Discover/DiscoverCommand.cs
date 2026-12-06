@@ -6,7 +6,7 @@ namespace Odyssey.OpenCli.Commands.Discover;
 
 /// <summary>
 /// The <c>ody discover</c> subcommand: finds the NuGet and npm manifests in the repository and saves the
-/// inventory to <c>.ody/odyssey.db</c>.
+/// inventory to <c>.ody/ody.db</c>.
 /// </summary>
 internal static class DiscoverCommand
 {

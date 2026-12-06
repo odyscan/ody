@@ -12,7 +12,7 @@ namespace Odyssey.OpenCli.Store;
 internal static class CredentialHostAllowlistSource
 {
     /// <summary>Comma-separated hosts, for CI where a file and a flag are both awkward.</summary>
-    public const string EnvironmentVariableName = "ODYSSEY_ALLOWED_CREDENTIAL_HOSTS";
+    public const string EnvironmentVariableName = "ODY_ALLOWED_CREDENTIAL_HOSTS";
 
     public const string TrustedHostsFileName = "trusted-hosts";
 

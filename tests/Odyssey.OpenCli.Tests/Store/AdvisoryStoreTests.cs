@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.OpenCli.Store;
 
 namespace Odyssey.OpenCli.Tests.Store;
@@ -12,7 +11,7 @@ public sealed class AdvisoryStoreTests : IDisposable
     [Test]
     public async Task GetSetAsync_WhenNeverChecked_ReturnsNull()
     {
-        var store = new AdvisoryStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new AdvisoryStore(new SqliteWorkspaceConnection(_temp.Workspace));
 
         var set = await store.GetSetAsync("npm", "lodash", "4.17.20", CancellationToken.None);
 
@@ -23,7 +22,7 @@ public sealed class AdvisoryStoreTests : IDisposable
     [Test]
     public async Task UpsertSetsAsync_RoundTripsAdvisories()
     {
-        var store = new AdvisoryStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new AdvisoryStore(new SqliteWorkspaceConnection(_temp.Workspace));
 
         var checkedAt = new DateTime(2026, 7, 3, 10, 0, 0, DateTimeKind.Utc);
         var advisory = new Abstractions.Advisories.SecurityAdvisory(
@@ -44,7 +43,7 @@ public sealed class AdvisoryStoreTests : IDisposable
     [Test]
     public async Task UpsertSetsAsync_CheckedClean_StoresEmptySetDistinctFromNull()
     {
-        var store = new AdvisoryStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new AdvisoryStore(new SqliteWorkspaceConnection(_temp.Workspace));
 
         await store.UpsertSetsAsync(
             [new AdvisorySetRecord("npm", "left-pad", "1.3.0", [])],
@@ -58,7 +57,7 @@ public sealed class AdvisoryStoreTests : IDisposable
     [Test]
     public async Task UpsertSetsAsync_Overwrites_OnRepeatForSameVersion()
     {
-        var store = new AdvisoryStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new AdvisoryStore(new SqliteWorkspaceConnection(_temp.Workspace));
 
         await store.UpsertSetsAsync(
             [new AdvisorySetRecord("npm", "lodash", "4.17.20",
@@ -78,7 +77,7 @@ public sealed class AdvisoryStoreTests : IDisposable
     [Test]
     public async Task UpsertSetsAsync_PersistsEveryKeyInOnePass()
     {
-        var store = new AdvisoryStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new AdvisoryStore(new SqliteWorkspaceConnection(_temp.Workspace));
 
         var checkedAt = new DateTime(2026, 7, 4, 9, 0, 0, DateTimeKind.Utc);
         await store.UpsertSetsAsync(
@@ -102,7 +101,7 @@ public sealed class AdvisoryStoreTests : IDisposable
     [Test]
     public async Task UpsertSetsAsync_EmptyList_WritesNoRow()
     {
-        var store = new AdvisoryStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new AdvisoryStore(new SqliteWorkspaceConnection(_temp.Workspace));
 
         await store.UpsertSetsAsync([], DateTime.UtcNow, CancellationToken.None);
 
@@ -113,7 +112,7 @@ public sealed class AdvisoryStoreTests : IDisposable
     [Test]
     public async Task GetSetAsync_RowNotRefreshedByLaterPass_IsStale()
     {
-        var store = new AdvisoryStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new AdvisoryStore(new SqliteWorkspaceConnection(_temp.Workspace));
 
         await store.UpsertSetsAsync(
             [new AdvisorySetRecord("npm", "lodash", "4.17.20",
@@ -131,7 +130,7 @@ public sealed class AdvisoryStoreTests : IDisposable
     [Test]
     public async Task GetSetAsync_RowRefreshedByLatestPass_IsNotStale()
     {
-        var store = new AdvisoryStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new AdvisoryStore(new SqliteWorkspaceConnection(_temp.Workspace));
 
         await store.UpsertSetsAsync(
             [new AdvisorySetRecord("npm", "lodash", "4.17.20", [])],

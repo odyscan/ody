@@ -27,7 +27,7 @@ public sealed class AdvisoryScanPassTests : IDisposable
 
     public void Dispose() => _temp.Dispose();
 
-    private AdvisoryStore CreateStore() => new(new SqliteWorkspaceConnection(_workspace, NullLogger.Instance));
+    private AdvisoryStore CreateStore() => new(new SqliteWorkspaceConnection(_workspace));
 
     private static InventoryEntry Entry(string ecosystem, string identifier, string? version, string feedUrl) =>
         new()
@@ -138,7 +138,7 @@ public sealed class AdvisoryScanPassTests : IDisposable
         using var unwritable = TempWorkspace.Create("odyssey-tests");
         await File.WriteAllTextAsync(unwritable.Workspace.WorkspaceDirectory, string.Empty);
         var pass = new AdvisoryScanPass(
-            client, new AdvisoryStore(new SqliteWorkspaceConnection(unwritable.Workspace, NullLogger.Instance)), CleanGate,
+            client, new AdvisoryStore(new SqliteWorkspaceConnection(unwritable.Workspace)), CleanGate,
             logger);
 
         await pass.RunAsync(

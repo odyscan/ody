@@ -1,9 +1,9 @@
 ---
 name: ody-apply
-description: Remediate the dependency upgrades surfaced by Odyssey change reports (NuGet/npm). Use when the user asks to apply, fix, upgrade, bump, or resolve a dependency change report, or to open a PR that adopts a newer dependency version.
+description: Remediate the dependency upgrades surfaced by ody change reports (NuGet/npm). Use when the user asks to apply, fix, upgrade, bump, or resolve a dependency change report, or to open a PR that adopts a newer dependency version.
 ---
 
-# Odyssey — remediate a dependency change
+# ody — remediate a dependency change
 
 `ody` is a local-first CLI that detects dependency changes for **NuGet** and **npm**. This skill
 drives **remediation**: turning the change reports produced by `ody scan` into merged upgrades.

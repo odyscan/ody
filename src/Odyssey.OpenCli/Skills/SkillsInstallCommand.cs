@@ -23,7 +23,7 @@ internal static class SkillsInstallCommand
             Description = "Overwrite an existing SKILL.md. By default an existing skill is kept.",
         };
 
-        var command = new Command(Name, "Install the bundled Odyssey agent skills into this repository's .agents/skills/ directory.")
+        var command = new Command(Name, "Install the bundled ody agent skills into this repository's .agents/skills/ directory.")
         {
             forceOption,
         };

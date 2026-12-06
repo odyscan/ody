@@ -17,7 +17,7 @@ internal static class ReplBanner
         "     ▐▐▐▐▐▐▐▐   ▐▐▐▐▐▐▐",
     ];
 
-    public const string ProductName = "Odyssey Open CLI";
+    public const string ProductName = "ody";
 
     public static string VersionLabel { get; } =
         ConsoleVersion.FromAssembly(typeof(ReplBanner).Assembly, fallback: "0.0.0");

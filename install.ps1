@@ -1,4 +1,4 @@
-# Installs the Odyssey CLI (`ody`) on Windows: downloads the binary for this
+# Installs ody on Windows: downloads the binary for this
 # architecture from the latest GitHub release, checks its SHA-256 and puts it on PATH.
 #
 # Environment overrides:

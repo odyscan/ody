@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.Abstractions.Scanner;
 using Odyssey.OpenCli.Store;
 using Odyssey.Orchestration.Scanning.Models;
@@ -294,7 +293,7 @@ public sealed class LocalScanStoreVersionTests : IDisposable
         await PersistVersionAsync(entry.Id, "8.0.0");
 
         await _fixture.Temp.LowerSchemaVersionAsync();
-        await new SqliteLocalStore(new SqliteWorkspaceConnection(_fixture.Workspace, NullLogger.Instance)).InitializeAsync(CancellationToken.None);
+        await new SqliteLocalStore(new SqliteWorkspaceConnection(_fixture.Workspace)).InitializeAsync(CancellationToken.None);
 
         await Assert.That(await _fixture.ScanStore.GetVersionStringsAsync(entry.Id, CancellationToken.None)).IsEmpty();
     }

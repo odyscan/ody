@@ -10,7 +10,7 @@ namespace Odyssey.OpenCli;
 internal static class OpenCliTelemetry
 {
     /// <summary>The OTel service name a collector shows for <c>ody</c>.</summary>
-    public const string ServiceName = "Odyssey Open CLI";
+    public const string ServiceName = "ody";
 
     public const string Name = "Odyssey.OpenCli";
 

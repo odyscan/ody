@@ -23,8 +23,7 @@ internal static class StoreServiceCollectionExtensions
 
             services.AddSingleton(new OdysseyWorkspace(repositoryRoot));
             services.AddSingleton(provider => new SqliteWorkspaceConnection(
-                provider.GetRequiredService<OdysseyWorkspace>(),
-                provider.GetRequiredService<ILogger<SqliteWorkspaceConnection>>()));
+                provider.GetRequiredService<OdysseyWorkspace>()));
             services.AddSingleton<ILocalStore>(provider =>
                 new SqliteLocalStore(provider.GetRequiredService<SqliteWorkspaceConnection>()));
             services.AddSingleton<AdvisoryStore>();

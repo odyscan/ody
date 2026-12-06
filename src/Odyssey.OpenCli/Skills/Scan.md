@@ -1,19 +1,19 @@
 ---
 name: ody-scan
-description: Detect new versions and breaking-change/vulnerability reports for NuGet and npm dependencies using the Odyssey CLI (`ody scan`). Use when the user asks to check for outdated dependencies, find upgrades, review dependency changes, or read a change report.
+description: Detect new versions and breaking-change/vulnerability reports for NuGet and npm dependencies using ody (`ody scan`). Use when the user asks to check for outdated dependencies, find upgrades, review dependency changes, or read a change report.
 ---
 
-# Odyssey — scan for dependency changes
+# ody — scan for dependency changes
 
 `ody` is a local-first CLI that detects dependency changes for **NuGet** and **npm**. `scan`
 reads the inventory that `discover` built, queries the public registries for newer versions,
-and records one **change report per detected upgrade** in the workspace database (`.ody/odyssey.db`).
+and records one **change report per detected upgrade** in the workspace database (`.ody/ody.db`).
 
 This is step two of the **discover → scan → remediate** loop.
 
 ## What it does
 
-- Reads the inventory from `.ody/odyssey.db` (run `ody discover` first).
+- Reads the inventory from `.ody/ody.db` (run `ody discover` first).
 - Detects new versions per tracked integration.
 - Is **incremental**: per-integration scan cursors mean a second run does not re-report
   the same change.
@@ -49,7 +49,7 @@ ody scan --json
 
 | Flag | Effect |
 |---|---|
-| `-p`, `--path <dir>` | Repository root whose `.ody/odyssey.db` to scan. |
+| `-p`, `--path <dir>` | Repository root whose `.ody/ody.db` to scan. |
 | `--ecosystem <e>` | Scope to `nuget` / `npm`. Repeatable. |
 | `--identifier <glob>` | Case-insensitive glob, e.g. `"Microsoft.*"`. |
 | `--no-enrichment` | Skip backfilling enrichment sources before scanning. |
@@ -148,7 +148,7 @@ ody trust add http://nexus.corp   # allow it over http:// too (the credential go
 ody trust remove feed.test        # stop allowing a host
 ```
 
-`ody trust` manages host **names** only; Odyssey never stores a credential. Entries `trust list` marks
+`ody trust` manages host **names** only; ody never stores a credential. Entries `trust list` marks
 `ignored` are present in the file or environment variable but rejected by the grammar
 (`[http://]host[:port]` — no path, no credentials, no wildcards), so a scan silently skips them.
 

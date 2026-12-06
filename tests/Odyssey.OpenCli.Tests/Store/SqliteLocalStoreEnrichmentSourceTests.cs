@@ -1,5 +1,4 @@
 using Microsoft.Data.Sqlite;
-using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.OpenCli.Store;
 using EnrichmentSource = Odyssey.Abstractions.Scanner.DiscoveredEnrichmentSource;
 using static Odyssey.OpenCli.Tests.Store.SqliteLocalStoreSetup;
@@ -194,7 +193,7 @@ public sealed class SqliteLocalStoreEnrichmentSourceTests : IDisposable
     private async Task<(SqliteLocalStore Store, InventoryEntry Integration)> CreateStoreWithIntegrationAsync(
         string name, string version, string ecosystem = "nuget")
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
         var integration = await store.UpsertIntegrationAsync(SampleIntegration(name, version, ecosystem), CancellationToken.None);
         return (store, integration);

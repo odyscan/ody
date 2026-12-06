@@ -73,7 +73,7 @@ internal sealed class SkillsInstallCommandHandler(ILogger<SkillsInstallCommandHa
 
     private static void WriteText(TextWriter output, string skillsRoot, IReadOnlyList<SkillInstallOutcome> outcomes)
     {
-        output.WriteLine($"Installed Odyssey skills into {skillsRoot}");
+        output.WriteLine($"Installed ody skills into {skillsRoot}");
         foreach (var outcome in outcomes)
         {
             var action = outcome.Action.ToString().ToLowerInvariant();
