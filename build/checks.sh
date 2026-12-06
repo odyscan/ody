@@ -61,7 +61,9 @@ fi
 
 # Optional tools: a missing one is reported, never passed over silently.
 if command -v lychee >/dev/null; then
-  lychee --offline --no-progress --root-dir "$PWD" --exclude-path node_modules '**/*.md' || fail "broken relative links"
+  # Fixtures hold third-party text whose anchors point at pages that are not here.
+  lychee --offline --include-fragments --no-progress --root-dir "$PWD" \
+    --exclude-path node_modules --exclude-path Fixtures '**/*.md' || fail "broken relative links"
 else
   echo "checks: SKIPPED relative links: lychee is not installed." >&2
 fi
