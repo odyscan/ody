@@ -1,6 +1,6 @@
 # @odyscan/ody — npm channel for the `ody` CLI
 
-npm distribution channel for the open-source Odyssey CLI (`ody`): local-first
+npm distribution channel for the open-source `ody` CLI: local-first
 dependency change detection for NuGet and npm.
 
 ```bash

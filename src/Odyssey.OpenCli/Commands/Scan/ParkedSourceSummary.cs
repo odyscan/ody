@@ -9,7 +9,7 @@ namespace Odyssey.OpenCli.Commands.Scan;
 /// One kind of source the scan parked, summed over integrations: one per source type and reason. Each integration
 /// has its own budget, so an exhausted quota parks the source again in every integration after the first.
 /// <paramref name="VersionsWithoutNotes"/> counts the versions those integrations were left without release notes
-/// for. <paramref name="Remedy"/> says how to stop it happening, or is empty when Odyssey knows of none.
+/// for. <paramref name="Remedy"/> says how to stop it happening, or is empty when ody knows of none.
 /// </summary>
 internal sealed record ParkedSourceSummary(
     string SourceType, EnrichmentEnding Reason, int Integrations, int VersionsWithoutNotes, string Remedy)

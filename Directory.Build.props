@@ -35,7 +35,7 @@
     CVE-2025-6965 (High; found by NuGetAuditMode=all, triaged 2026-08): memory corruption in SQLite
     < 3.50.2 from crafted aggregate queries, via SQLitePCLRaw.lib.e_sqlite3 2.1.11 from
     Microsoft.Data.Sqlite. No patched build exists yet. The CLI runs only its own SQL, but the database
-    is <repo>/.ody/odyssey.db, so a cloned repo could ship a crafted one whose views or triggers run on
+    is <repo>/.ody/ody.db, so a cloned repo could ship a crafted one whose views or triggers run on
     that SQL. Remove once Microsoft.Data.Sqlite bundles SQLite >= 3.50.2.
   -->
   <ItemGroup>
@@ -45,8 +45,8 @@
   <PropertyGroup>
     <Authors>Odyssey team</Authors>
     <Company>Odyssey team</Company>
-    <Product>Odyssey</Product>
-    <Title>Odyssey</Title>
+    <Product>ody</Product>
+    <Title>ody</Title>
     <Description>Dependency change detection and auto-remediation platform</Description>
     <Copyright>Copyright (c) Odyssey team 2026</Copyright>
   </PropertyGroup>
