@@ -340,13 +340,12 @@ jobs:
 
     steps:
       # Pinned by full commit SHA — the v2 tag is mutable third-party code that
-      # holds an org token.
+      # holds an org token. The token goes in only through `token`: step env
+      # would reach every step inside the action.
       - name: Update the WinGet manifest
         if: env.HAS_WINGET_TOKEN == 'true'
-        env:
-          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
-        # The action publishes only a moving v2 tag, so the pin names a commit date instead of a version.
-        uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # main, 2024-11-27
+        # The action publishes only a moving v2 tag, so the comment adds the date v2 pointed here.
+        uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # v2, 2026-10-07
         with:
           identifier: odyscan.ody
           version: ${{ env.VERSION }}
