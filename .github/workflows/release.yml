@@ -189,12 +189,10 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Verify the artifact set matches the distribution contract
-        # The asset names (ody-{os}-{arch}.{tar.gz|zip}) are the contract shared
-        # with every channel consumer — install.sh / install.ps1, the Homebrew
-        # formula, the npm downloader, winget, mise; the canonical checklist is
-        # distribution/README.md. Fail at release time, not at install
-        # time, if a matrix change breaks it.
+      - name: Verify the release assets have the names every channel expects
+        # This list is the source of truth for the asset names. install.sh,
+        # install.ps1, the Homebrew formula, the npm downloader, WinGet and mise
+        # all depend on them, so a matrix change that breaks one fails here.
         shell: bash
         run: |
           expected="ody-linux-x64.tar.gz ody-linux-arm64.tar.gz ody-osx-x64.tar.gz ody-osx-arm64.tar.gz ody-win-x64.zip ody-win-arm64.zip"
@@ -283,8 +281,7 @@ jobs:
           --api-key "$NUGET_API_KEY"
 
       # ── Package-manager channels ──────────────────────────────────
-      # Each step is a secret-gated no-op until the org-side prerequisites
-      # exist; the checklist lives in distribution/<channel>/README.md.
+      # Each step is skipped until its secret exists (see RELEASING.md).
 
       - name: Push formula to the Homebrew tap
         if: env.HAS_HOMEBREW_TAP_TOKEN == 'true'
@@ -309,14 +306,14 @@ jobs:
         shell: bash
         run: |
           npm version "$VERSION" --no-git-tag-version --allow-same-version \
-            --prefix distribution/npm
+            --prefix npm
           # The tarball must carry the bin shim — a bin/ ignore rule
           # once silently excluded it; npm pack does not warn about a missing
           # bin target, so guard the contract here.
-          npm pack --dry-run --prefix distribution/npm 2>&1 |
+          npm pack --dry-run --prefix npm 2>&1 |
             grep -q 'lib/ody.js' ||
             { echo '::error::npm tarball is missing the ody bin shim'; exit 1; }
-          npm publish distribution/npm --access public \
+          npm publish npm --access public \
             --//registry.npmjs.org/:_authToken="$NPM_TOKEN"
 
   winget:

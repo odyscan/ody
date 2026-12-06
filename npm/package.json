@@ -8,7 +8,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/odyscan/ody.git",
-    "directory": "distribution/npm"
+    "directory": "npm"
   },
   "homepage": "https://github.com/odyscan/ody",
   "bin": {
