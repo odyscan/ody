@@ -23,8 +23,10 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install ody
+        env:
+          ODY_VERSION: '<version>'   # a version from https://github.com/odyscan/ody/releases, without the v
         run: |
-          curl -fsSL https://raw.githubusercontent.com/odyscan/ody/main/install.sh | ODY_VERSION=0.1.0 bash
+          curl -fsSL https://raw.githubusercontent.com/odyscan/ody/main/install.sh | bash
           echo "$HOME/.ody/bin" >> "$GITHUB_PATH"
 
       - name: Scan
@@ -44,9 +46,10 @@ jobs:
 Pin `ODY_VERSION` so a new release does not change your build without a commit. Pin the actions to a
 commit SHA if your policy asks for it.
 
-`ody scan` exits 1 when any integration failed to scan, for example when a registry timed out. It still
-prints the result for the rest. If a flaky network should not fail the job, use `ody scan || true` and read
-`summary.failed` from the JSON instead.
+`ody scan` exits 1 when any integration failed to scan, for example when a registry timed out, or when it
+could not save the results for transitive packages. It still scans the rest and prints the result.
+`summary.failed` in the JSON counts the failed integrations but not the second case, so check the exit code
+too.
 
 ## Fail the build on a finding
 
@@ -54,9 +57,11 @@ ody does not fail a build because a report exists. Decide what should fail it, a
 on any open Critical report:
 
 ```bash
+set -euo pipefail
 ody discover
 ody scan
-critical=$(ody report list --json | jq '[.reports[] | select(.severity == "Critical")] | length')
+ody report list --json > reports.json
+critical=$(jq '[.reports[] | select(.severity == "Critical")] | length' reports.json)
 if [ "$critical" -gt 0 ]; then
   ody report list
   exit 1
@@ -77,8 +82,10 @@ env:
 A held-back credential does not fail the scan. To fail on it, check `credentialDenials`:
 
 ```bash
+set -euo pipefail
 ody scan --json > scan.json
-jq -e '.credentialDenials | length == 0' scan.json > /dev/null || { echo "a credential was held back"; exit 1; }
+jq -e '.credentialDenials | type == "array" and length == 0' scan.json > /dev/null ||
+  { echo "a credential was held back"; exit 1; }
 ```
 
 ## Read the JSON

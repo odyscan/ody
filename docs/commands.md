@@ -66,11 +66,12 @@ you can change that in the review before it is saved.
 ody scan [-p <path>] [-e <ecosystem>] [-i <glob>] [--no-enrichment] [--allow-credential-host <host>]
 ```
 
-Checks each tracked integration for new versions and writes one change report per upgrade. A scan
-again is cheap: ody skips versions it has already seen.
+Checks each tracked integration for new versions and writes one change report per upgrade.
+Scanning again is cheap: ody skips versions it has already seen.
 
-- `--no-enrichment` skips looking online for missing release-note and changelog sources. Sources found
-  earlier are still used.
+- `--no-enrichment` skips looking online for missing release-note and changelog sources, and skips the
+  security advisory checks, for direct and transitive packages. Release-note sources found earlier are still
+  used. Leave it off when you need advisories.
 - `--allow-credential-host <host>` lets a host receive the registry credentials set in the scanned
   repository, for this run. Repeatable. See [security](security.md#granting-trust).
 
@@ -102,7 +103,7 @@ ody report list [-p <path>] [-a | --all]
 ody report show -i <glob> [-p <path>] [-e <ecosystem>]
 ```
 
-`report list` shows the open reports, worst first. `--all` adds the reports hidden because their
+`report list` shows the open reports, newest first. `--all` adds the reports hidden because their
 integration is frozen (see [the quickstart](quickstart.md#why-is-the-list-empty)).
 
 `report show` prints the full Markdown of the open reports for the matching integrations. `-i` is
@@ -167,7 +168,8 @@ steps in the quickstart. A guide that is already there is kept unless you pass `
 
 Some cases worth knowing:
 
-- `scan` exits 1 when any integration failed to scan. It still checks the rest and prints its full result.
+- `scan` exits 1 when any integration failed to scan, or when it could not save the results for transitive
+  packages. It still checks the rest and prints its full result.
 - `scan` exits 0 when a credential was held back. See [security](security.md#the-trust-boundary) for why.
 - `report show`, `details` and `trust remove` exit 5 when there is nothing to show or remove.
 
