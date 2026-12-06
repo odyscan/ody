@@ -1,5 +1,4 @@
 using Microsoft.Data.Sqlite;
-using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.OpenCli.Store;
 using static Odyssey.OpenCli.Tests.Store.SqliteLocalStoreSetup;
 
@@ -14,7 +13,7 @@ public sealed class SqliteLocalStoreSchemaTests : IDisposable
     [Test]
     public async Task InitializeAsync_CreatesDatabaseFile()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
 
         await store.InitializeAsync(CancellationToken.None);
 
@@ -25,11 +24,11 @@ public sealed class SqliteLocalStoreSchemaTests : IDisposable
     [Test]
     public async Task InitializeAsync_IsIdempotent()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
         await store.UpsertIntegrationAsync(SampleIntegration("Polly", "8.0.0"), CancellationToken.None);
 
-        var second = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var second = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await second.InitializeAsync(CancellationToken.None);
 
         var integrations = await second.ListIntegrationsAsync(CancellationToken.None);
@@ -46,7 +45,7 @@ public sealed class SqliteLocalStoreSchemaTests : IDisposable
     {
         await SeedLegacyDatabaseAsync(seedVersion);
 
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
 
         await Assert.That(await store.ListIntegrationsAsync(CancellationToken.None)).IsEmpty()
@@ -61,11 +60,11 @@ public sealed class SqliteLocalStoreSchemaTests : IDisposable
     public async Task InitializeAsync_OutdatedSchema_IsIdempotent()
     {
         await SeedLegacyDatabaseAsync(3);
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
         await store.UpsertIntegrationAsync(SampleIntegration("Fresh", "1.0.0"), CancellationToken.None);
 
-        var second = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var second = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await second.InitializeAsync(CancellationToken.None);
 
         var integrations = await second.ListIntegrationsAsync(CancellationToken.None);
@@ -76,7 +75,7 @@ public sealed class SqliteLocalStoreSchemaTests : IDisposable
     [Test]
     public async Task InitializeAsync_SchemaBump_PreservesUntrackedIntent()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
 
         await store.UpsertIntegrationAsync(SampleIntegration("Serilog", "3.1.0"), CancellationToken.None);
@@ -85,7 +84,7 @@ public sealed class SqliteLocalStoreSchemaTests : IDisposable
 
         await _temp.LowerSchemaVersionAsync();
 
-        var upgraded = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var upgraded = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await upgraded.InitializeAsync(CancellationToken.None);
 
         var survivingPolly = await FindIntegrationAsync(upgraded, "nuget", "Polly");
@@ -106,14 +105,14 @@ public sealed class SqliteLocalStoreSchemaTests : IDisposable
     [Test]
     public async Task InitializeAsync_SchemaBump_TrackedRowsAreNotReseeded()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
         await store.UpsertIntegrationAsync(SampleIntegration("Serilog", "3.1.0"), CancellationToken.None);
         await store.UpsertIntegrationAsync(SampleIntegration("Polly", "8.0.0"), CancellationToken.None);
 
         await _temp.LowerSchemaVersionAsync();
 
-        var upgraded = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var upgraded = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await upgraded.InitializeAsync(CancellationToken.None);
 
         await Assert.That(await upgraded.ListIntegrationsAsync(CancellationToken.None)).IsEmpty();
@@ -122,7 +121,7 @@ public sealed class SqliteLocalStoreSchemaTests : IDisposable
     [Test]
     public async Task InitializeAsync_SchemaBumpInterrupted_PreservesUntrackedIntentOnRetry()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
 
         var untracked = await store.UpsertIntegrationAsync(SampleIntegration("Polly", "8.0.0"), CancellationToken.None);
@@ -135,14 +134,14 @@ public sealed class SqliteLocalStoreSchemaTests : IDisposable
             BEGIN SELECT RAISE(ABORT, 'interrupted'); END;
             """);
 
-        await Assert.That(async () => await new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance)).InitializeAsync(CancellationToken.None))
+        await Assert.That(async () => await new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace)).InitializeAsync(CancellationToken.None))
             .Throws<SqliteException>()
             .Because("the trigger aborts as the version bump lands, before the untracked set is re-seeded; it is on "
                 + "schema_version, the one table the reset keeps");
 
         await _temp.ExecuteAsync("DROP TRIGGER halt_upgrade;");
 
-        var retried = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var retried = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await retried.InitializeAsync(CancellationToken.None);
 
         var survivingPolly = await FindIntegrationAsync(retried, "nuget", "Polly");
@@ -153,7 +152,7 @@ public sealed class SqliteLocalStoreSchemaTests : IDisposable
     [Test]
     public async Task Operations_WithoutInitializeAsync_CreateTheDatabaseOnFirstUse()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
 
         await store.UpsertIntegrationAsync(SampleIntegration("Polly", "8.0.0"), CancellationToken.None);
 
@@ -164,7 +163,7 @@ public sealed class SqliteLocalStoreSchemaTests : IDisposable
     [Test]
     public async Task AdvisoryReads_WithoutInitializeAsync_AnswerFromAFreshDatabase()
     {
-        var store = new AdvisoryStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new AdvisoryStore(new SqliteWorkspaceConnection(_temp.Workspace));
 
         var set = await store.GetSetAsync("npm", "lodash", "4.17.20", CancellationToken.None);
 
@@ -174,7 +173,7 @@ public sealed class SqliteLocalStoreSchemaTests : IDisposable
     [Test]
     public async Task ChangeReportReads_WithoutInitializeAsync_AnswerFromAFreshDatabase()
     {
-        var store = new ChangeReportStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new ChangeReportStore(new SqliteWorkspaceConnection(_temp.Workspace));
 
         await Assert.That(await store.ListAsync(CancellationToken.None)).IsEmpty();
     }
@@ -182,8 +181,8 @@ public sealed class SqliteLocalStoreSchemaTests : IDisposable
     [Test]
     public async Task InitializeAsync_SchemaVersionRow_IsFixedToIdOne()
     {
-        await new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance)).InitializeAsync(CancellationToken.None);
-        await new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance)).InitializeAsync(CancellationToken.None);
+        await new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace)).InitializeAsync(CancellationToken.None);
+        await new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace)).InitializeAsync(CancellationToken.None);
 
         await using var connection = new SqliteConnection(_temp.ConnectionString);
         await connection.OpenAsync();
@@ -201,7 +200,7 @@ public sealed class SqliteLocalStoreSchemaTests : IDisposable
     [Test]
     public async Task InitializeAsync_CreatesIntegrationVersionsAndVersionTransitionsTables()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
 
         await using var connection = new SqliteConnection(_temp.ConnectionString);
@@ -221,26 +220,9 @@ public sealed class SqliteLocalStoreSchemaTests : IDisposable
     }
 
     [Test]
-    public async Task InitializeAsync_OutdatedSchema_LeavesNoTableUnderTheOldScanNames()
-    {
-        await new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance)).InitializeAsync(CancellationToken.None);
-        await _temp.ExecuteAsync("CREATE TABLE scan_versions (id TEXT); CREATE TABLE scan_transitions (id TEXT);");
-        await _temp.LowerSchemaVersionAsync();
-
-        await new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance)).InitializeAsync(CancellationToken.None);
-
-        await Assert.That(await TableExistsAsync("integration_versions")).IsTrue();
-        await Assert.That(await TableExistsAsync("version_transitions")).IsTrue();
-        await Assert.That(await TableExistsAsync("scan_versions")).IsFalse()
-            .Because("the tables were renamed, and without dropping the old names an upgraded database keeps orphan "
-                + "tables nothing reads");
-        await Assert.That(await TableExistsAsync("scan_transitions")).IsFalse();
-    }
-
-    [Test]
     public async Task InitializeAsync_ScanTables_CascadeOnIntegrationDelete()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
 
         var integration = SampleIntegration("Polly", "8.0.0");
@@ -303,7 +285,7 @@ public sealed class SqliteLocalStoreSchemaTests : IDisposable
     [Test]
     public async Task InitializeAsync_NewerSchema_DropsItsDataAndRestoresTheCurrentVersion()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
         await store.UpsertIntegrationAsync(SampleIntegration("Polly", "8.0.0"), CancellationToken.None);
 
@@ -316,7 +298,7 @@ public sealed class SqliteLocalStoreSchemaTests : IDisposable
             await update.ExecuteNonQueryAsync();
         }
 
-        var next = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var next = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await next.InitializeAsync(CancellationToken.None);
 
         await Assert.That(await next.ListIntegrationsAsync(CancellationToken.None)).IsEmpty()
@@ -332,16 +314,6 @@ public sealed class SqliteLocalStoreSchemaTests : IDisposable
         await Assert.That(reader.GetInt64(0)).IsEqualTo(1L);
         await Assert.That(reader.GetInt64(1)).IsEqualTo((long)LocalStoreSchema.CurrentSchemaVersion);
         await Assert.That(await reader.ReadAsync()).IsFalse();
-    }
-
-    private async Task<bool> TableExistsAsync(string table)
-    {
-        await using var connection = new SqliteConnection(_temp.ConnectionString);
-        await connection.OpenAsync();
-        await using var cmd = connection.CreateCommand();
-        cmd.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = $name;";
-        cmd.Parameters.AddWithValue("$name", table);
-        return (long)(await cmd.ExecuteScalarAsync())! > 0;
     }
 
     /// <summary>The reset drops tables by name, so the legacy column shape does not matter.</summary>

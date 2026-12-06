@@ -33,7 +33,7 @@ public sealed class CliBootstrapperTests
         var (exitCode, stdout, _) = Invoke("--help");
 
         await Assert.That(exitCode).IsEqualTo(ExitCodes.Success);
-        await Assert.That(stdout).Contains("finds changes in your NuGet and npm dependencies");
+        await Assert.That(stdout).Contains("ody - finds changes in your NuGet and npm dependencies");
     }
 
     [Test]
@@ -69,7 +69,7 @@ public sealed class CliBootstrapperTests
         await Assert.That(exitCode).IsEqualTo(ExitCodes.Success);
 
         using var document = JsonDocument.Parse(stdout);
-        await Assert.That(document.RootElement.GetProperty("tool").GetString()).IsEqualTo("odyssey");
+        await Assert.That(document.RootElement.GetProperty("tool").GetString()).IsEqualTo("ody");
         await Assert.That(document.RootElement.GetProperty("status").GetString()).IsEqualTo("ready");
 
         await Assert.That(stdout.TrimEnd('\r', '\n').Contains('\n')).IsFalse();
@@ -116,7 +116,7 @@ public sealed class CliBootstrapperTests
         await Assert.That(exitCode).IsEqualTo(ExitCodes.Success);
 
         using var document = JsonDocument.Parse(stdout);
-        await Assert.That(document.RootElement.GetProperty("tool").GetString()).IsEqualTo("odyssey");
+        await Assert.That(document.RootElement.GetProperty("tool").GetString()).IsEqualTo("ody");
 
         await Assert.That(stdout.TrimEnd('\r', '\n').Contains('\n')).IsTrue();
     }
@@ -155,7 +155,7 @@ public sealed class CliBootstrapperTests
         var (exitCode, stdout, _) = Invoke();
 
         await Assert.That(exitCode).IsEqualTo(ExitCodes.Success);
-        await Assert.That(stdout).Contains("Odyssey");
+        await Assert.That(stdout).Contains("ody - finds changes");
     }
 
     [Test]

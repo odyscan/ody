@@ -64,7 +64,7 @@ public sealed class ScanCommandTests : IDisposable
         var (exit, _, stderr) = await OdyCli.InvokeAsync("scan", "--path", _repoRoot);
 
         await Assert.That(exit).IsEqualTo(ExitCodes.Success);
-        await Assert.That(stderr).Contains("ody scan: no Odyssey workspace in");
+        await Assert.That(stderr).Contains("ody scan: no ody workspace in");
         await Assert.That(Directory.Exists(Path.Combine(_repoRoot, ".ody"))).IsFalse();
     }
 

@@ -31,7 +31,7 @@ internal sealed class DiscoverCommandHandlerFixture : IDisposable
         _temp = TempWorkspace.Create("odyssey-handler");
         RepoRoot = _temp.Root;
         Workspace = _temp.Workspace;
-        var connection = new SqliteWorkspaceConnection(Workspace, NullLogger.Instance);
+        var connection = new SqliteWorkspaceConnection(Workspace);
         Store = new SqliteLocalStore(connection);
         TransitivePackages = new TransitivePackageStore(connection);
     }

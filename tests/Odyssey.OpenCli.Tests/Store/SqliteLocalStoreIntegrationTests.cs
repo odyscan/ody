@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.Abstractions.Discovery;
 using Odyssey.OpenCli.Store;
 using static Odyssey.OpenCli.Tests.Store.SqliteLocalStoreSetup;
@@ -15,7 +14,7 @@ public sealed class SqliteLocalStoreIntegrationTests : IDisposable
     [Test]
     public async Task UpsertIntegrationAsync_InsertsThenReturnsViaList()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
 
         var entry = SampleIntegration("Newtonsoft.Json", "13.0.3");
@@ -32,7 +31,7 @@ public sealed class SqliteLocalStoreIntegrationTests : IDisposable
     [Test]
     public async Task UpsertIntegrationAsync_PersistsResolvedFeedUrl()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
 
         var entry = SampleIntegration("Acme.Internal", "1.0.0") with
@@ -50,7 +49,7 @@ public sealed class SqliteLocalStoreIntegrationTests : IDisposable
     [Test]
     public async Task UpsertIntegrationAsync_DefaultFeed_PersistsEmptyByDefault()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
 
         await store.UpsertIntegrationAsync(SampleIntegration("Newtonsoft.Json", "13.0.3"), CancellationToken.None);
@@ -63,7 +62,7 @@ public sealed class SqliteLocalStoreIntegrationTests : IDisposable
     [Test]
     public async Task UpsertIntegrationAsync_OnDuplicateKey_UpdatesResolvedFeedUrl()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
 
         var first = SampleIntegration("Serilog", "3.1.0") with { ResolvedFeedUrl = "https://old.feed/index.json" };
@@ -85,7 +84,7 @@ public sealed class SqliteLocalStoreIntegrationTests : IDisposable
     [Test]
     public async Task UpsertIntegrationAsync_OnDuplicateKey_UpdatesResolvedVersion()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
 
         var first = SampleIntegration("Serilog", "3.1.0");
@@ -107,7 +106,7 @@ public sealed class SqliteLocalStoreIntegrationTests : IDisposable
     [Test]
     public async Task FindIntegrationByIdAsync_ReturnsMatchByPersistedId()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
 
         var stored = await store.UpsertIntegrationAsync(SampleIntegration("Polly", "8.0.0"), CancellationToken.None);
@@ -123,7 +122,7 @@ public sealed class SqliteLocalStoreIntegrationTests : IDisposable
     [Test]
     public async Task FindIntegrationByIdAsync_UnknownId_ReturnsNull()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
 
         var match = await store.FindIntegrationByIdAsync(Guid.NewGuid(), CancellationToken.None);
@@ -134,7 +133,7 @@ public sealed class SqliteLocalStoreIntegrationTests : IDisposable
     [Test]
     public async Task UpsertIntegrationAsync_NullResolvedVersion_RoundTripsAsNull()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
 
         var entry = SampleIntegration("react", "ignored", ecosystem: "npm") with { ResolvedVersion = null };
@@ -147,7 +146,7 @@ public sealed class SqliteLocalStoreIntegrationTests : IDisposable
     [Test]
     public async Task ListIntegrationsAsync_WithFilter_ScopesByEcosystemAndName()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
         await store.UpsertIntegrationAsync(SampleIntegration("Microsoft.Extensions.Http", "10.0.0"), CancellationToken.None);
         await store.UpsertIntegrationAsync(SampleIntegration("Serilog", "3.1.0"), CancellationToken.None);
@@ -162,7 +161,7 @@ public sealed class SqliteLocalStoreIntegrationTests : IDisposable
     [Test]
     public async Task UpsertIntegrationAsync_LocalKindDateTime_RoundTripsAsSameInstant()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
 
         var localNow = new DateTime(2026, 5, 23, 12, 0, 0, DateTimeKind.Local);
@@ -182,7 +181,7 @@ public sealed class SqliteLocalStoreIntegrationTests : IDisposable
     [Test]
     public async Task UpsertIntegrationAsync_UnspecifiedKindDateTime_Throws()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
 
         var ambiguous = new DateTime(2026, 5, 23, 12, 0, 0, DateTimeKind.Unspecified);
@@ -199,7 +198,7 @@ public sealed class SqliteLocalStoreIntegrationTests : IDisposable
     [Test]
     public async Task UpsertIntegrationAsync_OnConflict_ReturnsStoredId()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
 
         var first = SampleIntegration("Polly", "8.0.0");
@@ -221,7 +220,7 @@ public sealed class SqliteLocalStoreIntegrationTests : IDisposable
     [Test]
     public async Task UpsertIntegrationAsync_PersistsMetadata_RoundTrips()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
 
         var bag = new JsonObject { ["npm"] = new JsonObject { ["lockFileType"] = "pnpm" } };
@@ -236,7 +235,7 @@ public sealed class SqliteLocalStoreIntegrationTests : IDisposable
     [Test]
     public async Task UpsertIntegrationAsync_UnspecifiedDiscoveredAt_Throws()
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
         await store.InitializeAsync(CancellationToken.None);
 
         var entry = SampleIntegration("Polly", "8.4.0") with

@@ -58,7 +58,7 @@ public sealed class OdysseyWorkspaceTests : IDisposable
         var workspace = new OdysseyWorkspace(_repoRoot);
 
         await Assert.That(workspace.DatabasePath)
-            .IsEqualTo(Path.Combine(workspace.WorkspaceDirectory, "odyssey.db"));
+            .IsEqualTo(Path.Combine(workspace.WorkspaceDirectory, "ody.db"));
     }
 
     [Test]

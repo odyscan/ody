@@ -23,7 +23,7 @@ public sealed class ManageCommandHandlerTests : IDisposable
     {
         _temp = TempWorkspace.Create("odyssey-manage");
         _workspace = _temp.Workspace;
-        _store = new SqliteLocalStore(new SqliteWorkspaceConnection(_workspace, NullLogger.Instance));
+        _store = new SqliteLocalStore(new SqliteWorkspaceConnection(_workspace));
     }
 
     public void Dispose() => _temp.Dispose();
@@ -103,7 +103,7 @@ public sealed class ManageCommandHandlerTests : IDisposable
         var exitCode = await RunAsync(OutputFormat.Json, output: output, error: error);
 
         await Assert.That(exitCode).IsEqualTo(ExitCodes.Success);
-        await Assert.That(error.ToString()).Contains("ody manage: no Odyssey workspace in");
+        await Assert.That(error.ToString()).Contains("ody manage: no ody workspace in");
         var root = JsonDocument.Parse(output.ToString()).RootElement;
         await Assert.That(root.GetProperty("summary").GetProperty("total").GetInt32()).IsEqualTo(0);
         await Assert.That(Directory.Exists(_workspace.WorkspaceDirectory)).IsFalse();

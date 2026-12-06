@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.ConsoleUi.Repl;
 using Odyssey.OpenCli.Store;
 
@@ -109,7 +108,7 @@ public sealed class ReplWorkspaceDispatchTests : IDisposable
     private static async Task<IReadOnlyList<InventoryEntry>> ReadStoredIntegrationsAsync(string repo)
     {
         var workspace = new OdysseyWorkspace(repo);
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(workspace));
         await store.InitializeAsync(CancellationToken.None);
         return await store.ListIntegrationsAsync(CancellationToken.None);
     }

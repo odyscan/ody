@@ -55,7 +55,7 @@ internal sealed class ScanCommandHandlerFixture : IDisposable
         RepoRoot = _temp.Root;
         Workspace = _temp.Workspace;
         Workspace.EnsureCreated();
-        var connection = new SqliteWorkspaceConnection(Workspace, NullLogger.Instance);
+        var connection = new SqliteWorkspaceConnection(Workspace);
         LocalStore = new SqliteLocalStore(connection);
         ChangeReports = new ChangeReportStore(connection);
         TransitivePackages = new TransitivePackageStore(connection);

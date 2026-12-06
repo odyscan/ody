@@ -12,7 +12,7 @@ internal static class SkillsCommand
     {
         ArgumentNullException.ThrowIfNull(host);
 
-        return new Command(Name, "Manage the bundled Odyssey agent skills.")
+        return new Command(Name, "Manage the bundled ody agent skills.")
         {
             SkillsInstallCommand.Create(host),
         };

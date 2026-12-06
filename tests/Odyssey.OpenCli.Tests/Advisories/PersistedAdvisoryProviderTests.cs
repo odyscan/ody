@@ -20,7 +20,7 @@ public sealed class PersistedAdvisoryProviderTests : IDisposable
 
     public void Dispose() => _temp.Dispose();
 
-    private AdvisoryStore CreateStore() => new(new SqliteWorkspaceConnection(_workspace, NullLogger.Instance));
+    private AdvisoryStore CreateStore() => new(new SqliteWorkspaceConnection(_workspace));
 
     [Test]
     public async Task NonOsvEcosystem_ReturnsCleanWithoutStoreRow()

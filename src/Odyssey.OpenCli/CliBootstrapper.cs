@@ -26,7 +26,7 @@ internal static class CliBootstrapper
 {
     /// <summary>Description shown at the top of <c>ody --help</c>.</summary>
     public const string Description =
-        "Odyssey - finds changes in your NuGet and npm dependencies. Runs on your machine.";
+        "ody - finds changes in your NuGet and npm dependencies. Runs on your machine.";
 
     /// <summary>One JSON document per line, for <c>--json</c>, so tools like <c>jq -c</c> can stream it.</summary>
     internal static readonly JsonSerializerOptions CompactJson = new() { WriteIndented = false };
@@ -175,7 +175,7 @@ internal static class CliBootstrapper
             }
             var status = new JsonObject
             {
-                ["tool"] = "odyssey",
+                ["tool"] = "ody",
                 ["status"] = "ready",
                 ["commands"] = commands,
             };

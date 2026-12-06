@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.OpenCli.Store;
 
 namespace Odyssey.OpenCli.Tests.Commands.Tracking;
@@ -16,7 +15,7 @@ public sealed class TrackingCommandTests : IDisposable
         _temp = TempWorkspace.Create("odyssey-track-cmd");
         _repoRoot = _temp.Root;
         _workspace = _temp.Workspace;
-        _store = new SqliteLocalStore(new SqliteWorkspaceConnection(_workspace, NullLogger.Instance));
+        _store = new SqliteLocalStore(new SqliteWorkspaceConnection(_workspace));
     }
 
     public void Dispose() => _temp.Dispose();

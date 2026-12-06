@@ -100,7 +100,7 @@ public sealed class CommandStepStoreTests
         await Assert.That(entry.Message)
             .IsEqualTo($"No workspace at '{_workspace.RepositoryRoot}'; scan reads nothing.");
         await Assert.That(error.ToString().TrimEnd()).IsEqualTo(
-            $"ody scan: no Odyssey workspace in '{_workspace.RepositoryRoot}'. Run 'ody discover' first.");
+            $"ody scan: no ody workspace in '{_workspace.RepositoryRoot}'. Run 'ody discover' first.");
     }
 
     [Test]

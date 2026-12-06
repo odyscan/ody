@@ -16,7 +16,7 @@ public sealed class ReportPrunerTests : IDisposable
     public ReportPrunerTests()
     {
         _temp = TempWorkspace.Create("odyssey-pruner");
-        var connection = new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance);
+        var connection = new SqliteWorkspaceConnection(_temp.Workspace);
         _store = new SqliteLocalStore(connection);
         _reports = new ChangeReportStore(connection);
         _pruner = new ReportPruner(_reports, NullLogger<ReportPruner>.Instance);

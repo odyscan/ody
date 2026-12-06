@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Installs the Odyssey CLI (`ody`): downloads the binary for this OS and
+# Installs ody: downloads the binary for this OS and
 # architecture from the latest GitHub release, checks its SHA-256 and puts it on PATH.
 #
 # Environment overrides:

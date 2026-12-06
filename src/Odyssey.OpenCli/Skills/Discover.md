@@ -1,9 +1,9 @@
 ---
 name: ody-discover
-description: Inventory NuGet and npm dependencies in a repository using the Odyssey CLI (`ody discover`). Use when the user asks to find, list, or take stock of the project's dependencies, or before scanning for upgrades.
+description: Inventory NuGet and npm dependencies in a repository using ody (`ody discover`). Use when the user asks to find, list, or take stock of the project's dependencies, or before scanning for upgrades.
 ---
 
-# Odyssey — discover dependencies
+# ody — discover dependencies
 
 `ody` is a local-first CLI that detects dependency changes for **NuGet** and **npm**. `discover`
 builds the inventory every other command reads from. It is the first step of the
@@ -12,7 +12,7 @@ builds the inventory every other command reads from. It is the first step of the
 ## What it does
 
 Walks the repository for ecosystem manifest files and persists the found
-integrations into the local workspace database at `.ody/odyssey.db`.
+integrations into the local workspace database at `.ody/ody.db`.
 
 | Ecosystem | Manifests read |
 |---|---|

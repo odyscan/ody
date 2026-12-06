@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.Abstractions.Discovery;
 using Odyssey.OpenCli.Store;
 using TUnit.Assertions.Enums;
@@ -13,7 +12,7 @@ public sealed class TransitivePackageStoreTests : IDisposable
     public TransitivePackageStoreTests()
     {
         _temp = TempWorkspace.Create("odyssey-transitive");
-        _store = new TransitivePackageStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance));
+        _store = new TransitivePackageStore(new SqliteWorkspaceConnection(_temp.Workspace));
     }
 
     public void Dispose() => _temp.Dispose();

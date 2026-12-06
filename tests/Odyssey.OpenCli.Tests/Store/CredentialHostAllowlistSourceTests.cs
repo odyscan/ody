@@ -33,6 +33,13 @@ public sealed class CredentialHostAllowlistSourceTests : IDisposable
         name => name == CredentialHostAllowlistSource.EnvironmentVariableName ? value : null;
 
     [Test]
+    public async Task EnvironmentVariableName_IsTheDocumentedName()
+    {
+        await Assert.That(CredentialHostAllowlistSource.EnvironmentVariableName)
+            .IsEqualTo("ODY_ALLOWED_CREDENTIAL_HOSTS");
+    }
+
+    [Test]
     public async Task Compose_WithNoSourceAtAll_TrustsNothing()
     {
         var allowlist = CredentialHostAllowlistSource.Compose(

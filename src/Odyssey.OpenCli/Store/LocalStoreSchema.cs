@@ -12,7 +12,7 @@ internal static class LocalStoreSchema
     /// Bumped whenever any table's shape changes. Any other version, older or newer, has every data table
     /// dropped and rebuilt, so a bump costs a re-discover and a re-scan rather than a migration.
     /// </summary>
-    public const int CurrentSchemaVersion = 22;
+    public const int CurrentSchemaVersion = 1;
 
     private const string Tables = """
         CREATE TABLE IF NOT EXISTS integrations (
@@ -143,8 +143,7 @@ internal static class LocalStoreSchema
 
     /// <summary>
     /// Creates every table at the current shape, resetting first when the database on disk is at another
-    /// version. Idempotent. Returns <c>true</c> when a reset ran, so the caller can clean up what another layout
-    /// left.
+    /// version. Idempotent. Returns <c>true</c> when a reset ran.
     /// </summary>
     public static async Task<bool> ApplyAsync(SqliteConnection connection, CancellationToken cancellationToken)
     {
@@ -201,11 +200,6 @@ internal static class LocalStoreSchema
             DROP TABLE IF EXISTS advisory_pass;
             DROP TABLE IF EXISTS transitive_packages;
             DROP TABLE IF EXISTS locked_ecosystems;
-            -- Tables older schemas created and the current one no longer does. Without these lines an older
-            -- database would keep them for good.
-            DROP TABLE IF EXISTS scan_cursors;
-            DROP TABLE IF EXISTS scan_transitions;
-            DROP TABLE IF EXISTS scan_versions;
             DROP TABLE IF EXISTS integrations;
             """, transaction, cancellationToken).ConfigureAwait(false);
 

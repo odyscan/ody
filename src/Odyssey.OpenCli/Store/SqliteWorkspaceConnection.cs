@@ -1,5 +1,4 @@
 using Microsoft.Data.Sqlite;
-using Microsoft.Extensions.Logging;
 
 namespace Odyssey.OpenCli.Store;
 
@@ -8,10 +7,9 @@ namespace Odyssey.OpenCli.Store;
 /// The first open creates the workspace folder and applies the schema, once per instance: a database
 /// another process deletes or resets later is not noticed.
 /// </remarks>
-internal sealed class SqliteWorkspaceConnection(OdysseyWorkspace workspace, ILogger logger)
+internal sealed class SqliteWorkspaceConnection(OdysseyWorkspace workspace)
 {
     private readonly OdysseyWorkspace _workspace = workspace;
-    private readonly ILogger _logger = logger;
     private readonly string _connectionString = BuildConnectionString(workspace);
     private readonly SemaphoreSlim _schemaGate = new(1, 1);
     private volatile bool _schemaApplied;
@@ -63,10 +61,6 @@ internal sealed class SqliteWorkspaceConnection(OdysseyWorkspace workspace, ILog
             await using var connection = await OpenRawAsync(cancellationToken).ConfigureAwait(false);
             var reset = await LocalStoreSchema.ApplyAsync(connection, cancellationToken).ConfigureAwait(false);
             activity?.SetTag("reset", reset);
-            if (reset)
-            {
-                _workspace.RemoveLegacyReportsDirectory(_logger);
-            }
 
             _schemaApplied = true;
         }

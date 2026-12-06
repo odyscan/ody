@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.OpenCli.Store;
 
 namespace Odyssey.OpenCli.Tests.Commands.Discover;
@@ -373,14 +372,14 @@ public sealed partial class DiscoverCommandTests : IDisposable
     private async Task<IReadOnlyList<InventoryEntry>> ReadStoredIntegrationsAsync()
     {
         var workspace = new OdysseyWorkspace(_repoRoot);
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(workspace, NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(workspace));
         await store.InitializeAsync(CancellationToken.None);
         return await store.ListIntegrationsAsync(CancellationToken.None);
     }
 
     private async Task<IReadOnlyList<OccurrenceRecord>> ReadOccurrencesAsync(Guid integrationId)
     {
-        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(new OdysseyWorkspace(_repoRoot), NullLogger.Instance));
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(new OdysseyWorkspace(_repoRoot)));
         await store.InitializeAsync(CancellationToken.None);
         return await store.ListOccurrencesAsync(integrationId, CancellationToken.None);
     }

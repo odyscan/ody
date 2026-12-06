@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Advisories;
 using Odyssey.OpenCli.Store;
@@ -14,7 +13,7 @@ internal static class ReportRows
     {
         var (from, to) = versions;
         row ??= new Row();
-        var connection = new SqliteWorkspaceConnection(new OdysseyWorkspace(repoRoot), NullLogger.Instance);
+        var connection = new SqliteWorkspaceConnection(new OdysseyWorkspace(repoRoot));
         var store = new SqliteLocalStore(connection);
         await store.InitializeAsync(CancellationToken.None);
 

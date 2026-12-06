@@ -1,5 +1,4 @@
 using Microsoft.Data.Sqlite;
-using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.Abstractions.Advisories;
 using TUnit.Assertions.Enums;
 using Odyssey.OpenCli.Store;
@@ -16,7 +15,7 @@ public sealed class ChangeReportStoreTests : IDisposable
     public ChangeReportStoreTests()
     {
         _temp = TempWorkspace.Create("odyssey-change-reports");
-        var connection = new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance);
+        var connection = new SqliteWorkspaceConnection(_temp.Workspace);
         _store = new SqliteLocalStore(connection);
         _reports = new ChangeReportStore(connection);
     }
@@ -176,34 +175,6 @@ public sealed class ChangeReportStoreTests : IDisposable
         await _store.DeleteIntegrationsAsync([entry.Id], CancellationToken.None);
 
         await Assert.That(await _reports.ListAsync(CancellationToken.None)).IsEmpty();
-    }
-
-    [Test]
-    public async Task Initialize_SchemaReset_RemovesTheRetiredReportsFolder()
-    {
-        await _store.InitializeAsync(CancellationToken.None);
-        var legacy = Path.Combine(_temp.Workspace.WorkspaceDirectory, "reports");
-        Directory.CreateDirectory(Path.Combine(legacy, "suppressed"));
-        await File.WriteAllTextAsync(Path.Combine(legacy, "nuget_Polly_8.4.0-to-8.6.0.md"), "# old\n");
-
-        await new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance)).InitializeAsync(CancellationToken.None);
-        await Assert.That(Directory.Exists(legacy)).IsTrue().Because("only a schema reset removes the old reports folder");
-
-        await LowerSchemaVersionAsync();
-        await new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance)).InitializeAsync(CancellationToken.None);
-
-        await Assert.That(Directory.Exists(legacy)).IsFalse()
-            .Because("reports were once Markdown files under .ody/reports/, which nothing reads now");
-        await Assert.That(Directory.Exists(_temp.Workspace.WorkspaceDirectory)).IsTrue();
-    }
-
-    private async Task LowerSchemaVersionAsync()
-    {
-        await using var connection = new SqliteConnection($"Data Source={_temp.Workspace.DatabasePath}");
-        await connection.OpenAsync();
-        await using var command = connection.CreateCommand();
-        command.CommandText = "UPDATE schema_version SET version = version - 1 WHERE id = 1;";
-        await command.ExecuteNonQueryAsync();
     }
 
     private async Task<InventoryEntry> SeedIntegrationAsync(string ecosystem, string identifier)

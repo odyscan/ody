@@ -21,7 +21,7 @@ public sealed class TransitiveReportPassTests : IDisposable
     public TransitiveReportPassTests()
     {
         _temp = TempWorkspace.Create("odyssey-transitive-pass");
-        var connection = new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance);
+        var connection = new SqliteWorkspaceConnection(_temp.Workspace);
         _reports = new ChangeReportStore(connection);
         _advisories = new AdvisoryStore(connection);
         _pass = new TransitiveReportPass(

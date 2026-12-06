@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using Microsoft.Data.Sqlite;
-using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.OpenCli.Store;
 
 namespace Odyssey.OpenCli.Tests.Store;
@@ -15,7 +14,7 @@ public sealed class SqliteWorkspaceConnectionTests : IDisposable
     [Test]
     public async Task OpenAsync_FreshWorkspace_CreatesTheDatabaseAtTheCurrentSchema()
     {
-        var connection = new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance);
+        var connection = new SqliteWorkspaceConnection(_temp.Workspace);
 
         await using var opened = await connection.OpenAsync(CancellationToken.None);
 
@@ -28,7 +27,7 @@ public sealed class SqliteWorkspaceConnectionTests : IDisposable
     public async Task OpenAsync_UncreatableDatabase_ThrowsThenSucceedsOnceTheCauseIsGone()
     {
         Directory.CreateDirectory(_temp.Workspace.DatabasePath);
-        var connection = new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance);
+        var connection = new SqliteWorkspaceConnection(_temp.Workspace);
 
         await Assert.That(async () => await connection.OpenAsync(CancellationToken.None))
             .Throws<SqliteException>();
@@ -42,7 +41,7 @@ public sealed class SqliteWorkspaceConnectionTests : IDisposable
     [Test]
     public async Task OpenAsync_CancelledFirstOpen_ThrowsThenSucceedsWithALiveToken()
     {
-        var connection = new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance);
+        var connection = new SqliteWorkspaceConnection(_temp.Workspace);
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
 
@@ -56,7 +55,7 @@ public sealed class SqliteWorkspaceConnectionTests : IDisposable
     [Test]
     public async Task OpenAsync_ConcurrentFirstOpens_AllSeeTheSchema()
     {
-        var connection = new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance);
+        var connection = new SqliteWorkspaceConnection(_temp.Workspace);
 
         var opens = await Task.WhenAll(Enumerable.Range(0, 8).Select(async _ =>
         {
@@ -78,7 +77,7 @@ public sealed class SqliteWorkspaceConnectionTests : IDisposable
             ActivityStopped = spans.Add,
         };
         ActivitySource.AddActivityListener(listener);
-        var connection = new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance);
+        var connection = new SqliteWorkspaceConnection(_temp.Workspace);
 
         using var scopeToThisTest = OpenCliTelemetry.Source.StartActivity("test.parent");
         await (await connection.OpenAsync(CancellationToken.None)).DisposeAsync();

@@ -19,7 +19,7 @@ internal sealed class LocalReportWriterFixture : IDisposable
     public LocalReportWriterFixture()
     {
         _temp.Workspace.EnsureCreated();
-        var connection = new SqliteWorkspaceConnection(_temp.Workspace, NullLogger.Instance);
+        var connection = new SqliteWorkspaceConnection(_temp.Workspace);
         LocalStore = new SqliteLocalStore(connection);
         Reports = new ChangeReportStore(connection);
         Versions = new IntegrationVersionStore(connection, NullLogger<IntegrationVersionStore>.Instance);
