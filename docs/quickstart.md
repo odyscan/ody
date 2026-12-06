@@ -48,7 +48,7 @@ login`, or set `GITHUB_TOKEN`, to raise that to 5,000. See [security](security.m
 ody report list
 ```
 
-This lists the open reports, worst first. Severity is one of:
+This lists the open reports, newest first. Severity is one of:
 
 | Severity | Meaning |
 |---|---|
@@ -56,6 +56,10 @@ This lists the open reports, worst first. Severity is one of:
 | High | A major version bump |
 | Medium | A minor version bump |
 | Low | A patch bump |
+
+A security advisory raises a report to the advisory's own severity when that is worse. A report can also be
+about the version you have now rather than an upgrade: it is Critical when the registry has removed that
+version, and Medium when the registry delisted or deprecated it.
 
 To read the reports for one integration in full:
 
@@ -95,7 +99,7 @@ ody
 ```
 
 Bare `ody` opens an interactive shell. Type the same commands without the `ody` prefix, with completion and
-highlighting. In the shell, `discover` and `manage` let you pick what to track. It adds a few commands of its own:
+highlighting. In the shell, `discover` and `manage` let you pick what to track. The shell also has a few commands of its own:
 
 | Command | What it does |
 |---|---|

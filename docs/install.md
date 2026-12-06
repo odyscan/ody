@@ -33,17 +33,17 @@ The script:
 Set these after the `|`, so they reach the script and not `curl`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/odyscan/ody/main/install.sh | ODY_VERSION=0.1.0 bash
+curl -fsSL https://raw.githubusercontent.com/odyscan/ody/main/install.sh | ODY_VERSION=<version> bash
 ```
 
 | Variable | Default | What it does |
 |---|---|---|
-| `ODY_VERSION` | latest `v*` release | Install this version. Leave out the `v`. |
+| `ODY_VERSION` | latest `v*` release | Install this version, from the [releases page](https://github.com/odyscan/ody/releases). Leave out the `v`. |
 | `ODY_INSTALL_DIR` | `~/.ody/bin` | Install to this folder. |
 | `ODY_REPO` | `odyscan/ody` | Download from this GitHub repository. |
 | `ODY_RELEASE_PREFIX` | `v` | Tag prefix of the releases to look at. |
 
-On Windows, set them in the session first, e.g. `$env:ODY_VERSION = '0.1.0'`.
+On Windows, set them in the session first, e.g. `$env:ODY_VERSION = '<version>'`.
 
 ### What the script changes
 
@@ -80,7 +80,8 @@ The install scripts check the SHA-256 for you. To check an archive you downloade
 the `.sha256` file next to it on the release page:
 
 ```bash
-sha256sum -c ody-linux-x64.tar.gz.sha256
+sha256sum -c ody-linux-x64.tar.gz.sha256      # Linux
+shasum -a 256 -c ody-osx-arm64.tar.gz.sha256   # macOS
 ```
 
 Every release archive also has a signed build attestation. It proves that this repository's release
@@ -131,7 +132,7 @@ brew uninstall ody
 winget uninstall odyscan.ody
 npm uninstall -g @odyscan/ody
 dotnet tool uninstall --global Odyscan.Ody
-mise uninstall ubi:odyscan/ody    # then remove it from your global mise config
+mise uninstall --all ubi:odyscan/ody    # then remove it from your global mise config
 ```
 
 Then, if you want, delete:

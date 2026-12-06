@@ -81,10 +81,12 @@ how to check the download, update and uninstall.
 
 ## 📖 Docs
 
+- [Install](docs/install.md): every channel, checking the download, update and uninstall.
 - [Quickstart](docs/quickstart.md): your first scan and report.
 - [Commands](docs/commands.md): every command, option and exit code.
 - [Use ody in CI](docs/ci.md): scan on a schedule and fail a build on a finding.
 - [Reference](docs/reference.md): the files ody reads and writes, and its environment variables.
+- [Security](docs/security.md): what ody trusts, what it sends, and what it never does.
 
 ## How ody fits with Dependabot and Renovate
 
