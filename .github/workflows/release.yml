@@ -346,7 +346,7 @@ jobs:
         env:
           WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
         # The action publishes only a moving v2 tag, so the pin names a commit date instead of a version.
-        uses: vedantmgoyal9/winget-releaser@4ffc7888bffd451b357355dc214d43bb9f23917e # main, 2024-11-27
+        uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # main, 2024-11-27
         with:
           identifier: odyscan.ody
           version: ${{ env.VERSION }}
