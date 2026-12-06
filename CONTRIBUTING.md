@@ -30,8 +30,8 @@ You need the .NET SDK named in [`global.json`](global.json), and Node.js 22 or l
 ```bash
 dotnet build Odyssey.OpenCli.slnx
 dotnet test --solution Odyssey.OpenCli.slnx
-npm test --prefix distribution/npm   # the npm channel
-build/checks.sh                      # text checks the build cannot make
+npm test --prefix npm   # the npm channel
+build/checks.sh         # text checks the build cannot make
 ```
 
 Every warning is an error, so a clean build is part of the check. Write the failing test first, then the
@@ -61,9 +61,7 @@ build/audit-commits.sh --messages origin/main HEAD
 
 ## Releases
 
-Maintainers only. Before pushing a `v<version>` tag, rename `[Unreleased]` in `CHANGELOG.md` to
-`[<version>] - <date>`. The release workflow takes the release notes from that section and stops at once
-if it is missing.
+Maintainers only. [`RELEASING.md`](RELEASING.md) covers cutting a release and what the workflow publishes.
 
 ## Using AI tools
 

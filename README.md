@@ -100,8 +100,6 @@ put it on `PATH`. Each script's header lists these options:
 - Install somewhere else with `ODY_INSTALL_DIR`.
 - Use a different release source with `ODY_REPO` / `ODY_RELEASE_PREFIX`.
 
-Each channel's files and setup are described under [`distribution/`](distribution/).
-
 </details>
 
 Every release archive has a signed build attestation, which proves this repo's release workflow built it.

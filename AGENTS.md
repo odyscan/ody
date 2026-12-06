@@ -13,8 +13,8 @@ upgrade. [`README.md`](README.md) covers what it does and how to use it.
 ```bash
 dotnet build Odyssey.OpenCli.slnx
 dotnet test --solution Odyssey.OpenCli.slnx
-npm test --prefix distribution/npm   # the npm channel
-build/checks.sh                      # text checks the build cannot make
+npm test --prefix npm   # the npm channel
+build/checks.sh         # text checks the build cannot make
 ```
 
 Every warning is an error. The analyzer settings are in `.editorconfig`, `Sonar.globalconfig` and `SonarLint.xml`.

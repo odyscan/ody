@@ -61,7 +61,7 @@ jobs:
           node-version: 22
 
       - name: Test the npm distribution channel
-        run: npm test --prefix distribution/npm
+        run: npm test --prefix npm
 
       - name: Upload coverage
         if: always()
