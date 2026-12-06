@@ -1,0 +1,110 @@
+# Use ody in CI
+
+In CI, ody runs the same way as on your machine: `discover`, then `scan`, then read the reports. Commit
+nothing from `.ody/`. Each run starts from an empty store and finds everything again.
+
+## GitHub Actions
+
+```yaml
+name: dependency reports
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'   # every Monday
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  ody:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ody
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/odyscan/ody/main/install.sh | ODY_VERSION=0.1.0 bash
+          echo "$HOME/.ody/bin" >> "$GITHUB_PATH"
+
+      - name: Scan
+        env:
+          GITHUB_TOKEN: ${{ github.token }}   # release notes past 60 requests an hour
+        run: |
+          ody discover
+          ody scan
+          ody handoff > ody-handoff.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ody-reports
+          path: ody-handoff.md
+```
+
+Pin `ODY_VERSION` so a new release does not change your build without a commit. Pin the actions to a
+commit SHA if your policy asks for it.
+
+`ody scan` exits 1 when any integration failed to scan, for example when a registry timed out. It still
+prints the result for the rest. If a flaky network should not fail the job, use `ody scan || true` and read
+`summary.failed` from the JSON instead.
+
+## Fail the build on a finding
+
+ody does not fail a build because a report exists. Decide what should fail it, and check the JSON. To fail
+on any open Critical report:
+
+```bash
+ody discover
+ody scan
+critical=$(ody report list --json | jq '[.reports[] | select(.severity == "Critical")] | length')
+if [ "$critical" -gt 0 ]; then
+  ody report list
+  exit 1
+fi
+```
+
+## Private feeds
+
+A scan reads the credentials for your feeds from `.npmrc` and `nuget.config`, as npm and NuGet do. If the
+repository's own config names a feed host, ody does not send it a credential until you trust that host
+(see [security](security.md#the-trust-boundary)). In CI, trust the host with an environment variable:
+
+```yaml
+env:
+  ODY_ALLOWED_CREDENTIAL_HOSTS: pkgs.corp.example,nexus.corp:8081
+```
+
+A held-back credential does not fail the scan. To fail on it, check `credentialDenials`:
+
+```bash
+ody scan --json > scan.json
+jq -e '.credentialDenials | length == 0' scan.json > /dev/null || { echo "a credential was held back"; exit 1; }
+```
+
+## Read the JSON
+
+Every command prints one JSON object with `--json`. Each has `command` and `path`. The fields most useful
+in CI:
+
+`ody scan --json`:
+
+| Field | What it holds |
+|---|---|
+| `results[]` | One entry per integration: `ecosystem`, `identifier`, `currentVersion`, `status`, `reportsCreated`, `securityAdvisories`, `error` |
+| `credentialDenials[]` | The credentials held back. Empty when none were. |
+| `summary.scanned`, `summary.reportsCreated`, `summary.securityAdvisories`, `summary.failed` | Totals for the run |
+
+`ody report list --json`:
+
+| Field | What it holds |
+|---|---|
+| `reports[]` | `ecosystem`, `package`, `fromVersion`, `toVersion`, `severity`, `status` |
+| `summary.total` | Reports listed |
+| `summary.suppressed` | Of those, the ones hidden because the integration is frozen (only with `--all`) |
+
+`severity` is `Critical`, `High`, `Medium` or `Low`; see [the quickstart](quickstart.md#read-the-reports).
+
+`ody handoff --json` adds `document`, the Markdown brief, next to the same `reports` and `summary`.
+
+Field names are not yet a stable interface. Until 1.0, check the [changelog](https://github.com/odyscan/ody/blob/main/CHANGELOG.md)
+when you update ody.

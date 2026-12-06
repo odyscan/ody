@@ -5,7 +5,7 @@ one you are thinking of using as a dependency, a pull request from a fork that y
 something you cloned five minutes ago. This page says what that covers, and what it does not
 cover on purpose.
 
-To report a vulnerability, see [SECURITY.md](../SECURITY.md).
+To report a vulnerability, see [SECURITY.md](https://github.com/odyscan/ody/blob/main/SECURITY.md).
 
 ## What `ody` does
 
@@ -13,8 +13,8 @@ To report a vulnerability, see [SECURITY.md](../SECURITY.md).
   configuration (`.npmrc`, `nuget.config`).
 - **Makes outbound HTTPS requests** to package registries, to release-note and changelog sources,
   and to the OSV advisory database.
-- **Writes** to `.ody/` inside that repository, and to `~/.ody/trusted-hosts` when you run
-  `ody trust`.
+- **Writes** to `.ody/` inside that repository, to `.agents/skills/` when you run `ody skills install`,
+  and to `~/.ody/trusted-hosts` when you run `ody trust`.
 
 ## What `ody` does not do
 
@@ -26,8 +26,9 @@ To report a vulnerability, see [SECURITY.md](../SECURITY.md).
   GitHub, from `GITHUB_TOKEN`, `GH_TOKEN`, or the `gh` CLI) when it scans, and keeps them only in
   memory while it runs.
   Nothing secret is written to `.ody/` or `~/.ody/`.
-- **It does not phone home.** Telemetry is sent only if you set `OTEL_EXPORTER_OTLP_ENDPOINT`
-  to a collector you choose. There is no default endpoint and no collector run by the ody maintainers.
+- **It does not phone home.** Telemetry is sent only if you set `OTEL_EXPORTER_OTLP_ENDPOINT`, or
+  one of its per-signal forms, to a collector you choose (see [reference](reference.md#environment-variables)).
+  There is no default endpoint and no collector run by the ody maintainers.
 
 ## The trust boundary
 
