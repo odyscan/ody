@@ -310,10 +310,12 @@ jobs:
           # The tarball must carry the bin shim — a bin/ ignore rule
           # once silently excluded it; npm pack does not warn about a missing
           # bin target, so guard the contract here.
-          npm pack --dry-run --prefix npm 2>&1 |
+          # pack and publish take the folder as ./npm: they ignore --prefix,
+          # and a bare `npm` names the registry package of that name.
+          npm pack --dry-run ./npm 2>&1 |
             grep -q 'lib/ody.js' ||
             { echo '::error::npm tarball is missing the ody bin shim'; exit 1; }
-          npm publish npm --access public \
+          npm publish ./npm --access public \
             --//registry.npmjs.org/:_authToken="$NPM_TOKEN"
 
   winget:
