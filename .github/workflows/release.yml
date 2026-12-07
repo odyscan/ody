@@ -158,14 +158,14 @@ jobs:
 
     permissions:
       contents: write # creating the GitHub release and uploading assets
-      id-token: write # signing the build attestations
+      id-token: write # signing the build attestations, NuGet Trusted Publishing login
       attestations: write # storing the build attestations
 
     env:
       VERSION: ${{ needs.build.outputs.version }}
       TAG: ${{ needs.build.outputs.tag }}
       # A step's `if` cannot see its own `env`, so the gates live here; the secrets stay in their steps.
-      HAS_NUGET_API_KEY: ${{ secrets.NUGET_API_KEY != '' }}
+      HAS_NUGET_USER: ${{ vars.NUGET_USER != '' }}
       HAS_HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN != '' }}
       HAS_NPM_TOKEN: ${{ secrets.NPM_TOKEN != '' }}
 
@@ -267,13 +267,22 @@ jobs:
           global-json-file: global.json
 
       # `dotnet tool` is one channel among several, not the primary one.
-      # The step activates once the NUGET_API_KEY secret exists; until then it is a
-      # documented no-op. A duplicate version fails loudly: NuGet versions are
-      # immutable, and re-publishing a moved tag must not keep old bits silently.
+      # Trusted Publishing: the login trades this job's OIDC token for a NuGet key
+      # that lives one hour, so no key is stored. Both steps activate once the
+      # NUGET_USER variable exists; until then they are a documented no-op.
+      - name: Log in to nuget.org
+        if: env.HAS_NUGET_USER == 'true'
+        id: nuget-login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: ${{ vars.NUGET_USER }}
+
+      # A duplicate version fails loudly: NuGet versions are immutable, and
+      # re-publishing a moved tag must not keep old bits silently.
       - name: Push dotnet tool to nuget.org
-        if: env.HAS_NUGET_API_KEY == 'true'
+        if: env.HAS_NUGET_USER == 'true'
         env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
         shell: bash
         run: >
           dotnet nuget push "dist/Odyscan.Ody.$VERSION.nupkg"

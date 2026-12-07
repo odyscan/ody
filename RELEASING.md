@@ -23,12 +23,12 @@ It builds a self-contained binary per platform and attaches these to the GitHub 
 - `ody.rb`, the Homebrew formula, filled in with this release's checksums.
 - A signed build attestation for every archive and the NuGet package.
 
-Then it publishes to each channel whose secret exists. A missing secret skips that step; it never fails
-the release.
+Then it publishes to each channel whose secret or variable exists. A missing one skips that step; it never
+fails the release.
 
-| Channel | Secret | What happens |
+| Channel | Needs | What happens |
 |---|---|---|
-| .NET tool | `NUGET_API_KEY` | Pushes `Odyscan.Ody` to nuget.org. NuGet versions are immutable, so pushing a version twice fails. |
+| .NET tool | `NUGET_USER` variable | Logs in to nuget.org with [Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing) as that user and pushes `Odyscan.Ody`. No key is stored. NuGet versions are immutable, so pushing a version twice fails. |
 | Homebrew | `HOMEBREW_TAP_TOKEN` | Replaces `Formula/ody.rb` in [`odyscan/homebrew-tap`](https://github.com/odyscan/homebrew-tap). |
 | npm | `NPM_TOKEN` | Sets the version in [`npm/`](npm/) and publishes `@odyscan/ody`. The package holds only a downloader; it fetches the binary from the GitHub release on install. |
 | WinGet | `WINGET_TOKEN` | Opens a PR to `microsoft/winget-pkgs` with the new `odyscan.ody` manifest. It runs in its own job, after the release. |
