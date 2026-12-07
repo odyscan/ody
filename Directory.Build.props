@@ -43,12 +43,12 @@
   </ItemGroup>
 
   <PropertyGroup>
-    <Authors>Odyssey team</Authors>
-    <Company>Odyssey team</Company>
+    <Authors>Odyscan Labs</Authors>
+    <Company>Odyscan Labs</Company>
     <Product>ody</Product>
     <Title>ody</Title>
     <Description>Dependency change detection and auto-remediation platform</Description>
-    <Copyright>Copyright (c) Odyssey team 2026</Copyright>
+    <Copyright>Copyright (c) Odyscan Labs 2026</Copyright>
   </PropertyGroup>
 
   <PropertyGroup>
