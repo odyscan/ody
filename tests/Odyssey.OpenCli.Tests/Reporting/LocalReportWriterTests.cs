@@ -306,6 +306,51 @@ public sealed class LocalReportWriterTests : IDisposable
     }
 
     [Test]
+    public async Task WriteReportsAsync_VersionWithReleaseAndChangelog_ReportsOnlyTheRelease()
+    {
+        await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
+        var entry = await _fixture.SeedAsync("npm", "commander", "13.1.0", "package.json");
+        var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
+        VersionEnrichment[] BothSources(string release, string changelog) =>
+        [
+            new(ScanSourceType.Changelog, changelog, Kind: EnrichmentKind.ChangelogSection),
+            new(ScanSourceType.GitHubReleases, release, Kind: EnrichmentKind.PublishedRelease),
+        ];
+
+        var context = new ReportWriteContext(
+            entry.Id,
+            LatestKnownVersion: "13.1.0",
+            VersionDeltas: new[]
+            {
+                new VersionDelta(
+                    "14.0.0",
+                    new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+                    BothSources(
+                        "### Deprecated\n- `cmd.storeOptionsAsProperties()` (@abe)",
+                        "### Deprecated\n- `cmd.storeOptionsAsProperties()` ([@abe])"),
+                    null),
+                new VersionDelta(
+                    "15.0.0",
+                    new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc),
+                    BothSources("### Added\n- `cmd.helpGroup()` (@abe)", "### Added\n- `cmd.helpGroup()` ([@abe])"),
+                    null),
+            },
+            VersionToTransitionId: new Dictionary<string, Guid>
+            {
+                ["14.0.0"] = Guid.NewGuid(),
+                ["15.0.0"] = Guid.NewGuid(),
+            });
+
+        await writer.WriteReportsAsync(context, CancellationToken.None);
+
+        var row = (await _fixture.RowsAsync(entry.Id)).Single();
+        await Assert.That(row.Content.Report.Metadata.Deprecations).IsEquivalentTo(["`cmd.storeOptionsAsProperties()` (@abe)"])
+            .Because("a version's sources repeat the same items, so a report reads only the one the version keeps");
+        await Assert.That(row.Content.Report.Metadata.NewFeatures).IsEquivalentTo(["`cmd.helpGroup()` (@abe)"]);
+        await Assert.That(row.ToMarkdown()).DoesNotContain("[@abe]");
+    }
+
+    [Test]
     public async Task WriteReportsAsync_OnlyABackportsTransition_StillWritesTheCurrentVersionReport()
     {
         await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
