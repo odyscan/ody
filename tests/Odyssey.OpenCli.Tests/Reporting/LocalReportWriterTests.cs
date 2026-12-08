@@ -332,7 +332,9 @@ public sealed class LocalReportWriterTests : IDisposable
                 new VersionDelta(
                     "15.0.0",
                     new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc),
-                    BothSources("### Added\n- `cmd.helpGroup()` (@abe)", "### Added\n- `cmd.helpGroup()` ([@abe])"),
+                    BothSources(
+                        "### Added\n- `cmd.helpGroup()` (@abe)",
+                        "### Added\n- `cmd.helpGroup()` ([@abe])"),
                     null),
             },
             VersionToTransitionId: new Dictionary<string, Guid>
@@ -344,10 +346,15 @@ public sealed class LocalReportWriterTests : IDisposable
         await writer.WriteReportsAsync(context, CancellationToken.None);
 
         var row = (await _fixture.RowsAsync(entry.Id)).Single();
-        await Assert.That(row.Content.Report.Metadata.Deprecations).IsEquivalentTo(["`cmd.storeOptionsAsProperties()` (@abe)"])
-            .Because("a version's sources repeat the same items, so a report reads only the one the version keeps");
-        await Assert.That(row.Content.Report.Metadata.NewFeatures).IsEquivalentTo(["`cmd.helpGroup()` (@abe)"]);
-        await Assert.That(row.ToMarkdown()).DoesNotContain("[@abe]");
+        var metadata = row.Content.Report.Metadata;
+        await Assert.That(metadata.Deprecations).IsEquivalentTo(["`cmd.storeOptionsAsProperties()` (@abe)"])
+            .Because("a version's sources repeat the same items, so a report reads only the best that has any");
+        await Assert.That(metadata.NewFeatures).IsEquivalentTo(["`cmd.helpGroup()` (@abe)"]);
+        var excerptsPerVersion = row.Content.IntermediateVersions.Select(v => v.ChangelogExcerpts.Count);
+        await Assert.That(excerptsPerVersion).IsEquivalentTo([1, 1])
+            .Because("each version lists only the notes it keeps");
+        await Assert.That(row.ToMarkdown()).DoesNotContain(@"\-")
+            .Because("the report writes its own list marker, not the source's escaped one");
     }
 
     [Test]
