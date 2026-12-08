@@ -207,20 +207,21 @@ internal static partial class ChangelogClassifier
     }
 
     /// <summary>
-    /// Trims a line down to its first sentence, or to a bounded prefix when it has none. A sentence ends at a
-    /// full stop and a space, so a URL or a version number is not cut, and neither is a "1. " list marker.
+    /// Drops the list marker, since the report writes its own, and trims the rest down to its first sentence,
+    /// or to a bounded prefix when it has none. A sentence ends at a full stop and a space, so a URL or a
+    /// version number is not cut.
     /// </summary>
     private static string ExtractSentence(string line)
     {
         const int maxLength = 200;
 
-        var textStart = ListItemRegex().Match(line).Length;
-        var sentenceEnd = line.IndexOf(". ", textStart, StringComparison.Ordinal);
-        if (sentenceEnd > textStart && sentenceEnd < maxLength)
+        var text = line[ListItemRegex().Match(line).Length..];
+        var sentenceEnd = text.IndexOf(". ", StringComparison.Ordinal);
+        if (sentenceEnd > 0 && sentenceEnd < maxLength)
         {
-            return line[..(sentenceEnd + 1)];
+            return text[..(sentenceEnd + 1)];
         }
 
-        return line.Length > maxLength ? string.Concat(line.AsSpan(0, maxLength), "...") : line;
+        return text.Length > maxLength ? string.Concat(text.AsSpan(0, maxLength), "...") : text;
     }
 }

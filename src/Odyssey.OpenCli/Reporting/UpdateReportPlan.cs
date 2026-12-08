@@ -69,7 +69,7 @@ internal sealed record UpdateReportPlan
             Deltas.Select(d => new VersionChangelog(
                 d.VersionString,
                 d.ReleaseDate,
-                d.Enrichments.Select(e => e.Text).ToList(),
+                d.Enrichments.ReportedNotes(),
                 d.Metadata)
             {
                 NotesUrl = d.Enrichments.StoredNotesUrl(),
@@ -100,7 +100,7 @@ internal sealed record UpdateReportPlan
                     .Select(d => new ChangeReportContent.IntermediateVersion(
                         d.VersionString,
                         d.ReleaseDate,
-                        d.Enrichments.Select(e => e.Text).ToList())
+                        d.Enrichments.ReportedNotes())
                     {
                         NoNotesReason = d.NoNotesReason,
                         NotesUrl = d.Enrichments.StoredNotesUrl(),

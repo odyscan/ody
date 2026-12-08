@@ -16,5 +16,12 @@ public static class StoredNotesExtensions
         /// The link of the <see cref="StoredNotes"/>, so a report links the notes the version keeps; empty for none.
         /// </summary>
         public string StoredNotesUrl() => enrichments.StoredNotes()?.Url ?? string.Empty;
+
+        /// <summary>
+        /// The text a report reads for the version: only the <see cref="StoredNotes"/>, since the other sources
+        /// repeat the same items in their own spelling.
+        /// </summary>
+        public IReadOnlyList<string> ReportedNotes() =>
+            enrichments.StoredNotes() is { } notes ? [notes.Text] : [];
     }
 }

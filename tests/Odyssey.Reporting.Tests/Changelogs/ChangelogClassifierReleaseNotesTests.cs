@@ -46,7 +46,7 @@ public sealed class ChangelogClassifierReleaseNotesTests
 
         var result = ChangelogClassifier.Classify([document]);
 
-        await Assert.That(result.NewFeatures).IsEquivalentTo(["* Support for parallel scans"]);
+        await Assert.That(result.NewFeatures).IsEquivalentTo(["Support for parallel scans"]);
     }
 
     [Test]
@@ -62,11 +62,11 @@ public sealed class ChangelogClassifierReleaseNotesTests
     [Test]
     [Arguments(
         "- Added a retry policy by @alice in https://github.com/o/r/pull/1",
-        "- Added a retry policy by @alice in https://github.com/o/r/pull/1")]
-    [Arguments("- Added support for Node 0.10 and .NET 8", "- Added support for Node 0.10 and .NET 8")]
-    [Arguments("- Added a retry policy. It backs off exponentially.", "- Added a retry policy.")]
-    [Arguments("1. Added a retry policy", "1. Added a retry policy")]
-    [Arguments("12. Added a retry policy. It backs off.", "12. Added a retry policy.")]
+        "Added a retry policy by @alice in https://github.com/o/r/pull/1")]
+    [Arguments("- Added support for Node 0.10 and .NET 8", "Added support for Node 0.10 and .NET 8")]
+    [Arguments("- Added a retry policy. It backs off exponentially.", "Added a retry policy.")]
+    [Arguments("1. Added a retry policy", "Added a retry policy")]
+    [Arguments("12. Added a retry policy. It backs off.", "Added a retry policy.")]
     public async Task Classify_WithFullStopThatEndsNoSentence_CutsOnlyAtTheSentenceEnd(string line, string expected)
     {
         var result = ChangelogClassifier.Classify([line]);
@@ -91,11 +91,11 @@ public sealed class ChangelogClassifierReleaseNotesTests
 
         await Assert.That(result.BreakingChanges).IsEquivalentTo(
         [
-            "- AR/VR devices moved to new device type: `xr`",
-            "- New property in `browser`: `type`"
+            "AR/VR devices moved to new device type: `xr`",
+            "New property in `browser`: `type`"
         ]);
         await Assert.That(result.NewFeatures).IsEquivalentTo(
-            ["- Parse directly from command line using `npx ua-parser-js`"]);
+            ["Parse directly from command line using `npx ua-parser-js`"]);
     }
 
     [Test]
@@ -106,7 +106,7 @@ public sealed class ChangelogClassifierReleaseNotesTests
     {
         var result = ChangelogClassifier.Classify([$"{label}\n  - The v1 endpoint is gone"]);
 
-        await Assert.That(result.BreakingChanges).IsEquivalentTo(["- The v1 endpoint is gone"]);
+        await Assert.That(result.BreakingChanges).IsEquivalentTo(["The v1 endpoint is gone"]);
     }
 
     /// <summary>The phrases that make a line a migration step make a label or a heading one too.</summary>
@@ -118,7 +118,7 @@ public sealed class ChangelogClassifierReleaseNotesTests
     {
         var result = ChangelogClassifier.Classify([$"{label}\n  - Rename the config key"]);
 
-        await Assert.That(result.MigrationSteps).IsEquivalentTo(["- Rename the config key"]);
+        await Assert.That(result.MigrationSteps).IsEquivalentTo(["Rename the config key"]);
     }
 
     [Test]
@@ -148,7 +148,7 @@ public sealed class ChangelogClassifierReleaseNotesTests
         var result = ChangelogClassifier.Classify([document]);
 
         await Assert.That(result.BreakingChanges).IsEquivalentTo(
-            ["- The legacy installer is gone", "- The v1 endpoint is gone"]);
+            ["The legacy installer is gone", "The v1 endpoint is gone"]);
     }
 
     [Test]
@@ -163,7 +163,7 @@ public sealed class ChangelogClassifierReleaseNotesTests
 
         var result = ChangelogClassifier.Classify([document]);
 
-        await Assert.That(result.BreakingChanges).IsEquivalentTo(["- Renamed the parser options"]);
+        await Assert.That(result.BreakingChanges).IsEquivalentTo(["Renamed the parser options"]);
     }
 
     /// <summary>A silent label owns its items, as <c>### Fixed</c> does.</summary>
@@ -207,6 +207,6 @@ public sealed class ChangelogClassifierReleaseNotesTests
 
         var result = ChangelogClassifier.Classify([document]);
 
-        await Assert.That(result.BreakingChanges).IsEquivalentTo(["- The legacy installer"]);
+        await Assert.That(result.BreakingChanges).IsEquivalentTo(["The legacy installer"]);
     }
 }
