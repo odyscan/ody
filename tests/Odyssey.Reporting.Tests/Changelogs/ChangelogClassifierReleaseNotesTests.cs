@@ -65,13 +65,26 @@ public sealed class ChangelogClassifierReleaseNotesTests
         "Added a retry policy by @alice in https://github.com/o/r/pull/1")]
     [Arguments("- Added support for Node 0.10 and .NET 8", "Added support for Node 0.10 and .NET 8")]
     [Arguments("- Added a retry policy. It backs off exponentially.", "Added a retry policy.")]
-    [Arguments("1. Added a retry policy", "Added a retry policy")]
     [Arguments("12. Added a retry policy. It backs off.", "Added a retry policy.")]
     public async Task Classify_WithFullStopThatEndsNoSentence_CutsOnlyAtTheSentenceEnd(string line, string expected)
     {
         var result = ChangelogClassifier.Classify([line]);
 
         await Assert.That(result.NewFeatures).IsEquivalentTo([expected]);
+    }
+
+    [Test]
+    [Arguments("- Added a retry policy")]
+    [Arguments("* Added a retry policy")]
+    [Arguments("+ Added a retry policy")]
+    [Arguments("1. Added a retry policy")]
+    [Arguments("2) Added a retry policy")]
+    public async Task Classify_ListItem_DropsTheMarker(string line)
+    {
+        var result = ChangelogClassifier.Classify([line]);
+
+        await Assert.That(result.NewFeatures).IsEquivalentTo(["Added a retry policy"])
+            .Because("the report writes its own list marker");
     }
 
     /// <summary>The ua-parser-js 2.0.0-beta.3 shape: the labels group the changes indented under them.</summary>
