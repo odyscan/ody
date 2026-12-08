@@ -45,8 +45,7 @@ public sealed class RuleBasedReportGenerator(
             var severity = DetermineSemverBump(request);
 
             var classification = ChangelogClassifier.Classify(
-                request.VersionChangelogs
-                    .SelectMany(changelog => changelog.Notes));
+                request.VersionChangelogs.Select(NotesToClassify).OfType<string>());
 
             var registry = CompareRegistryMetadata(request);
             string[] breakingChanges = [.. classification.BreakingChanges, .. registry.BreakingChanges];
@@ -95,6 +94,14 @@ public sealed class RuleBasedReportGenerator(
             throw;
         }
     }
+
+    /// <summary>
+    /// The first of the version's notes that has a reportable item, or the first notes when none has. The rest
+    /// repeat the same items in their own spelling; a stub that only points at a changelog has none.
+    /// </summary>
+    private static string? NotesToClassify(VersionChangelog changelog) =>
+        changelog.Notes.FirstOrDefault(notes => ChangelogClassifier.Classify([notes]).Signals.LinesClassified > 0)
+        ?? changelog.Notes.FirstOrDefault();
 
     private static ReportedVersion Reported(VersionChangelog changelog) =>
         new(

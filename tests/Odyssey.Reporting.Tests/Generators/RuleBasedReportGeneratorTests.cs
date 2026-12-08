@@ -40,6 +40,41 @@ public sealed class RuleBasedReportGeneratorTests
     }
 
     [Test]
+    public async Task GenerateAsync_FirstNotesWithItems_IsTheOnlyNotesRead()
+    {
+        var request = new ReportRequest("Test", "npm", "1.0.0", "1.1.0", [
+            new VersionChangelog(
+                "1.1.0",
+                DateTime.UtcNow,
+                ["### Added\n- Option groups (@abe)", "### Added\n- Option groups ([@abe])"],
+                null)
+        ]);
+
+        var result = await _generator.GenerateAsync(request, CancellationToken.None);
+
+        await Assert.That(result.Metadata.NewFeatures).IsEquivalentTo(["Option groups (@abe)"])
+            .Because("a version's other notes repeat the same items in their own spelling");
+    }
+
+    [Test]
+    public async Task GenerateAsync_FirstNotesWithNoItems_ReadsTheNextNotes()
+    {
+        var request = new ReportRequest("Test", "npm", "1.0.0", "1.1.0", [
+            new VersionChangelog(
+                "1.1.0",
+                DateTime.UtcNow,
+                ["See CHANGELOG.md for this release.", "### Removed\n- The v1 endpoint"],
+                null)
+        ]);
+
+        var result = await _generator.GenerateAsync(request, CancellationToken.None);
+
+        await Assert.That(result.Metadata.BreakingChanges).IsEquivalentTo(["The v1 endpoint"])
+            .Because("a release body that only points at the changelog must not hide the changelog's breaks");
+        await Assert.That(result.Severity).IsEqualTo(Severity.Critical);
+    }
+
+    [Test]
     public async Task GenerateAsync_WithBreakingChangelog_ReturnsCriticalSeverity()
     {
         var request = CreateRequestWithChangelog("1.0.0", "2.0.0", "BREAKING CHANGE: Removed old API endpoint");
