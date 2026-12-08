@@ -66,17 +66,33 @@ internal sealed record UpdateReportPlan
             Inputs.Entry.Ecosystem,
             FromVersion,
             ToVersion,
-            Deltas.Select(d => new VersionChangelog(
-                d.VersionString,
-                d.ReleaseDate,
-                d.Enrichments.ReportedNotes(),
-                d.Metadata)
-            {
-                NotesUrl = d.Enrichments.StoredNotesUrl(),
-            }).ToList())
+            [.. Deltas.Select(Changelog)])
         {
             BaselineMetadata = baselineMetadata,
         };
+
+    /// <summary>Every source's notes, best first, so the generator can pass over a stub.</summary>
+    private static VersionChangelog Changelog(VersionDelta delta)
+    {
+        var notes = delta.Enrichments.RankedNotes();
+        return new VersionChangelog(
+            delta.VersionString, delta.ReleaseDate, [.. notes.Select(n => n.Text)], delta.Metadata)
+        {
+            NotesUrl = notes.FirstOrDefault()?.Url ?? string.Empty,
+        };
+    }
+
+    /// <summary>The version as the report lists it, with only the notes it keeps.</summary>
+    private static ChangeReportContent.IntermediateVersion Reported(VersionDelta delta)
+    {
+        var kept = delta.Enrichments.StoredNotes();
+        return new ChangeReportContent.IntermediateVersion(
+            delta.VersionString, delta.ReleaseDate, kept is null ? [] : [kept.Text])
+        {
+            NoNotesReason = delta.NoNotesReason,
+            NotesUrl = kept?.Url ?? string.Empty,
+        };
+    }
 
     /// <summary>The update row, graded by the worse of the generated body and the advisories it states.</summary>
     /// <param name="generated">The report body the generator wrote.</param>
@@ -96,16 +112,7 @@ internal sealed record UpdateReportPlan
             Content = new ChangeReportContent(
                 Newest.ReleaseDate,
                 result,
-                Deltas
-                    .Select(d => new ChangeReportContent.IntermediateVersion(
-                        d.VersionString,
-                        d.ReleaseDate,
-                        d.Enrichments.ReportedNotes())
-                    {
-                        NoNotesReason = d.NoNotesReason,
-                        NotesUrl = d.Enrichments.StoredNotesUrl(),
-                    })
-                    .ToList(),
+                [.. Deltas.Select(Reported)],
                 Inputs.ManifestPaths,
                 stated),
         }.WithFreeze(Update.IsSuppressed, Inputs.AdvisoryUnavailable);

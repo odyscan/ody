@@ -3,10 +3,10 @@ using System.Text.Json.Nodes;
 namespace Odyssey.Reporting.Models;
 
 /// <summary>
-/// One version in a report, with its changelog texts. <paramref name="VersionString"/> is the version as written,
-/// such as "1.2.3" or "v2.0.0". <paramref name="ReleaseDate"/> is <see cref="DateTime.MinValue"/> when unknown.
-/// <paramref name="Metadata"/> is the version's registry metadata, or null when there is none. Kept apart from
-/// the scan side's <c>VersionDelta</c>, since the two change for different reasons.
+/// One version in a report, with its notes from each source, best first. <paramref name="VersionString"/> is as
+/// written ("1.2.3", "v2.0.0"); <paramref name="ReleaseDate"/> is <see cref="DateTime.MinValue"/> when unknown;
+/// <paramref name="Metadata"/> is null without registry metadata. Kept apart from the scan side's
+/// <c>VersionDelta</c>, since the two change for different reasons.
 /// </summary>
 public sealed record VersionChangelog(
     string VersionString,
