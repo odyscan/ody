@@ -81,6 +81,8 @@ how to check the download, update and uninstall.
 
 ## 📖 Docs
 
+Read them with search at [docs.odyscan.com/ody](https://docs.odyscan.com/ody/), or here:
+
 - [Install](docs/install.md): every channel, checking the download, update and uninstall.
 - [Quickstart](docs/quickstart.md): your first scan and report.
 - [Commands](docs/commands.md): every command, option and exit code.
