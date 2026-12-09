@@ -99,6 +99,31 @@ public sealed class RuleBasedReportGeneratorTelemetryTests
         await Assert.That(span.GetTagItem("changelog.lines_classified")).IsEqualTo(1);
     }
 
+    [Test]
+    public async Task GenerateAsync_WithOnlyStubNotes_CountsEveryStubAsScanned()
+    {
+        const string integration = "OnlyStubsSignalTestLib-unique";
+
+        using var spans = new SpanCapture();
+
+        var generator = new RuleBasedReportGenerator(NullLogger<RuleBasedReportGenerator>.Instance, []);
+        var request = new ReportRequest(
+            IntegrationName: integration,
+            Ecosystem: NpmEcosystem.Key,
+            FromVersion: "1.0.0",
+            ToVersion: "1.1.0",
+            VersionChangelogs: [
+                new VersionChangelog("1.1.0", DateTime.UtcNow, ["See CHANGELOG.md.", "Thanks to all contributors."], null)
+            ]);
+
+        await generator.GenerateAsync(request, CancellationToken.None);
+
+        var span = spans.SpanFor(integration);
+        await Assert.That(span).IsNotNull();
+        await Assert.That(span!.GetTagItem("changelog.lines_scanned")).IsEqualTo(2);
+        await Assert.That(span.GetTagItem("changelog.lines_classified")).IsEqualTo(0);
+    }
+
     /// <summary>Collects the spans this assembly's tests emit, for as long as it is held.</summary>
     /// <remarks>
     /// An ActivityListener is process-wide, so it also gets spans from tests running in parallel. That is
