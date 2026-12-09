@@ -11,4 +11,15 @@ internal sealed record ChangelogClassification(
     string[] Deprecations,
     string[] NewFeatures,
     string[] MigrationSteps,
-    ChangelogSignalCounts Signals);
+    ChangelogSignalCounts Signals)
+{
+    public static ChangelogClassification Empty { get; } = new([], [], [], [], default);
+
+    /// <summary>The entries of all, in order and without repeats, and the sum of their signals.</summary>
+    public static ChangelogClassification Combine(IReadOnlyList<ChangelogClassification> classifications) => new(
+        [.. classifications.SelectMany(c => c.BreakingChanges).Distinct()],
+        [.. classifications.SelectMany(c => c.Deprecations).Distinct()],
+        [.. classifications.SelectMany(c => c.NewFeatures).Distinct()],
+        [.. classifications.SelectMany(c => c.MigrationSteps).Distinct()],
+        classifications.Aggregate(default(ChangelogSignalCounts), (sum, c) => sum + c.Signals));
+}

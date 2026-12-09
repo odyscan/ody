@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.Abstractions.Advisories;
 using Odyssey.Abstractions.Scanner;
+using Odyssey.Npm;
 using Odyssey.Npm.Scanner;
 using Odyssey.OpenCli.Reporting;
 using Odyssey.OpenCli.Store;
@@ -309,7 +310,7 @@ public sealed class LocalReportWriterTests : IDisposable
     public async Task WriteReportsAsync_VersionWithReleaseAndChangelog_ReportsOnlyTheRelease()
     {
         await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
-        var entry = await _fixture.SeedAsync("npm", "commander", "13.1.0", "package.json");
+        var entry = await _fixture.SeedAsync(NpmEcosystem.Key, "commander", "13.1.0", "package.json");
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
         VersionEnrichment[] BothSources(string release, string changelog) =>
         [

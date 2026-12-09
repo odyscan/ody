@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Odyssey.Npm;
 using Odyssey.Reporting.Generators;
 using Odyssey.Reporting.Models;
 
@@ -19,7 +20,7 @@ public sealed class RuleBasedReportGeneratorTests
     [Test]
     public async Task GenerateAsync_WithSeveralChangelogs_ReadsEachOnItsOwn()
     {
-        var request = new ReportRequest("Test", "npm", "1.0.0", "1.2.0", [
+        var request = new ReportRequest("Test", NpmEcosystem.Key, "1.0.0", "1.2.0", [
             new VersionChangelog(
                 "1.1.0",
                 DateTime.UtcNow,
@@ -42,7 +43,7 @@ public sealed class RuleBasedReportGeneratorTests
     [Test]
     public async Task GenerateAsync_FirstNotesWithItems_IsTheOnlyNotesRead()
     {
-        var request = new ReportRequest("Test", "npm", "1.0.0", "1.1.0", [
+        var request = new ReportRequest("Test", NpmEcosystem.Key, "1.0.0", "1.1.0", [
             new VersionChangelog(
                 "1.1.0",
                 DateTime.UtcNow,
@@ -59,7 +60,7 @@ public sealed class RuleBasedReportGeneratorTests
     [Test]
     public async Task GenerateAsync_FirstNotesWithNoItems_ReadsTheNextNotes()
     {
-        var request = new ReportRequest("Test", "npm", "1.0.0", "1.1.0", [
+        var request = new ReportRequest("Test", NpmEcosystem.Key, "1.0.0", "1.1.0", [
             new VersionChangelog(
                 "1.1.0",
                 DateTime.UtcNow,
@@ -133,7 +134,7 @@ public sealed class RuleBasedReportGeneratorTests
     [Test]
     public async Task GenerateAsync_WithNoChangelogSources_HandlesGracefully()
     {
-        var request = new ReportRequest("Test", "npm", "1.0.0", "1.1.0", [new("1.1.0", DateTime.UtcNow, [], null)]);
+        var request = new ReportRequest("Test", NpmEcosystem.Key, "1.0.0", "1.1.0", [new("1.1.0", DateTime.UtcNow, [], null)]);
 
         var result = await _generator.GenerateAsync(request, CancellationToken.None);
 
@@ -144,6 +145,6 @@ public sealed class RuleBasedReportGeneratorTests
     private static ReportRequest CreateRequestWithChangelog(string fromVersion, string toVersion, string changelogText)
     {
         return new ReportRequest(
-            "Test", "npm", fromVersion, toVersion, [new(toVersion, DateTime.UtcNow, [changelogText], null)]);
+            "Test", NpmEcosystem.Key, fromVersion, toVersion, [new(toVersion, DateTime.UtcNow, [changelogText], null)]);
     }
 }
