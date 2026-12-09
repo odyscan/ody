@@ -116,6 +116,8 @@ public sealed class ChangelogClassifierTests
     [Test]
     [Arguments("* **[BREAKING]** backport the unsafe-checkout guard to v6")]
     [Arguments("- **Breaking:** Retired the old tagline")]
+    [Arguments("- *Breaking:* Commander 15 requires Node.js v22.12.0 or higher")]
+    [Arguments("- _Breaking:_ migrated the implementation to ESM")]
     [Arguments("- BREAKING-CHANGE: the retry callback signature moved")]
     public async Task Classify_WithLabelledBreak_ClassifiesBreaking(string line)
     {
@@ -221,6 +223,7 @@ public sealed class ChangelogClassifierTests
     [Arguments("### New Features\n- Support for parallel scans", "NewFeatures")]
     [Arguments("### Deprecations\n- The legacy resolver", "Deprecations")]
     [Arguments("## Changes\n- Removed the v1 endpoint", "BreakingChanges")]
+    [Arguments("### Deleted\n- The esm.mjs export", "BreakingChanges")]
     public async Task Classify_WithSectionNameVariants_ClassifiesTheBullet(string document, string expected)
     {
         var result = ChangelogClassifier.Classify([document]);
