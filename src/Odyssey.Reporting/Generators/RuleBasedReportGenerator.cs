@@ -44,8 +44,8 @@ public sealed class RuleBasedReportGenerator(
 
             var severity = DetermineSemverBump(request);
 
-            var classification = ChangelogClassifier.Classify(
-                request.VersionChangelogs.Select(NotesToClassify).OfType<string>());
+            var classification = ChangelogClassification.Combine(
+                [.. request.VersionChangelogs.Select(ClassifyVersion)]);
 
             var registry = CompareRegistryMetadata(request);
             string[] breakingChanges = [.. classification.BreakingChanges, .. registry.BreakingChanges];
@@ -96,12 +96,25 @@ public sealed class RuleBasedReportGenerator(
     }
 
     /// <summary>
-    /// The first of the version's notes that has a reportable item, or the first notes when none has. The rest
-    /// repeat the same items in their own spelling; a stub that only points at a changelog has none.
+    /// The items of the first of the version's notes that has any. The rest repeat the same items in their own
+    /// spelling; a stub that only points at a changelog has none. The signals count every notes read, the
+    /// skipped stubs included, so a source that stops matching still shows in the telemetry.
     /// </summary>
-    private static string? NotesToClassify(VersionChangelog changelog) =>
-        changelog.Notes.FirstOrDefault(notes => ChangelogClassifier.Classify([notes]).Signals.LinesClassified > 0)
-        ?? changelog.Notes.FirstOrDefault();
+    private static ChangelogClassification ClassifyVersion(VersionChangelog changelog)
+    {
+        var signals = default(ChangelogSignalCounts);
+        foreach (var notes in changelog.Notes)
+        {
+            var classification = ChangelogClassifier.Classify([notes]);
+            signals += classification.Signals;
+            if (classification.Signals.LinesClassified > 0)
+            {
+                return classification with { Signals = signals };
+            }
+        }
+
+        return ChangelogClassification.Empty with { Signals = signals };
+    }
 
     private static ReportedVersion Reported(VersionChangelog changelog) =>
         new(

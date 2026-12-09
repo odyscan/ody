@@ -14,10 +14,5 @@ public static class StoredNotesExtensions
 
         /// <summary>The one enrichment a version keeps, chosen by kind rather than by where it landed in source order.</summary>
         public VersionEnrichment? StoredNotes() => enrichments.RankedNotes().FirstOrDefault();
-
-        /// <summary>
-        /// The link of the <see cref="StoredNotes"/>, so a report links the notes the version keeps; empty for none.
-        /// </summary>
-        public string StoredNotesUrl() => enrichments.StoredNotes()?.Url ?? string.Empty;
     }
 }

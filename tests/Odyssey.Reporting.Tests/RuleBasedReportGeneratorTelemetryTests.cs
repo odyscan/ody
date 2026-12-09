@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
+using Odyssey.Npm;
 using Odyssey.Reporting.Generators;
 using Odyssey.Reporting.Models;
 
@@ -18,7 +19,7 @@ public sealed class RuleBasedReportGeneratorTelemetryTests
         var generator = new RuleBasedReportGenerator(NullLogger<RuleBasedReportGenerator>.Instance, []);
         var request = new ReportRequest(
             IntegrationName: TelemetryTestIntegration,
-            Ecosystem: "nuget",
+            Ecosystem: NpmEcosystem.Key,
             FromVersion: "1.0.0",
             ToVersion: "2.0.0",
             VersionChangelogs: []);
@@ -45,7 +46,7 @@ public sealed class RuleBasedReportGeneratorTelemetryTests
         var generator = new RuleBasedReportGenerator(NullLogger<RuleBasedReportGenerator>.Instance, []);
         var request = new ReportRequest(
             IntegrationName: integration,
-            Ecosystem: "nuget",
+            Ecosystem: NpmEcosystem.Key,
             FromVersion: "1.0.0",
             ToVersion: "2.0.0",
             VersionChangelogs: [
@@ -66,6 +67,36 @@ public sealed class RuleBasedReportGeneratorTelemetryTests
         await Assert.That(span.GetTagItem("changelog.signal.section")).IsEqualTo(1);
         await Assert.That(span.GetTagItem("changelog.signal.breaking_marker")).IsEqualTo(0);
         await Assert.That(span.GetTagItem("changelog.signal.imperative")).IsEqualTo(0);
+    }
+
+    /// <summary>A skipped stub was still scanned, so a source that stops matching shows in the ratio.</summary>
+    [Test]
+    public async Task GenerateAsync_WithSkippedNotes_CountsTheirLinesAsScanned()
+    {
+        const string integration = "SkippedNotesSignalTestLib-unique";
+
+        using var spans = new SpanCapture();
+
+        var generator = new RuleBasedReportGenerator(NullLogger<RuleBasedReportGenerator>.Instance, []);
+        var request = new ReportRequest(
+            IntegrationName: integration,
+            Ecosystem: NpmEcosystem.Key,
+            FromVersion: "1.0.0",
+            ToVersion: "1.1.0",
+            VersionChangelogs: [
+                new VersionChangelog(
+                    "1.1.0",
+                    DateTime.UtcNow,
+                    ["See CHANGELOG.md for this release.", "### Removed\n- The v1 endpoint"],
+                    null)
+            ]);
+
+        await generator.GenerateAsync(request, CancellationToken.None);
+
+        var span = spans.SpanFor(integration);
+        await Assert.That(span).IsNotNull();
+        await Assert.That(span!.GetTagItem("changelog.lines_scanned")).IsEqualTo(2);
+        await Assert.That(span.GetTagItem("changelog.lines_classified")).IsEqualTo(1);
     }
 
     /// <summary>Collects the spans this assembly's tests emit, for as long as it is held.</summary>

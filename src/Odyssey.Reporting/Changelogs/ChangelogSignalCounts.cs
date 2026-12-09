@@ -14,4 +14,16 @@ internal readonly record struct ChangelogSignalCounts(
     int Verb,
     int Conventional,
     int Label,
-    int BareVerb);
+    int BareVerb)
+{
+    public static ChangelogSignalCounts operator +(ChangelogSignalCounts left, ChangelogSignalCounts right) => new(
+        left.LinesScanned + right.LinesScanned,
+        left.LinesClassified + right.LinesClassified,
+        left.Section + right.Section,
+        left.BreakingMarker + right.BreakingMarker,
+        left.Imperative + right.Imperative,
+        left.Verb + right.Verb,
+        left.Conventional + right.Conventional,
+        left.Label + right.Label,
+        left.BareVerb + right.BareVerb);
+}
