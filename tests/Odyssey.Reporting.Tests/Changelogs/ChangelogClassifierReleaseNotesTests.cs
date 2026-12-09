@@ -114,6 +114,8 @@ public sealed class ChangelogClassifierReleaseNotesTests
     [Test]
     [Arguments("- **Breaking changes:**")]
     [Arguments("- **Breaking**:")]
+    [Arguments("- *Breaking:*")]
+    [Arguments("- _Breaking_:")]
     [Arguments("* BREAKING CHANGE:")]
     public async Task Classify_WithEmphasisedLabelBullet_ClassifiesTheItemsByTheLabel(string label)
     {

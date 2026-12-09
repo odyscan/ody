@@ -39,6 +39,7 @@ public sealed class ChangelogClassifierCategoryLabelTests
     [Arguments("* **New feature** - Added JsonSerializer support", "NewFeatures")]
     [Arguments("* **Change** - Removed obsolete JsonConverter.GetSchema method", "BreakingChanges")]
     [Arguments("* __Change__ - Obsoleted SerializationBinder", "Deprecations")]
+    [Arguments("* *Change* - Removed obsolete JsonConverter.GetSchema method", "BreakingChanges")]
     public async Task Classify_WithEmphasisedCategoryLabel_ClassifiesTheSameAsAPlainOne(
         string line,
         string expected)
