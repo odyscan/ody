@@ -76,6 +76,34 @@ public sealed class RuleBasedReportGeneratorTests
     }
 
     [Test]
+    public async Task GenerateAsync_SameItemInTwoVersions_IsReportedOnce()
+    {
+        var request = new ReportRequest("Test", NpmEcosystem.Key, "1.0.0", "1.2.0", [
+            new VersionChangelog("1.1.0", DateTime.UtcNow, ["### Removed\n- The v1 endpoint"], null),
+            new VersionChangelog("1.2.0", DateTime.UtcNow, ["### Removed\n- The v1 endpoint"], null)
+        ]);
+
+        var result = await _generator.GenerateAsync(request, CancellationToken.None);
+
+        await Assert.That(result.Metadata.BreakingChanges).IsEquivalentTo(["The v1 endpoint"])
+            .Because("a prerelease and its release often repeat the same notes");
+    }
+
+    [Test]
+    public async Task GenerateAsync_OnlyStubNotes_ReportsNoItems()
+    {
+        var request = new ReportRequest("Test", NpmEcosystem.Key, "1.0.0", "1.1.0", [
+            new VersionChangelog("1.1.0", DateTime.UtcNow, ["See CHANGELOG.md.", "Thanks to all contributors."], null)
+        ]);
+
+        var result = await _generator.GenerateAsync(request, CancellationToken.None);
+
+        await Assert.That(result.Metadata.BreakingChanges).IsEmpty();
+        await Assert.That(result.Metadata.NewFeatures).IsEmpty();
+        await Assert.That(result.Severity).IsEqualTo(Severity.Medium);
+    }
+
+    [Test]
     public async Task GenerateAsync_WithBreakingChangelog_ReturnsCriticalSeverity()
     {
         var request = CreateRequestWithChangelog("1.0.0", "2.0.0", "BREAKING CHANGE: Removed old API endpoint");
