@@ -46,6 +46,16 @@ public sealed class ChangelogClassifierBareEntryListTests
         await Assert.That(result.NewFeatures).IsEmpty();
     }
 
+    /// <summary>A verb glued to more of an identifier is code, not an entry.</summary>
+    [Test]
+    public async Task Classify_WithVerbInsideAnIdentifier_ClassifiesNothing()
+    {
+        var result = ChangelogClassifier.Classify(["2.0.0\n_remove_cache() is now private\nadd_handler moved"]);
+
+        await Assert.That(result.BreakingChanges).IsEmpty();
+        await Assert.That(result.NewFeatures).IsEmpty();
+    }
+
     /// <summary>Where entries are marked, "Remove the old key" is as likely an instruction as a description.</summary>
     [Test]
     public async Task Classify_WithPresentTenseInAMarkedDocument_ClassifiesNothing()

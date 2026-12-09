@@ -20,6 +20,10 @@ public sealed class ChangelogClassifierTests
     [Arguments("see [Breaking Changes](#breaking-changes) below for the full list")]
     [Arguments("- Fixed parsing of the BREAKING CHANGE: footer")]
     [Arguments("Breaking changes: none")]
+    [Arguments("- **Breaking:** none")]
+    [Arguments("- *Breaking:* none")]
+    [Arguments("- _Breaking:_ n/a")]
+    [Arguments("- _internal_name was renamed")]
     [Arguments("Removed APIs are documented in the migration guide.")]
     [Arguments("New users should read the getting-started guide first.")]
     [Arguments("No manual intervention is required for this upgrade")]
@@ -122,6 +126,29 @@ public sealed class ChangelogClassifierTests
     public async Task Classify_WithLabelledBreak_ClassifiesBreaking(string line)
     {
         var result = ChangelogClassifier.Classify([line]);
+
+        await Assert.That(result.BreakingChanges).Count().IsEqualTo(1);
+    }
+
+    [Test]
+    [Arguments("- *Removed* the v1 endpoint", "BreakingChanges")]
+    [Arguments("- _Removed_ the v1 endpoint", "BreakingChanges")]
+    [Arguments("- __Removed__ the v1 endpoint", "BreakingChanges")]
+    [Arguments("- _Action required_: rotate the keys", "MigrationSteps")]
+    [Arguments("- *Action required*: rotate the keys", "MigrationSteps")]
+    public async Task Classify_WithItalicVerbOrInstruction_ClassifiesTheSameAsBold(string line, string expected)
+    {
+        var result = ChangelogClassifier.Classify([line]);
+
+        await Assert.That(ChangelogBucket.Of(result, expected)).Count().IsEqualTo(1);
+    }
+
+    /// <summary>commander's 15.0.0 shape: an italic marker under a heading the classifier must know.</summary>
+    [Test]
+    public async Task Classify_WithItalicMarkerUnderDeletedHeading_ReportsOneBreak()
+    {
+        var result = ChangelogClassifier.Classify(
+            ["### Deleted\n- *Breaking:* removed deprecated export of `commander/esm.mjs`"]);
 
         await Assert.That(result.BreakingChanges).Count().IsEqualTo(1);
     }

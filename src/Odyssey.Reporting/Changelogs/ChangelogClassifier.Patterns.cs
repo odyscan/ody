@@ -16,6 +16,12 @@ internal static partial class ChangelogClassifier
     private const string Emphasis = @"(?:\*{1,2}|_{1,2})?";
 
     /// <summary>
+    /// The end of a word, allowing closing <c>_</c> emphasis: <c>\b</c> fails before it, since <c>_</c> is a
+    /// word character. <c>_remove_cache</c> still doesn't end at <c>remove</c>.
+    /// </summary>
+    private const string WordEnd = @"(?=_{0,2}(?![\p{L}\p{N}_]))";
+
+    /// <summary>
     /// A category label opening a bullet, optionally emphasised: <c>* Change - Removed …</c>. At most two
     /// words before the dash, or the rule turns into "a category word somewhere left of a dash".
     /// </summary>
@@ -56,7 +62,7 @@ internal static partial class ChangelogClassifier
     /// </summary>
     [GeneratedRegex(
         "^" + ListItemPrefix + "?" + Emphasis + @"(?:\[\s*BREAKING(?:[ -]CHANGES?)?\s*\]"
-        + "|" + @"BREAKING(?:[ -]CHANGES?)?" + Emphasis + @"\s*:(?!\s*(?:none|nothing|n/?a)\b))",
+        + "|" + @"BREAKING(?:[ -]CHANGES?)?" + Emphasis + @"\s*:(?!" + Emphasis + @"\s*(?:none|nothing|n/?a)\b))",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: MatchTimeoutMs)]
     private static partial Regex BreakingMarkerRegex();
 
@@ -65,7 +71,8 @@ internal static partial class ChangelogClassifier
     /// match. Bare <c>upgrade</c> / <c>migrate</c> are left out: "Upgraded the bundled zlib" is no step.
     /// </summary>
     [GeneratedRegex(
-        "^" + ListItemPrefix + "?" + Emphasis + @"(?:action required|manual intervention|you must|to migrate)\b",
+        "^" + ListItemPrefix + "?" + Emphasis
+        + "(?:action required|manual intervention|you must|to migrate)" + WordEnd,
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: MatchTimeoutMs)]
     private static partial Regex ImperativeRegex();
 
@@ -76,7 +83,7 @@ internal static partial class ChangelogClassifier
     /// </summary>
     [GeneratedRegex(
         "^" + ListItemPrefix + "(?:" + Emphasis + CategoryLabel + ")?" + Emphasis
-        + "(?<verb>" + PastVerbs + @")\b(?![*_\s]*$)",
+        + "(?<verb>" + PastVerbs + ")" + WordEnd + @"(?![*_\s]*$)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: MatchTimeoutMs)]
     private static partial Regex VerbPositionRegex();
 
@@ -86,7 +93,7 @@ internal static partial class ChangelogClassifier
     /// </summary>
     [GeneratedRegex(
         "^" + ListItemPrefix + "?" + Emphasis
-        + "(?<verb>" + PastVerbs + "|" + PresentVerbs + @")\b(?![*_\s]*$)",
+        + "(?<verb>" + PastVerbs + "|" + PresentVerbs + ")" + WordEnd + @"(?![*_\s]*$)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: MatchTimeoutMs)]
     private static partial Regex BareEntryVerbRegex();
 
