@@ -13,7 +13,7 @@ internal static partial class ChangelogClassifier
     private const string ListItemPrefix = @"(?:[-*+]\s+|\d+[.)]\s+)";
 
     /// <summary>Bold or italic emphasis, which changelogs wrap their labels in.</summary>
-    private const string Emphasis = @"(?:\*\*|__)?";
+    private const string Emphasis = @"(?:\*{1,2}|_{1,2})?";
 
     /// <summary>
     /// A category label opening a bullet, optionally emphasised: <c>* Change - Removed …</c>. At most two

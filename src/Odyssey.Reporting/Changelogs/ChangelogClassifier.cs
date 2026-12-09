@@ -165,7 +165,7 @@ internal static partial class ChangelogClassifier
             "new" when NewContributorsRegex().IsMatch(headingText) => ChangeCategory.Silent,
             "added" or "features" or "feature" or "new" => ChangeCategory.NewFeatures,
             "deprecated" or "deprecations" or "deprecation" => ChangeCategory.Deprecations,
-            "removed" or "breaking" => ChangeCategory.BreakingChanges,
+            "removed" or "deleted" or "breaking" => ChangeCategory.BreakingChanges,
             "migration" or "migrating" or "upgrading" or "upgrade" => ChangeCategory.MigrationSteps,
             "changed" or "fixed" or "fixes" or "fix" or "bug" or "security" => ChangeCategory.Silent,
             _ when ImperativeRegex().IsMatch(headingText) => ChangeCategory.MigrationSteps,
