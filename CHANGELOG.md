@@ -6,6 +6,8 @@ below, so add each change under Unreleased as it lands.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-09
+
 ### Added
 
 - `ody discover` finds the NuGet and npm packages a repository's manifests and lock files use.
@@ -18,4 +20,5 @@ below, so add each change under Unreleased as it lands.
 - `ody skills install` writes guides for coding agents.
 - Install scripts for macOS, Linux and Windows, plus Homebrew, WinGet, npm, the .NET tool and mise.
 
-[Unreleased]: https://github.com/odyscan/ody/commits/main
+[Unreleased]: https://github.com/odyscan/ody/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/odyscan/ody/releases/tag/v0.1.0
