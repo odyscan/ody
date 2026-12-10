@@ -68,7 +68,7 @@ brew install odyscan/tap/ody               # Homebrew (macOS, Linux)
 winget install odyscan.ody                 # WinGet (Windows)
 npm install -g @odyscan/ody                # npm: needs Node 22 or later; downloads the binary on install
 dotnet tool install --global Odyscan.Ody   # .NET tool: needs the .NET 11 SDK or runtime
-mise use -g ubi:odyscan/ody                # mise, through its ubi backend
+mise use -g github:odyscan/ody             # mise, through its github backend
 ```
 
 Every channel installs the same release files. A new version reaches WinGet after the WinGet repository
@@ -111,7 +111,7 @@ brew upgrade ody
 winget upgrade odyscan.ody
 npm install -g @odyscan/ody@latest
 dotnet tool update --global Odyscan.Ody
-mise upgrade ubi:odyscan/ody
+mise upgrade github:odyscan/ody
 ```
 
 A new version may reset a workspace's store. When it does, `ody scan` reports nothing until you run
@@ -132,7 +132,7 @@ brew uninstall ody
 winget uninstall odyscan.ody
 npm uninstall -g @odyscan/ody
 dotnet tool uninstall --global Odyscan.Ody
-mise uninstall --all ubi:odyscan/ody    # then remove it from your global mise config
+mise uninstall --all github:odyscan/ody    # then remove it from your global mise config
 ```
 
 Then, if you want, delete:
