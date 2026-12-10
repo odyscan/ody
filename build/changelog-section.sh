@@ -10,7 +10,7 @@ section=$(awk -v header="## [$version]" '
   /^## \[/ { in_section = index($0, header) == 1; next }
   /^\[[^]]+\]: / { next }
   in_section { print }
-' "$changelog" | sed -e '/./,$!d' | tac | sed -e '/./,$!d' | tac)
+' "$changelog" | sed -e '/./,$!d')
 
 [[ -n $section ]] || { echo "changelog-section: $changelog has no section for $version" >&2; exit 1; }
 printf '%s\n' "$section"
