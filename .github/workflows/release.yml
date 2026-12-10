@@ -158,7 +158,7 @@ jobs:
 
     permissions:
       contents: write # creating the GitHub release and uploading assets
-      id-token: write # signing the build attestations, NuGet Trusted Publishing login
+      id-token: write # signing the build attestations, NuGet and npm Trusted Publishing login
       attestations: write # storing the build attestations
 
     env:
@@ -167,7 +167,7 @@ jobs:
       # A step's `if` cannot see its own `env`, so the gates live here; the secrets stay in their steps.
       HAS_NUGET_USER: ${{ vars.NUGET_USER != '' }}
       HAS_HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN != '' }}
-      HAS_NPM_TOKEN: ${{ secrets.NPM_TOKEN != '' }}
+      NPM_PUBLISH: ${{ vars.NPM_PUBLISH }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -290,7 +290,7 @@ jobs:
           --api-key "$NUGET_API_KEY"
 
       # ── Package-manager channels ──────────────────────────────────
-      # Each step is skipped until its secret exists (see RELEASING.md).
+      # Each step is skipped until its secret or variable exists (see RELEASING.md).
 
       - name: Push formula to the Homebrew tap
         if: env.HAS_HOMEBREW_TAP_TOKEN == 'true'
@@ -308,10 +308,17 @@ jobs:
           [ -n "$sha" ] && args+=(-f sha="$sha")
           gh api "${args[@]}"
 
+      # Trusted Publishing needs npm 11.5.1 or later, which Node 22 does not ship.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: env.NPM_PUBLISH == 'true'
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      # Trusted Publishing: npm trades this job's OIDC token for a short-lived one, so no token is stored.
       - name: Publish @odyscan/ody to npm
-        if: env.HAS_NPM_TOKEN == 'true'
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        if: env.NPM_PUBLISH == 'true'
         shell: bash
         run: |
           npm version "$VERSION" --no-git-tag-version --allow-same-version \
@@ -324,8 +331,7 @@ jobs:
           npm pack --dry-run ./npm 2>&1 |
             grep -q 'lib/ody.js' ||
             { echo '::error::npm tarball is missing the ody bin shim'; exit 1; }
-          npm publish ./npm --access public \
-            --//registry.npmjs.org/:_authToken="$NPM_TOKEN"
+          npm publish ./npm --access public
 
   winget:
     name: Update the WinGet manifest

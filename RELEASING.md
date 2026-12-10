@@ -30,7 +30,7 @@ fails the release.
 |---|---|---|
 | .NET tool | `NUGET_USER` variable | Logs in to nuget.org with [Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing) as that user and pushes `Odyscan.Ody`. No key is stored. NuGet versions are immutable, so pushing a version twice fails. |
 | Homebrew | `HOMEBREW_TAP_TOKEN` | Replaces `Formula/ody.rb` in [`odyscan/homebrew-tap`](https://github.com/odyscan/homebrew-tap). |
-| npm | `NPM_TOKEN` | Sets the version in [`npm/`](npm/) and publishes `@odyscan/ody`. The package holds only a downloader; it fetches the binary from the GitHub release on install. |
+| npm | `NPM_PUBLISH` variable set to `true` | Sets the version in [`npm/`](npm/) and publishes `@odyscan/ody` with [Trusted Publishing](https://docs.npmjs.com/trusted-publishers). No token is stored. The package holds only a downloader; it fetches the binary from the GitHub release on install. |
 | WinGet | `WINGET_TOKEN` | Opens a PR to `microsoft/winget-pkgs` with the new `odyscan.ody` manifest. It runs in its own job, after the release. |
 | mise | none | mise reads the GitHub release directly, so there is nothing to publish. |
 
