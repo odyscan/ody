@@ -8,7 +8,7 @@
 <h1 align="center">ody</h1>
 
 <p align="center">
-  <b>Know what breaks before you upgrade.</b><br>
+  <b>Know every change before you upgrade.</b><br>
   Change reports for your NuGet and npm dependencies, made on your own machine.
 </p>
 
