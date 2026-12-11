@@ -6,6 +6,12 @@ below, so add each change under Unreleased as it lands.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-11
+
+### Security
+
+- The binaries bundle .NET runtime 11.0.1, which carries Microsoft's security fixes for 11.0.0.
+
 ## [0.1.0] - 2026-12-09
 
 ### Added
@@ -20,5 +26,6 @@ below, so add each change under Unreleased as it lands.
 - `ody skills install` writes guides for coding agents.
 - Install scripts for macOS, Linux and Windows, plus Homebrew, WinGet, npm, the .NET tool and mise.
 
-[Unreleased]: https://github.com/odyscan/ody/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/odyscan/ody/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/odyscan/ody/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/odyscan/ody/releases/tag/v0.1.0
