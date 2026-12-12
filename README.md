@@ -20,6 +20,11 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/odyscan/ody" alt="License"></a>
 </p>
 
+> [!WARNING]
+> ody is in early preview. Expect bugs and rough edges. Report problems as a
+> [GitHub issue](https://github.com/odyscan/ody/issues/new/choose). Security issues go to security@odyscan.com
+> (see [SECURITY.md](SECURITY.md)).
+
 `ody` finds the **NuGet** and **npm** packages a repository uses, checks their feeds for new versions, and
 writes one markdown change report per upgrade. Each report gathers the release notes, changelog excerpts
 and security advisories between your version and the new one, and calls out the breaking changes, so you
@@ -87,6 +92,7 @@ Read them with search at [docs.odyscan.com/ody](https://docs.odyscan.com/ody/), 
 - [Quickstart](docs/quickstart.md): your first scan and report.
 - [Commands](docs/commands.md): every command, option and exit code.
 - [Use ody in CI](docs/ci.md): scan on a schedule and fail a build on a finding.
+- [Use ody with coding agents](docs/agents.md): the bundled skills and the handoff document.
 - [Reference](docs/reference.md): the files ody reads and writes, and its environment variables.
 - [Security](docs/security.md): what ody trusts, what it sends, and what it never does.
 

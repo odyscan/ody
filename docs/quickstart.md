@@ -90,7 +90,7 @@ After you upgrade, run `ody discover` and `ody scan` again. ody sees the new ver
 upgrade from there.
 
 `ody skills install` writes guides into `.agents/skills/` that teach a coding agent to run `discover` and
-`scan` and to apply the upgrades.
+`scan` and to apply the upgrades. [Use ody with coding agents](agents.md) covers both.
 
 ## Use the interactive shell
 
@@ -113,4 +113,5 @@ highlighting. In the shell, `discover` and `manage` let you pick what to track. 
 
 - [Commands](commands.md) for every option.
 - [Use ody in CI](ci.md) to scan on every build.
+- [Use ody with coding agents](agents.md) to let an agent apply the upgrades.
 - [Security](security.md) before you scan a repository that uses a private feed.
