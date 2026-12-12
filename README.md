@@ -21,9 +21,9 @@
 </p>
 
 > [!WARNING]
-> ody is in early preview. Expect bugs and rough edges. Report problems as a
-> [GitHub issue](https://github.com/odyscan/ody/issues/new/choose). Security issues go to security@odyscan.com
-> (see [SECURITY.md](SECURITY.md)).
+> ody is in early preview. Expect bugs and rough edges.
+> Report problems as a [GitHub issue](https://github.com/odyscan/ody/issues/new/choose).
+> Security issues go to security@odyscan.com (see [SECURITY.md](SECURITY.md)).
 
 `ody` finds the **NuGet** and **npm** packages a repository uses, checks their feeds for new versions, and
 writes one markdown change report per upgrade. Each report gathers the release notes, changelog excerpts

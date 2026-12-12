@@ -99,6 +99,7 @@ in CI:
 |---|---|
 | `results[]` | One entry per integration: `ecosystem`, `identifier`, `currentVersion`, `status`, `reportsCreated`, `securityAdvisories`, `error` |
 | `credentialDenials[]` | The credentials held back. Empty when none were. |
+| `parkedSources[]` | The release-note sources the scan stopped asking: `sourceType`, `reason` (`rate-limited`, `failing` or `unreachable`), `integrations`, `versionsWithoutNotes`, `remedy` (null when there is none). Empty when none were. |
 | `summary.scanned`, `summary.reportsCreated`, `summary.securityAdvisories`, `summary.failed` | Totals for the run |
 
 `ody report list --json`:
