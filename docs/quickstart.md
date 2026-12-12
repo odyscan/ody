@@ -23,6 +23,8 @@ ody discover
 files, and lists every NuGet and npm package it finds. [Reference](reference.md#what-ody-reads) lists
 every file it reads. ody calls each package it tracks an *integration*.
 
+![ody discover finds three npm packages in package.json and tracks all of them](assets/ody-discover.png)
+
 Every new integration is tracked. To choose which ones to track, run `ody manage`
 in [the interactive shell](#use-the-interactive-shell), or use `ody untrack` (see [commands](commands.md#track--untrack)).
 
@@ -39,6 +41,8 @@ ody scan
 finds, it gathers the release notes, changelog entries and security advisories, and writes a change report.
 Add `--verbose` to see each request in detail.
 
+![ody scan checks three integrations, finds new versions of each and writes three reports](assets/ody-scan.png)
+
 Release notes come from GitHub, which allows 60 requests an hour without a token. Sign in with `gh auth
 login`, or set `GITHUB_TOKEN`, to raise that to 5,000. See [security](security.md#a-github-token-for-release-notes).
 
@@ -48,7 +52,11 @@ login`, or set `GITHUB_TOKEN`, to raise that to 5,000. See [security](security.m
 ody report list
 ```
 
-This lists the open reports, newest first. Severity is one of:
+This lists the open reports, newest first.
+
+![ody report list shows three Critical reports: express, commander and chalk, each with its from and to version](assets/ody-report-list.png)
+
+Severity is one of:
 
 | Severity | Meaning |
 |---|---|
@@ -70,6 +78,8 @@ ody report show -i commander
 A report shows the versions between yours and the newest, the release notes for each, and the breaking
 changes, deprecations, license changes and advisories ody found.
 
+![The commander report: severity, the 13.1.0 to 15.1.0 upgrade, release notes per version, and the breaking changes](assets/ody-report-show.png)
+
 ### Why is the list empty?
 
 An integration pinned to one exact version, such as `"commander": "13.1.0"` in `package.json` or
@@ -90,7 +100,7 @@ After you upgrade, run `ody discover` and `ody scan` again. ody sees the new ver
 upgrade from there.
 
 `ody skills install` writes guides into `.agents/skills/` that teach a coding agent to run `discover` and
-`scan` and to apply the upgrades.
+`scan` and to apply the upgrades. [Use ody with coding agents](agents.md) covers both.
 
 ## Use the interactive shell
 
@@ -113,4 +123,5 @@ highlighting. In the shell, `discover` and `manage` let you pick what to track. 
 
 - [Commands](commands.md) for every option.
 - [Use ody in CI](ci.md) to scan on every build.
+- [Use ody with coding agents](agents.md) to let an agent apply the upgrades.
 - [Security](security.md) before you scan a repository that uses a private feed.
