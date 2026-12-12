@@ -117,7 +117,7 @@ ody handoff [-p <path>] [-e <ecosystem>] [-i <glob>] [-a | --all]
 
 Puts the open reports into one Markdown document for a coding agent: the findings, the versions and the
 release notes. Without `-e` or `-i` it covers every integration. `--all` adds the reports hidden because
-their integration is frozen.
+their integration is frozen. See [use ody with coding agents](agents.md#hand-off-the-reports).
 
 ## search / details
 
@@ -152,8 +152,9 @@ in `~/.ody/trusted-hosts`. `trust list` also shows the hosts from `ODY_ALLOWED_C
 ody skills install [-p <path>] [--force]
 ```
 
-Writes three guides for coding agents into `.agents/skills/`: `discover`, `scan` and `apply`. They cover the
-steps in the quickstart. A guide that is already there is kept unless you pass `--force`.
+Writes three guides for coding agents into `.agents/skills/`: `ody-discover`, `ody-scan` and `ody-apply`.
+They cover the steps in the quickstart. A guide that is already there is kept unless you pass `--force`.
+See [use ody with coding agents](agents.md).
 
 ## Exit codes
 

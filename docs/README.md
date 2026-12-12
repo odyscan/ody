@@ -19,5 +19,6 @@ flowchart LR
 | [Quickstart](quickstart.md) | Your first scan and report |
 | [Commands](commands.md) | Every command, option and exit code |
 | [Use ody in CI](ci.md) | Scanning on a schedule, failing a build, private feeds, the JSON output |
+| [Use ody with coding agents](agents.md) | The bundled skills, the handoff document, and driving ody from an agent |
 | [Reference](reference.md) | The files ody reads and writes, and its environment variables |
 | [Security](security.md) | What ody trusts, what it sends, and what it never does |
