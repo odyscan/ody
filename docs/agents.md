@@ -40,12 +40,15 @@ ody handoff
 security advisory lead, then the rest by severity. Give the document to any agent, or paste it into a
 chat. It works without the skills.
 
+The handoff can hold internal package names, manifest paths and release notes from private feeds. Read
+it first, and give it only to an agent your team allows for this repository.
+
 Narrow it to what you want done now:
 
 ```bash
 ody handoff -i commander        # one integration
 ody handoff -e nuget            # one ecosystem
-ody handoff --json              # one JSON row per report, each with its Markdown
+ody handoff --json              # reports and summary, plus the whole brief in document
 ```
 
 `handoff` changes nothing, so run it as often as you like.
