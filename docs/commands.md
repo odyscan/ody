@@ -156,6 +156,8 @@ Writes three guides for coding agents into `.agents/skills/`: `ody-discover`, `o
 They cover the steps in the quickstart. A guide that is already there is kept unless you pass `--force`.
 See [use ody with coding agents](agents.md).
 
+![ody skills install writes ody-discover, ody-scan and ody-apply into .agents/skills](assets/ody-skills-install.png)
+
 ## Exit codes
 
 | Code | Meaning | `error.code` in JSON |

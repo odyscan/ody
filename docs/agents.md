@@ -20,6 +20,8 @@ loads when a task matches it.
 | `ody-scan` | Run `ody scan`, read the reports, and spot a scan that looks clean but is not, such as missing release notes or a withheld credential. |
 | `ody-apply` | Get the brief from `ody handoff`, upgrade one dependency per pull request, check the build and tests, and run `discover` and `scan` again after the merge. |
 
+![ody skills install writes ody-discover, ody-scan and ody-apply into .agents/skills](assets/ody-skills-install.png)
+
 Agents that read skills from `.agents/skills/`, such as Codex, pick them up on their own. For an agent
 that looks in another folder, such as Claude Code with `.claude/skills/`, copy or link the three folders
 there.
@@ -39,6 +41,8 @@ ody handoff
 `ody handoff` puts the open reports into one Markdown document, most urgent first: reports with a
 security advisory lead, then the rest by severity. Give the document to any agent, or paste it into a
 chat. It works without the skills.
+
+![ody handoff prints one Markdown document that starts with the number of open reports](assets/ody-handoff.png)
 
 Narrow it to what you want done now:
 
