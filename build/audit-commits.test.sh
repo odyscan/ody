@@ -26,6 +26,14 @@ commit_line clean.md ok && git mv clean.md "$adr-$n.md" && git commit -qm rename
 printf 'x\0y %s %s\n' "$adr" "$n" >b.bin && git add b.bin && git commit -qm binary && expect fail adr-citation
 echo '*.txt -diff' >.gitattributes && commit_line c.txt "$adr $n" && expect fail adr-citation
 
+# Compressed image bytes hit the number rules by chance, so docs screenshots skip those two rules only.
+png() { mkdir -p "$(dirname "$1")" && printf 'x\0y %s\n' "$2" >"$1" && git add -A && git commit -qm png; }
+png docs/assets/a.png "#$n $adr $n" && expect pass ''
+png docs/assets/a.png "https://$host/code/x" && expect fail session-link
+png docs/assets/a.png "$repo"sey && expect fail private-repo
+png docs/a.png "#$n" && expect fail bare-issue
+png docs/assets/a.bin "$adr $n" && expect fail adr-citation
+
 # A later commit that takes a violation out still leaves it in the pushed history.
 commit_line a.cs "// fixes #$n" && git rm -q a.cs && git commit -qm remove && expect fail bare-issue
 

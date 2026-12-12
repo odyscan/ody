@@ -4,11 +4,11 @@
 #   usage: audit-commits.sh [--messages] <base> <head>
 # For each commit in <base>..<head>: the paths and lines it adds, its message with
 # --messages, and secrets through gitleaks. Third-party text under a Fixtures/ folder may cite issue and ADR
-# numbers.
+# numbers, and so may the PNGs in docs/assets/, whose compressed bytes match those rules by chance.
 set -euo pipefail
 source "$(dirname "$0")/audit-lib.sh"
 
-# name<TAB>pattern<TAB>scope; scope "prose" skips Fixtures/.
+# name<TAB>pattern<TAB>scope; scope "prose" skips Fixtures/ and docs/assets/*.png.
 RULES=(
   'adr-citation	(?i)\badrs?[\s/_#-]*\d+	prose'
   'bare-issue	(?<![\w"'\''&/])#\d+\b	prose'
@@ -21,7 +21,7 @@ audit_no_merges
 commits=$(audit_commits)
 for commit in $commits; do
   all=$(audit_text "$commit")
-  prose=$(audit_text "$commit" ':!*/Fixtures/*')
+  prose=$(audit_text "$commit" ':!*/Fixtures/*' ':!docs/assets/*.png')
   message=$(git log -1 --format=%B "$commit")
   for rule in "${RULES[@]}"; do
     IFS=$'\t' read -r name pattern scope <<<"$rule"
