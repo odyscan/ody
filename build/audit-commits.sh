@@ -4,11 +4,12 @@
 #   usage: audit-commits.sh [--messages] <base> <head>
 # For each commit in <base>..<head>: the paths and lines it adds, its message with
 # --messages, and secrets through gitleaks. Third-party text under a Fixtures/ folder may cite issue and ADR
-# numbers, and so may the PNGs in docs/assets/, whose compressed bytes match those rules by chance.
+# numbers, and so may the content of a real PNG in docs/assets/, whose compressed bytes match those rules by
+# chance.
 set -euo pipefail
 source "$(dirname "$0")/audit-lib.sh"
 
-# name<TAB>pattern<TAB>scope; scope "prose" skips Fixtures/ and docs/assets/*.png.
+# name<TAB>pattern<TAB>scope; scope "prose" skips Fixtures/ and the content of docs_images.
 RULES=(
   'adr-citation	(?i)\badrs?[\s/_#-]*\d+	prose'
   'bare-issue	(?<![\w"'\''&/])#\d+\b	prose'
@@ -17,11 +18,23 @@ RULES=(
   'gitleaks-allow	(?i)gitleaks:(?=allow)allow	all'
 )
 
+# docs_images <commit>: the files the commit adds or changes directly in docs/assets/ whose name ends in .png
+# (case-sensitive) and whose content starts with the PNG signature.
+docs_images() {
+  local file
+  git diff-tree -r --root --no-commit-id --no-renames --diff-filter=AM --name-only "$1" -- ':(glob)docs/assets/*.png' |
+    while IFS= read -r file; do
+      if [[ $(git cat-file blob "$1:$file" | head -c 4) == $'\x89PNG' ]]; then echo "$file"; fi
+    done
+}
+
 audit_no_merges
 commits=$(audit_commits)
 for commit in $commits; do
   all=$(audit_text "$commit")
-  prose=$(audit_text "$commit" ':!*/Fixtures/*' ':!docs/assets/*.png')
+  mapfile -t images < <(docs_images "$commit")
+  prose=$(audit_text "$commit" ':!*/Fixtures/*' "${images[@]/#/:(exclude,literal)}")
+  if ((${#images[@]})); then prose+=$'\n'$(printf '+%s\n' "${images[@]}"); fi
   message=$(git log -1 --format=%B "$commit")
   for rule in "${RULES[@]}"; do
     IFS=$'\t' read -r name pattern scope <<<"$rule"
