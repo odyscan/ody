@@ -102,6 +102,8 @@ ody --version
 ody --help
 ```
 
+Bare `ody` opens the [interactive shell](quickstart.md#use-the-interactive-shell); type `exit` to leave it.
+
 ## Update
 
 Run the install script again, or use your package manager:

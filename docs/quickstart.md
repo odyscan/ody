@@ -2,6 +2,9 @@
 
 From a fresh install to your first change report. [Install ody](install.md) first.
 
+Each step below is one command. To run them in one session instead, type bare `ody` and drop the `ody`
+prefix: see [use the interactive shell](#use-the-interactive-shell).
+
 ```mermaid
 flowchart LR
     discover["ody discover"] --> scan["ody scan"]
@@ -109,7 +112,11 @@ ody
 ```
 
 Bare `ody` opens an interactive shell. Type the same commands without the `ody` prefix, with completion and
-highlighting. In the shell, `discover` and `manage` let you pick what to track. The shell also has a few commands of its own:
+highlighting. The status bar shows the version and the repository the shell works on.
+
+![The ody interactive shell: the ody logo and version, then report list showing three Critical reports](assets/ody-shell.png)
+
+In the shell, `discover` and `manage` let you pick what to track. The shell also has a few commands of its own:
 
 | Command | What it does |
 |---|---|

@@ -4,6 +4,11 @@
 for each upgrade: the release notes, the breaking changes and the security advisories between your version
 and the new one. It runs on your machine, with no account. Your code never leaves the machine.
 
+Run commands one at a time, as scripts and CI do, or type bare `ody` to open the interactive shell: the
+same commands, with completion and highlighting. See [the quickstart](quickstart.md#use-the-interactive-shell).
+
+![The ody interactive shell: the ody logo and version, then report list showing three Critical reports for express, commander and chalk](assets/ody-shell.png)
+
 ```mermaid
 flowchart LR
     A["Manifests and<br>lock files"] -->|ody discover| B[("Store<br>in .ody/")]

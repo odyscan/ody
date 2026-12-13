@@ -67,7 +67,8 @@ ody handoff             # put the open reports into one document for a coding ag
 ```
 
 `ody skills install` writes guides that teach a coding agent to run `discover`, `scan` and act on the
-reports. `ody --help` covers every command.
+reports. `ody --help` covers every command. Bare `ody` opens an interactive shell with the same commands,
+completion and highlighting.
 
 ## 📦 Install
 
