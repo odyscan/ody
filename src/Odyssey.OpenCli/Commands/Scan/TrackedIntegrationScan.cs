@@ -199,6 +199,7 @@ internal sealed class TrackedIntegrationScan(
             progress.FailureMessage ?? string.Empty)
         {
             Parked = progress.Parked,
+            VersionsWithoutNotes = progress.VersionsWithoutNotes,
             NotesRecovered = progress.NotesRecovered,
             NotesUpgraded = progress.NotesUpgraded,
         };

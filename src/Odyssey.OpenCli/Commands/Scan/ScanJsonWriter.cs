@@ -23,6 +23,7 @@ internal static class ScanJsonWriter
             ["results"] = new JsonArray([.. outcome.OrderedResults.Select(Result)]),
             ["credentialDenials"] = new JsonArray([.. outcome.CredentialDenials.Select(Denial)]),
             ["parkedSources"] = new JsonArray([.. outcome.ParkedSources.Select(Parked)]),
+            ["versionsWithoutNotes"] = new JsonArray([.. outcome.NotesGaps.Select(Gap)]),
             ["transitive"] = Transitive(outcome.Transitive),
             ["summary"] = Summary(outcome),
         };
@@ -64,6 +65,16 @@ internal static class ScanJsonWriter
         ["integrations"] = parked.Integrations,
         ["versionsWithoutNotes"] = parked.VersionsWithoutNotes,
         ["remedy"] = string.IsNullOrEmpty(parked.Remedy) ? null : parked.Remedy,
+    };
+
+    private static JsonNode Gap(NotesGap gap) => new JsonObject
+    {
+        ["reason"] = gap.Reason,
+        ["versions"] = gap.Versions,
+        ["largest"] = new JsonArray([
+            .. gap.Largest.Select(p => new JsonObject { ["identifier"] = p.Identifier, ["versions"] = p.Versions }),
+        ]),
+        ["otherPackages"] = gap.OtherPackages,
     };
 
     private static JsonObject Transitive(TransitiveScanSummary transitive) => new()

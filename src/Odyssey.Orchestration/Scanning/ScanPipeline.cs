@@ -131,11 +131,22 @@ public sealed class ScanPipeline(
 
         await run.Progress.ReportParkedAsync(run.IntegrationId, scanResult.Parked, ct);
 
+        if (VersionsWithoutNotes(scanResult) is { Count: > 0 } withoutNotes)
+        {
+            await run.Progress.ReportVersionsWithoutNotesAsync(run.IntegrationId, withoutNotes, ct);
+        }
+
         activity?.SetTag("version.count", scanResult.Versions.Count);
 
         await run.Progress.ReportVersionsFoundAsync(run.IntegrationId, scanResult.Versions.Count, ct);
         return scanResult;
     }
+
+    private static Dictionary<string, int> VersionsWithoutNotes(ScanResult scanResult) =>
+        scanResult.Versions.Concat(scanResult.Backports)
+            .Where(v => v.NoNotesReason.Length > 0)
+            .CountBy(v => v.NoNotesReason)
+            .ToDictionary(StringComparer.Ordinal);
 
     /// <summary>Concludes on the versions the store holds, and records the run versions no row holds.</summary>
     private async Task<ScanConclusions> ConcludeAsync(

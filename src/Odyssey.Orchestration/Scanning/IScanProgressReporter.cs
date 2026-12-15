@@ -27,6 +27,14 @@ public interface IScanProgressReporter
         Task.CompletedTask;
 
     /// <summary>
+    /// Reports how many new versions got no notes, by <see cref="Models.VersionDelta.NoNotesReason"/>, so a
+    /// summary can count them. Raised only when there are some. A no-op by default.
+    /// </summary>
+    Task ReportVersionsWithoutNotesAsync(
+        Guid integrationId, IReadOnlyDictionary<string, int> countsByReason, CancellationToken ct = default) =>
+        Task.CompletedTask;
+
+    /// <summary>
     /// Reports how many stored versions this scan gave better notes: <paramref name="recovered"/> had none,
     /// <paramref name="upgraded"/> had weak ones. Raised only when either is above zero. A no-op by default.
     /// </summary>

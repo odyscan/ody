@@ -11,6 +11,8 @@ internal sealed record ScanOutcome(
     /// <summary>Enrichment sources the scan parked, summed by source type.</summary>
     public IReadOnlyList<ParkedSourceSummary> ParkedSources { get; init; } = [];
 
+    public IReadOnlyList<NotesGap> NotesGaps => NotesGap.From(Results);
+
     /// <summary>The results by ecosystem, then identifier, in ordinal order.</summary>
     public IEnumerable<ScanIntegrationResult> OrderedResults =>
         Results

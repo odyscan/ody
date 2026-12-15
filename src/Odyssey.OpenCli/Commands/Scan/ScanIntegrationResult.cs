@@ -33,6 +33,9 @@ internal sealed record ScanIntegrationResult(
     /// <summary>Enrichment sources this scan stopped asking.</summary>
     public IReadOnlyList<ParkedSource> Parked { get; init; } = [];
 
+    /// <summary>New versions left without notes, by the reason they have none.</summary>
+    public IReadOnlyDictionary<string, int> VersionsWithoutNotes { get; init; } = new Dictionary<string, int>();
+
     /// <summary>Stored versions this scan found notes for after an earlier scan found none.</summary>
     public int NotesRecovered { get; init; }
 
