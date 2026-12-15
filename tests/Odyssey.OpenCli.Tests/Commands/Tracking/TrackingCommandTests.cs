@@ -57,35 +57,19 @@ public sealed class TrackingCommandTests : IDisposable
         await Assert.That(tracked).IsEquivalentTo(["Serilog", "Polly"]);
     }
 
-    /// <summary>
-    /// The handler's "changed" line is Information. The console logger writes to the process stderr, not the
-    /// invocation's, and drains when the host is disposed.
-    /// </summary>
     [Test]
     [Arguments(true)]
     [Arguments(false)]
-    [NotInParallel(nameof(Console))]
-    public async Task Track_VerboseFlag_DecidesTheConsoleLogFloor(bool verbose)
+    public async Task Track_VerboseFlag_DecidesWhetherTheLogReachesStderr(bool verbose)
     {
         await SeedIntegrationAsync("nuget", "Serilog", tracked: false);
-        var originalError = Console.Error;
-        using var processStderr = new StringWriter();
-#pragma warning disable TUnit0055
-        Console.SetError(processStderr);
-        try
-        {
-            string[] args = ["track", "--path", _repoRoot, "--name", "Serilog"];
-            var (exitCode, _, _) = await OdyCli.InvokeAsync(verbose ? [.. args, "--verbose"] : args);
+        string[] args = ["track", "--path", _repoRoot, "--name", "Serilog"];
 
-            await Assert.That(exitCode).IsEqualTo(ExitCodes.Success);
-        }
-        finally
-        {
-            Console.SetError(originalError);
-        }
-#pragma warning restore TUnit0055
+        var (exitCode, _, stderr) = await OdyCli.InvokeAsync(verbose ? [.. args, "--verbose"] : args);
 
-        await Assert.That(processStderr.ToString().Contains("changed 1 integration(s)", StringComparison.Ordinal)).IsEqualTo(verbose);
+        await Assert.That(exitCode).IsEqualTo(ExitCodes.Success);
+        await Assert.That(stderr.Contains("changed 1 integration(s)", StringComparison.Ordinal)).IsEqualTo(verbose)
+            .Because("the handler's \"changed\" line is Information");
     }
 
     [Test]

@@ -33,7 +33,7 @@ internal static class SkillsInstallCommand
             var force = parseResult.GetValue(forceOption);
 
             var skillsRoot = Path.Combine(invocation.RepositoryRoot, ".agents", "skills");
-            using var loggerFactory = host.CreateLoggerFactory(parseResult);
+            using var loggerFactory = invocation.CreateLoggerFactory();
             var handler = new SkillsInstallCommandHandler(loggerFactory.CreateLogger<SkillsInstallCommandHandler>());
             return await handler
                 .RunAsync(skillsRoot, force, invocation.Context, cancellationToken)

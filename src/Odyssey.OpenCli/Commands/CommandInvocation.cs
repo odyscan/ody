@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Odyssey.OpenCli.Logging;
 using Odyssey.Abstractions.Discovery;
 using Odyssey.OpenCli.Output;
 
@@ -12,6 +14,7 @@ internal sealed class CommandInvocation(
     string repositoryRoot,
     DiscoveryFilter filter,
     OutputContext context,
+    RunLog log,
     Func<ServiceProvider> buildServices) : IAsyncDisposable
 {
     private ServiceProvider? _services;
@@ -23,6 +26,9 @@ internal sealed class CommandInvocation(
     public DiscoveryFilter Filter { get; } = filter;
 
     public OutputContext Context { get; } = context;
+
+    /// <summary>Logging to this run's log, for work done without the service provider.</summary>
+    public ILoggerFactory CreateLoggerFactory() => LoggerFactory.Create(logging => logging.AddOpenCliLog(log));
 
     public IServiceProvider Services => _services ??= buildServices();
 

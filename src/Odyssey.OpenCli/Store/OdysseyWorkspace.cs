@@ -10,6 +10,8 @@ internal sealed class OdysseyWorkspace
 
     public const string DatabaseFileName = "ody.db";
 
+    private const string GitignoreFileName = ".gitignore";
+
     /// <summary>
     /// Creates a workspace rooted at <paramref name="repositoryRoot"/>, absolute or relative, which need not
     /// exist yet.
@@ -40,7 +42,16 @@ internal sealed class OdysseyWorkspace
     public bool Exists => Directory.Exists(WorkspaceDirectory);
 
     /// <summary>
-    /// Creates <see cref="WorkspaceDirectory"/> if missing. The store creates the database on first open.
+    /// Creates <see cref="WorkspaceDirectory"/> and its <c>.gitignore</c> if missing, so the database and the logs
+    /// stay out of git. The store creates the database on first open.
     /// </summary>
-    public void EnsureCreated() => Directory.CreateDirectory(WorkspaceDirectory);
+    public void EnsureCreated()
+    {
+        Directory.CreateDirectory(WorkspaceDirectory);
+        var gitignore = Path.Combine(WorkspaceDirectory, GitignoreFileName);
+        if (!File.Exists(gitignore))
+        {
+            File.WriteAllText(gitignore, "*" + Environment.NewLine);
+        }
+    }
 }

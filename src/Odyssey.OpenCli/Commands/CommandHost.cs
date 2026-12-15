@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions.Discovery;
 using Odyssey.OpenCli.Output;
 using Odyssey.ConsoleUi.Discovery;
+using Odyssey.OpenCli.Logging;
 
 namespace Odyssey.OpenCli.Commands;
 
@@ -66,10 +67,6 @@ internal sealed class CommandHost
         return parseResult.GetValue(_globalOptions.Verbose);
     }
 
-    /// <summary>Logging for a command's work before or without its service provider.</summary>
-    public ILoggerFactory CreateLoggerFactory(ParseResult parseResult) =>
-        LoggerFactory.Create(logging => logging.AddOpenCliConsole(Verbose(parseResult)));
-
     /// <summary>
     /// Sets <paramref name="command"/>'s action. A workspace command gets a <c>--path</c> option and the full
     /// provider; any other gets the engines-only provider. <paramref name="label"/> is the words a user types to
@@ -99,12 +96,14 @@ internal sealed class CommandHost
         {
             var context = CreateContext(parseResult);
             var repositoryRoot = string.Empty;
+            using var log = new RunLog(
+                () => RunLogFolder.For(repositoryRoot), label, Verbose(parseResult), context.Error, TimeProvider.System);
             var filter = DiscoveryFilter.None;
             string problem;
 
             if (pathOption is not null)
             {
-                using var loggerFactory = CreateLoggerFactory(parseResult);
+                using var loggerFactory = LoggerFactory.Create(logging => logging.AddOpenCliLog(log));
                 if (!WorkspacePathResolver.TryResolve(
                         label, parseResult.GetValue(pathOption),
                         loggerFactory.CreateLogger(typeof(WorkspacePathResolver)), out repositoryRoot, out problem))
@@ -118,17 +117,32 @@ internal sealed class CommandHost
                 return context.Fail(label, ExitCodes.InvalidUsage, problem);
             }
 
-            var verbose = Verbose(parseResult);
-            await using var invocation = new CommandInvocation(
-                repositoryRoot,
-                filter,
-                context,
-                () => workspace
-                    ? OpenCliHostFactory.Build(repositoryRoot, verbose, credentialHosts?.Invoke(parseResult))
-                    : OpenCliHostFactory.BuildEngines(verbose));
+            int exitCode;
+            await using (var invocation = new CommandInvocation(
+                             repositoryRoot,
+                             filter,
+                             context,
+                             log,
+                             () => workspace
+                                 ? OpenCliHostFactory.Build(repositoryRoot, log, credentialHosts?.Invoke(parseResult))
+                                 : OpenCliHostFactory.BuildEngines(log)))
+            {
+                exitCode = await run(invocation, parseResult, cancellationToken).ConfigureAwait(false);
+            }
 
-            return await run(invocation, parseResult, cancellationToken).ConfigureAwait(false);
+            WriteClosingLine(log, context.Error);
+            return exitCode;
         });
+    }
+
+    /// <summary>After the services are disposed, so the count holds every line the run logged.</summary>
+    private static void WriteClosingLine(RunLog log, TextWriter error)
+    {
+        log.Dispose();
+        if (log.ClosingLine() is { Length: > 0 } line)
+        {
+            error.WriteLine(line);
+        }
     }
 
     private OutputContext CreateContext(ParseResult parseResult) =>

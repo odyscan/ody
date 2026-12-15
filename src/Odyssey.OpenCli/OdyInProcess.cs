@@ -4,7 +4,7 @@ namespace Odyssey.OpenCli;
 
 /// <summary>
 /// Runs an <c>ody</c> command line in-process, as the binary would, with the caller's changes to the services
-/// each command builds. For tools that drive ody over recorded HTTP. Logs still go to the process's stderr.
+/// each command builds. For tools that drive ody over recorded HTTP.
 /// </summary>
 public static class OdyInProcess
 {

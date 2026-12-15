@@ -2,13 +2,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.OpenCli.Commands;
+using Odyssey.OpenCli.Logging;
 using Odyssey.OpenCli.Store;
 
 namespace Odyssey.OpenCli;
 
 /// <summary>The composition root: builds the service provider for one <c>ody</c> command.</summary>
 /// <remarks>
-/// One provider per command, because <c>--path</c> and <c>--verbose</c> are known only after parsing.
+/// One provider per command, because <c>--path</c> and the run's log are known only after parsing.
 /// The REPL builds one for each line it runs.
 /// </remarks>
 internal static class OpenCliHostFactory
@@ -33,7 +34,7 @@ internal static class OpenCliHostFactory
     /// engines' fail-closed empty default does not win.
     /// </summary>
     public static ServiceProvider Build(
-        string repositoryRoot, bool verbose = false, IReadOnlyList<string>? allowedCredentialHosts = null)
+        string repositoryRoot, RunLog? log = null, IReadOnlyList<string>? allowedCredentialHosts = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(repositoryRoot);
 
@@ -41,7 +42,7 @@ internal static class OpenCliHostFactory
             .AddSingleton(sp => CredentialHostAllowlistSource.Compose(
                 allowedCredentialHosts,
                 sp.GetService<ILoggerFactory>()?.CreateLogger(typeof(CredentialHostAllowlist))))
-            .AddOpenCliEngines(verbose)
+            .AddOpenCliEngines(log)
             .AddOpenCliStore(repositoryRoot)
             .AddOpenCliWorkspaceCommands()
             .AddOpenCliRegistryCommands();
@@ -53,10 +54,10 @@ internal static class OpenCliHostFactory
     /// Builds the provider for the registry-only commands (<c>search</c>, <c>details</c>). Workspace handlers
     /// are left out, since their dependencies are not wired here.
     /// </summary>
-    public static ServiceProvider BuildEngines(bool verbose = false)
+    public static ServiceProvider BuildEngines(RunLog? log = null)
     {
         var services = new ServiceCollection()
-            .AddOpenCliEngines(verbose)
+            .AddOpenCliEngines(log)
             .AddOpenCliRegistryCommands();
         HostConfigurationHook?.Invoke(services);
         return services.BuildServiceProvider();

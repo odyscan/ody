@@ -1,23 +1,25 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Odyssey.OpenCli.Logging;
 
 namespace Odyssey.OpenCli.Tests;
 
 public sealed class OpenCliLoggingTests
 {
     [Test]
-    public async Task Logging_NotVerbose_FiltersOnlyTheConsole()
+    public async Task Logging_NotVerbose_OtherProvidersGetInformation()
     {
         var recorded = new RecordingLoggerProvider();
         OpenCliHostFactory.HostConfigurationHook = services => services.AddLogging(b => b.AddProvider(recorded));
         try
         {
-            await using var provider = OpenCliHostFactory.BuildEngines(verbose: false);
+            using var log = new RunLog(() => RunLogFolder.UserDirectory, "probe", verbose: false, TextWriter.Null, TimeProvider.System);
+            await using var provider = OpenCliHostFactory.BuildEngines(log);
 
             provider.GetRequiredService<ILoggerFactory>().CreateLogger("probe").LogInformation("hello");
 
             await Assert.That(recorded.Messages).Contains("hello")
-                .Because("--verbose only affects the console; other providers, the log exporter included, get Information");
+                .Because("the log exporter gets what the log file gets");
         }
         finally
         {

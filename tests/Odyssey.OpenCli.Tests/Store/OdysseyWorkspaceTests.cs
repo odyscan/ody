@@ -72,6 +72,30 @@ public sealed class OdysseyWorkspaceTests : IDisposable
     }
 
     [Test]
+    public async Task EnsureCreated_KeepsTheWorkspaceOutOfGit()
+    {
+        var workspace = new OdysseyWorkspace(_repoRoot);
+
+        workspace.EnsureCreated();
+
+        await Assert.That(File.ReadAllText(Path.Combine(workspace.WorkspaceDirectory, ".gitignore")).Trim())
+            .IsEqualTo("*");
+    }
+
+    [Test]
+    public async Task EnsureCreated_ExistingGitignore_IsLeftAsTheUserMadeIt()
+    {
+        var workspace = new OdysseyWorkspace(_repoRoot);
+        Directory.CreateDirectory(workspace.WorkspaceDirectory);
+        var gitignore = Path.Combine(workspace.WorkspaceDirectory, ".gitignore");
+        File.WriteAllText(gitignore, "logs/");
+
+        workspace.EnsureCreated();
+
+        await Assert.That(File.ReadAllText(gitignore)).IsEqualTo("logs/");
+    }
+
+    [Test]
     public async Task EnsureCreated_IsIdempotent()
     {
         var workspace = new OdysseyWorkspace(_repoRoot);
