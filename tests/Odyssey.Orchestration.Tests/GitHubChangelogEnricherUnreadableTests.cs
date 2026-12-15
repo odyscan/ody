@@ -11,7 +11,7 @@ public sealed class GitHubChangelogEnricherUnreadableTests
     /// entry, so nothing else would catch a wrong one.
     /// </summary>
     [Test]
-    public async Task EnrichVersionAsync_FetchedButUnreadable_WarnsNamingTheFileVersionAndLength()
+    public async Task EnrichVersionAsync_FetchedButUnreadable_LogsTheFileVersionAndLength()
     {
         var (enricher, handler, logger) = CreateEnricherWithLogger();
         handler.AddResponse("CHANGELOG.txt", HeaderlessChangelog);
@@ -19,7 +19,7 @@ public sealed class GitHubChangelogEnricherUnreadableTests
         var result = await enricher.EnrichVersionAsync(MakeSource(), "12.0.0", null, CancellationToken.None);
 
         await Assert.That(result).IsNull();
-        var warning = logger.Warnings.SingleOrDefault();
+        var warning = logger.Debugs.SingleOrDefault();
         await Assert.That(warning).IsNotNull();
         await Assert.That(warning!).Contains("CHANGELOG.txt")
             .Because("the fake ignores case, so the spelling it answers is the first one tried: upper case");
@@ -34,7 +34,7 @@ public sealed class GitHubChangelogEnricherUnreadableTests
     [Test]
     [Arguments("## Release 2.0.0")]
     [Arguments("## Release 2.0")]
-    public async Task EnrichVersionAsync_VersionHeaderInAnUnreadableDialect_Warns(string heading)
+    public async Task EnrichVersionAsync_VersionHeaderInAnUnreadableDialect_LogsIt(string heading)
     {
         var (enricher, handler, logger) = CreateEnricherWithLogger();
         handler.AddResponse(
@@ -44,7 +44,7 @@ public sealed class GitHubChangelogEnricherUnreadableTests
         var result = await enricher.EnrichVersionAsync(MakeSource(), "2.0.0", null, CancellationToken.None);
 
         await Assert.That(result).IsNull();
-        await Assert.That(logger.Warnings.SingleOrDefault()).IsNotNull()
+        await Assert.That(logger.Debugs.SingleOrDefault()).IsNotNull()
             .And.Contains("found no section for version 2.0.0");
     }
 
@@ -53,7 +53,7 @@ public sealed class GitHubChangelogEnricherUnreadableTests
     /// too, naming the version.
     /// </summary>
     [Test]
-    public async Task EnrichVersionAsync_ReadableChangelogMissingThisVersion_WarnsNamingTheVersion()
+    public async Task EnrichVersionAsync_ReadableChangelogMissingThisVersion_LogsTheVersion()
     {
         var (enricher, handler, logger) = CreateEnricherWithLogger();
         handler.AddResponse("CHANGELOG.md", BuildChangelog("1.0.0", "- Initial release"));
@@ -61,7 +61,7 @@ public sealed class GitHubChangelogEnricherUnreadableTests
         var result = await enricher.EnrichVersionAsync(MakeSource(), "7.7.7", null, CancellationToken.None);
 
         await Assert.That(result).IsNull();
-        await Assert.That(logger.Warnings.SingleOrDefault()).IsNotNull().And.Contains("7.7.7");
+        await Assert.That(logger.Debugs.SingleOrDefault()).IsNotNull().And.Contains("7.7.7");
     }
 
     /// <summary>Some hosts sample logs and read traces, so the ending must be on both.</summary>
@@ -94,7 +94,7 @@ public sealed class GitHubChangelogEnricherUnreadableTests
 
     /// <summary>Not deduplicated on purpose: thirty-one misses are thirty-one facts.</summary>
     [Test]
-    public async Task EnrichVersionAsync_TwoUnreadableVersions_WarnsForEach()
+    public async Task EnrichVersionAsync_TwoUnreadableVersions_LogsEach()
     {
         var (enricher, handler, logger) = CreateEnricherWithLogger();
         handler.AddResponse("/CHANGELOG.md", HeaderlessChangelog);
@@ -102,11 +102,11 @@ public sealed class GitHubChangelogEnricherUnreadableTests
         await enricher.EnrichVersionAsync(MakeSource(), "1.0.0", null, CancellationToken.None);
         await enricher.EnrichVersionAsync(MakeSource(), "2.0.0", null, CancellationToken.None);
 
-        await Assert.That(logger.Warnings.Count()).IsEqualTo(2);
+        await Assert.That(logger.Debugs.Count()).IsEqualTo(2);
     }
 
     [Test]
-    public async Task EnrichVersionAsync_LoneNumberHeadingsWithoutThisVersion_WarnsAsAnOrdinaryAbsence()
+    public async Task EnrichVersionAsync_LoneNumberHeadingsWithoutThisVersion_LogsAnOrdinaryAbsence()
     {
         var (enricher, handler, logger) = CreateEnricherWithLogger();
         handler.AddResponse("CHANGELOG.md", "# Changelog\n\n## 13\n- Change A\n\n## 12\n- Change B\n");
@@ -114,7 +114,7 @@ public sealed class GitHubChangelogEnricherUnreadableTests
         var result = await enricher.EnrichVersionAsync(MakeSource(), "9.0.0", null, CancellationToken.None);
 
         await Assert.That(result).IsNull();
-        await Assert.That(logger.Warnings.SingleOrDefault()).IsNotNull().And.Contains("has no section for 9.0.0")
+        await Assert.That(logger.Debugs.SingleOrDefault()).IsNotNull().And.Contains("has no section for 9.0.0")
             .Because("a file whose headings name only other versions, lone numbers among them, has a real gap, not a misread");
     }
 }

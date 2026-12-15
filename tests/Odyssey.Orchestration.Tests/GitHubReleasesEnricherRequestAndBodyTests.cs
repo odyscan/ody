@@ -28,7 +28,7 @@ public sealed class GitHubReleasesEnricherRequestAndBodyTests
     [Arguments("&#160;")]
     [Arguments("&#8203;")]
     [Arguments("​ ‌‍\n﻿")]
-    public async Task EnrichVersionAsync_ReleaseWithBlankBody_ReturnsNullAndWarns(string body)
+    public async Task EnrichVersionAsync_ReleaseWithBlankBody_ReturnsNullAndLogsIt(string body)
     {
         var (enricher, handler, logger) = CreateEnricherWithLogger();
         handler.AddResponse(ListUrl, JsonSerializer.Serialize(new[] { MakeRelease("1.0.0", body: body) }));
@@ -36,7 +36,7 @@ public sealed class GitHubReleasesEnricherRequestAndBodyTests
         var result = await enricher.EnrichVersionAsync(MakeSource(), "1.0.0", null, CancellationToken.None);
 
         await Assert.That(result).IsNull();
-        await Assert.That(logger.Warnings.SingleOrDefault()).IsNotNull().And.Contains("1.0.0");
+        await Assert.That(ReleaseMisses(logger).SingleOrDefault()).IsNotNull().And.Contains("1.0.0");
     }
 
     [Test]

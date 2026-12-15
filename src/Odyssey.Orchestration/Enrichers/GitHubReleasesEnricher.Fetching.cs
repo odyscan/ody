@@ -26,7 +26,7 @@ internal sealed partial class GitHubReleasesEnricher
                 var fetched = await FetchReleaseListAsync(owner, repo, credential, token);
                 if (fetched is { Published.Length: 0 })
                 {
-                    logger.LogWarning(
+                    logger.LogInformation(
                         "GitHub Releases at {Url} lists no releases, so no version gets release notes from it.",
                         ReleasesPageUrl(owner, repo));
                 }

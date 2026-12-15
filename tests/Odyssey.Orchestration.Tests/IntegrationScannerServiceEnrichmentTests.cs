@@ -209,7 +209,7 @@ public sealed class IntegrationScannerServiceEnrichmentTests
 
         _ = await scanner.ScanAsync(TwoVersionScanWith(enricher), CancellationToken.None);
 
-        await Assert.That(logger.Warnings.Any(w => w.Contains("retrying once"))).IsTrue();
+        await Assert.That(logger.Infos.Any(w => w.Contains("retrying once"))).IsTrue();
         await Assert.That(logger.Warnings.Any(w => w.Contains("failed on 2 versions"))).IsTrue()
             .Because("the user was told a retry was coming, so they must also be told how it ended");
     }
@@ -253,7 +253,7 @@ public sealed class IntegrationScannerServiceEnrichmentTests
         var result = await scanner.ScanAsync(ThreeVersionScanWith(enricher), CancellationToken.None);
 
         await Assert.That(result.Versions.All(v => v.Enrichments.Count == 1)).IsTrue();
-        await Assert.That(logger.Warnings.Count(w => w.Contains("retrying once"))).IsEqualTo(1)
+        await Assert.That(logger.Infos.Count(w => w.Contains("retrying once"))).IsEqualTo(1)
             .Because("a source that fails then recovers is never parked, so the message could repeat for every version");
     }
 

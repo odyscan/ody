@@ -95,9 +95,9 @@ internal sealed partial class GitHubChangelogEnricher(
                 activity?.SetTag(
                     EnrichmentEnding.SpanTagName, (unreadable ? EnrichmentEnding.Unreadable : EnrichmentEnding.Absent).SpanTag);
                 if (unreadable)
-                    WarnUnreadable(changelog.Url, changelog.Length, normalizedVersion);
+                    LogUnreadable(changelog.Url, changelog.Length, normalizedVersion);
                 else
-                    logger.LogWarning("Changelog {Url} has no section for {Version}.", changelog.Url.ToCredentialSafeUrl(), normalizedVersion);
+                    logger.LogDebug("Changelog {Url} has no section for {Version}.", changelog.Url.ToCredentialSafeUrl(), normalizedVersion);
                 return null;
             }
 
@@ -151,9 +151,9 @@ internal sealed partial class GitHubChangelogEnricher(
                 }
 
                 if (hit is null && namesOneFile)
-                    logger.LogWarning("Changelog {Url} was not found.", fileUrl.ToCredentialSafeUrl());
+                    logger.LogInformation("Changelog {Url} was not found.", fileUrl.ToCredentialSafeUrl());
                 else if (hit is null)
-                    logger.LogWarning("GitHub repository {Owner}/{Repo} has no changelog at any path this enricher checks.", owner, repo);
+                    logger.LogInformation("GitHub repository {Owner}/{Repo} has no changelog at any path this enricher checks.", owner, repo);
 
                 var parsed = hit is { } found ? Parse(found.Url, found.Content) : null;
                 return (parsed, parsed is null || IsCacheable(parsed));
@@ -184,8 +184,8 @@ internal sealed partial class GitHubChangelogEnricher(
     }
 
     /// <summary>Content arrived but no section for this version could be read from it.</summary>
-    private void WarnUnreadable(string url, int length, string version) =>
-        logger.LogWarning(
+    private void LogUnreadable(string url, int length, string version) =>
+        logger.LogDebug(
             "Fetched changelog {Url} ({Length} characters) but found no section for version "
             + "{Version}; this source gives that version no notes.",
             url.ToCredentialSafeUrl(), length, version);

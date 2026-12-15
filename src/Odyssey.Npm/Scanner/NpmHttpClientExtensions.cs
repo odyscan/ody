@@ -36,7 +36,7 @@ internal static class NpmHttpClientExtensions
                                            && ex.IsFailureNotCancellation(cancellationToken))
                 {
                     var wait = GetRetryDelay(response: null, attempt, options.RetryDelayBaseMs, TimeProvider.System);
-                    logger.LogWarning(
+                    logger.LogInformation(
                         "npm registry request to '{Url}' failed ({Reason}). Retrying in {DelayMs}ms (attempt {Attempt}/{MaxAttempts}).",
                         logUrl, ex.Message, wait.TotalMilliseconds, attempt + 1, options.MaxRetryAttempts);
                     await Task.Delay(wait, cancellationToken);
@@ -48,7 +48,7 @@ internal static class NpmHttpClientExtensions
                     return response;
 
                 var delay = GetRetryDelay(response, attempt, options.RetryDelayBaseMs, TimeProvider.System);
-                logger.LogWarning(
+                logger.LogInformation(
                     "npm registry returned {StatusCode} for '{Url}'. Retrying in {DelayMs}ms (attempt {Attempt}/{MaxAttempts}).",
                     (int)response.StatusCode, logUrl, delay.TotalMilliseconds, attempt + 1, options.MaxRetryAttempts);
                 response.Dispose();
