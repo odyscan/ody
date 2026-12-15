@@ -142,6 +142,25 @@ public sealed class RunLogTests : IDisposable
     }
 
     [Test]
+    public async Task Log_PrunesOnlyItsOwnFiles()
+    {
+        Directory.CreateDirectory(LogDirectory);
+        var foreign = Path.Combine(LogDirectory, "build.log");
+        File.WriteAllText(foreign, "not ody's");
+        File.SetLastWriteTimeUtc(foreign, Now.AddDays(-1).UtcDateTime);
+
+        for (var run = 0; run < RunLog.KeptFiles + 1; run++)
+        {
+            var log = Create(now: Now.AddMinutes(run));
+            log.CreateLogger("Odyssey.Probe").LogInformation("run {Run}", run);
+            log.Dispose();
+        }
+
+        await Assert.That(File.Exists(foreign)).IsTrue()
+            .Because("a cloned repository can point .ody/logs at any folder, so only ody's own file names are pruned");
+    }
+
+    [Test]
     public async Task Log_SameSecondTwice_WritesTwoFiles()
     {
         var first = Create();

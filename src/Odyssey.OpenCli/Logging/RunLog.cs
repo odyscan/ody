@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 
 namespace Odyssey.OpenCli.Logging;
@@ -8,7 +9,7 @@ namespace Odyssey.OpenCli.Logging;
 /// It counts warnings and errors for the closing line. A warning already logged in this run drops to Debug.
 /// The folder is read at the first line, since <c>discover</c> creates the workspace mid-run.
 /// </summary>
-internal sealed class RunLog(Func<string> directory, string command, bool verbose, TextWriter stderr, TimeProvider clock)
+internal sealed partial class RunLog(Func<string> directory, string command, bool verbose, TextWriter stderr, TimeProvider clock)
     : ILoggerProvider
 {
     public const int KeptFiles = 10;
@@ -124,10 +125,14 @@ internal sealed class RunLog(Func<string> directory, string command, bool verbos
         return path;
     }
 
-    /// <summary>Leaves room for this run's file among the <see cref="KeptFiles"/> newest.</summary>
+    /// <summary>
+    /// Leaves room for this run's file among the <see cref="KeptFiles"/> newest. A cloned repository can point
+    /// <c>.ody/logs</c> anywhere, so only regular files named the way ody names its logs are deleted.
+    /// </summary>
     private static void Prune(string folder)
     {
         var stale = new DirectoryInfo(folder).GetFiles("*" + Extension)
+            .Where(f => f.LinkTarget is null && OwnFileName().IsMatch(f.Name))
             .OrderByDescending(f => f.LastWriteTimeUtc)
             .Skip(KeptFiles - 1);
         foreach (var file in stale)
@@ -157,6 +162,9 @@ internal sealed class RunLog(Func<string> directory, string command, bool verbos
         var relative = Path.GetRelativePath(Environment.CurrentDirectory, path);
         return relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative) ? path : relative;
     }
+
+    [GeneratedRegex(@"^[a-z]+(-[a-z]+)*-\d{8}-\d{6}(-\d+)?\.log$", RegexOptions.CultureInvariant)]
+    private static partial Regex OwnFileName();
 
     private static string Plural(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
 }
