@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Odyssey.OpenCli.Logging;
 using Odyssey.Orchestration.Discovery.Services;
 using Odyssey.Orchestration.Scanning;
 using Odyssey.Reporting.Generators;
@@ -8,8 +9,11 @@ namespace Odyssey.OpenCli.Tests;
 
 public sealed class OpenCliServiceCollectionExtensionsTests
 {
-    private static ServiceProvider BuildProvider(bool verbose = false) =>
-        new ServiceCollection().AddOpenCliEngines(verbose).BuildServiceProvider();
+    private static ServiceProvider BuildProvider(RunLog? log = null) =>
+        new ServiceCollection().AddOpenCliEngines(log).BuildServiceProvider();
+
+    private static RunLog Log(bool verbose) =>
+        new(() => RunLogFolder.UserDirectory, "probe", verbose, TextWriter.Null, TimeProvider.System);
 
     [Test]
     public async Task AddOpenCliEngines_RegistersIntegrationScanner()
@@ -36,23 +40,25 @@ public sealed class OpenCliServiceCollectionExtensionsTests
     }
 
     [Test]
-    public async Task AddOpenCliEngines_Default_StopsAtWarning()
+    public async Task AddOpenCliEngines_Default_LogsFromInformation()
     {
-        await using var provider = BuildProvider();
+        using var log = Log(verbose: false);
+        await using var provider = BuildProvider(log);
 
         var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("Odyssey.Test");
 
-        await Assert.That(logger.IsEnabled(LogLevel.Information)).IsFalse();
-        await Assert.That(logger.IsEnabled(LogLevel.Warning)).IsTrue();
+        await Assert.That(logger.IsEnabled(LogLevel.Debug)).IsFalse();
+        await Assert.That(logger.IsEnabled(LogLevel.Information)).IsTrue();
     }
 
     [Test]
-    public async Task AddOpenCliEngines_Verbose_RestoresInformation()
+    public async Task AddOpenCliEngines_Verbose_LogsFromDebug()
     {
-        await using var provider = BuildProvider(verbose: true);
+        using var log = Log(verbose: true);
+        await using var provider = BuildProvider(log);
 
         var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("Odyssey.Test");
 
-        await Assert.That(logger.IsEnabled(LogLevel.Information)).IsTrue();
+        await Assert.That(logger.IsEnabled(LogLevel.Debug)).IsTrue();
     }
 }

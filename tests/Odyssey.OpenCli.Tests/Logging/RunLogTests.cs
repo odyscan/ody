@@ -1,0 +1,167 @@
+using Microsoft.Extensions.Logging;
+using Odyssey.OpenCli.Logging;
+using Odyssey.Tests.Common;
+
+namespace Odyssey.OpenCli.Tests.Logging;
+
+public sealed class RunLogTests : IDisposable
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 15, 10, 15, 0, TimeSpan.Zero);
+
+    private readonly TempRepo _temp = new();
+    private readonly StringWriter _stderr = new();
+
+    private string LogDirectory => Path.Combine(_temp.Root, "logs");
+
+    public void Dispose() => _temp.Dispose();
+
+    private RunLog Create(bool verbose = false, DateTimeOffset? now = null) =>
+        new(() => LogDirectory, "report list", verbose, _stderr, new FakeTimeProvider(now ?? Now));
+
+    private static string ReadLog(RunLog log)
+    {
+        log.Dispose();
+        return File.ReadAllText(log.FilePath!);
+    }
+
+    [Test]
+    public async Task Log_Default_WritesInformationToTheFileAndNothingToStderr()
+    {
+        var log = Create();
+        var logger = log.CreateLogger("Odyssey.Probe");
+
+        logger.LogInformation("found notes");
+        logger.LogDebug("asked the source");
+
+        var text = ReadLog(log);
+        await Assert.That(text).Contains("found notes");
+        await Assert.That(text).DoesNotContain("asked the source");
+        await Assert.That(_stderr.ToString()).IsEmpty();
+    }
+
+    [Test]
+    public async Task Log_Verbose_WritesDebugToTheFileAndStderr()
+    {
+        var log = Create(verbose: true);
+
+        log.CreateLogger("Odyssey.Probe").LogDebug("asked the source");
+
+        await Assert.That(ReadLog(log)).Contains("asked the source");
+        await Assert.That(_stderr.ToString()).Contains("asked the source");
+    }
+
+    [Test]
+    public async Task Log_NamesTheFileAfterTheCommandAndTheTime()
+    {
+        var log = Create();
+
+        log.CreateLogger("Odyssey.Probe").LogInformation("hello");
+        log.Dispose();
+
+        await Assert.That(Path.GetFileName(log.FilePath)).IsEqualTo($"report-list-{Now.ToLocalTime():yyyyMMdd-HHmmss}.log");
+    }
+
+    [Test]
+    public async Task Log_NothingLogged_CreatesNoFile()
+    {
+        var log = Create();
+
+        log.CreateLogger("Odyssey.Probe").LogDebug("below the level");
+        log.Dispose();
+
+        await Assert.That(log.FilePath).IsNull();
+        await Assert.That(Directory.Exists(LogDirectory)).IsFalse();
+    }
+
+    [Test]
+    public async Task Log_SameWarningTwice_CountsAndShowsItOnce()
+    {
+        var log = Create();
+        var logger = log.CreateLogger("Odyssey.Probe");
+
+        logger.LogWarning("Not sending the credential to '{Host}'.", "feed.corp");
+        logger.LogWarning("Not sending the credential to '{Host}'.", "feed.corp");
+        logger.LogWarning("Not sending the credential to '{Host}'.", "other.corp");
+
+        var text = ReadLog(log);
+        await Assert.That(log.Warnings).IsEqualTo(2);
+        await Assert.That(text.Split("feed.corp").Length - 1).IsEqualTo(1)
+            .Because("a warning is a fact about a source, worth saying once per run");
+    }
+
+    [Test]
+    public async Task ClosingLine_NoWarnings_IsEmpty()
+    {
+        var log = Create();
+
+        log.CreateLogger("Odyssey.Probe").LogInformation("hello");
+        log.Dispose();
+
+        await Assert.That(log.ClosingLine()).IsEmpty();
+    }
+
+    [Test]
+    public async Task ClosingLine_WarningsAndErrors_CountsThemAndPointsToTheFile()
+    {
+        var log = Create();
+        var logger = log.CreateLogger("Odyssey.Probe");
+
+        logger.LogWarning("first");
+        logger.LogWarning("second");
+        logger.LogError("broke");
+        log.Dispose();
+
+        await Assert.That(log.ClosingLine()).IsEqualTo($"1 error, 2 warnings → {log.DisplayPath}");
+    }
+
+    [Test]
+    public async Task ClosingLine_OneWarning_IsSingular()
+    {
+        var log = Create();
+
+        log.CreateLogger("Odyssey.Probe").LogWarning("first");
+        log.Dispose();
+
+        await Assert.That(log.ClosingLine()).StartsWith("1 warning →");
+    }
+
+    [Test]
+    public async Task Log_KeepsTheLastTenFiles()
+    {
+        for (var run = 0; run < RunLog.KeptFiles + 2; run++)
+        {
+            var log = Create(now: Now.AddMinutes(run));
+            log.CreateLogger("Odyssey.Probe").LogInformation("run {Run}", run);
+            log.Dispose();
+            File.SetLastWriteTimeUtc(log.FilePath!, Now.AddMinutes(run).UtcDateTime);
+        }
+
+        var kept = Directory.GetFiles(LogDirectory).Select(Path.GetFileName).Order().ToList();
+        await Assert.That(kept.Count).IsEqualTo(RunLog.KeptFiles);
+        await Assert.That(kept[0]).IsEqualTo($"report-list-{Now.AddMinutes(2).ToLocalTime():yyyyMMdd-HHmmss}.log");
+    }
+
+    [Test]
+    public async Task Log_SameSecondTwice_WritesTwoFiles()
+    {
+        var first = Create();
+        first.CreateLogger("Odyssey.Probe").LogInformation("one");
+        var second = Create();
+        second.CreateLogger("Odyssey.Probe").LogInformation("two");
+        first.Dispose();
+        second.Dispose();
+
+        await Assert.That(second.FilePath).IsNotEqualTo(first.FilePath);
+        await Assert.That(File.ReadAllText(second.FilePath!)).Contains("two");
+    }
+
+    [Test]
+    public async Task Log_Exception_WritesItUnderTheLine()
+    {
+        var log = Create();
+
+        log.CreateLogger("Odyssey.Probe").LogWarning(new InvalidOperationException("boom"), "failed");
+
+        await Assert.That(ReadLog(log)).Contains("System.InvalidOperationException: boom");
+    }
+}

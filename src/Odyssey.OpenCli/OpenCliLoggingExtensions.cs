@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Console;
 using Odyssey.ConsoleUi.Telemetry;
+using Odyssey.OpenCli.Logging;
 
 namespace Odyssey.OpenCli;
 
@@ -9,14 +9,13 @@ internal static class OpenCliLoggingExtensions
     extension(ILoggingBuilder logging)
     {
         /// <summary>
-        /// The CLI's console logging: from <see cref="LogLevel.Information"/> under <c>--verbose</c>, otherwise
-        /// from <see cref="LogLevel.Warning"/>, every line on stderr so stdout stays clean for piped and JSON
-        /// output. Log export is not affected.
+        /// The CLI's logging: the run's log file, and stderr under <c>--verbose</c>. stdout stays clean for piped
+        /// and JSON output. Log export gets the same level.
         /// </summary>
-        public ILoggingBuilder AddOpenCliConsole(bool verbose) =>
+        public ILoggingBuilder AddOpenCliLog(RunLog log) =>
             logging
-                .AddFilter<ConsoleLoggerProvider>(null, verbose ? LogLevel.Information : LogLevel.Warning)
-                .AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace)
+                .SetMinimumLevel(log.MinimumLevel)
+                .AddProvider(log)
                 .AddCliLogExport();
     }
 }

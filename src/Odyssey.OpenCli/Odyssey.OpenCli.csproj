@@ -23,7 +23,6 @@
     <PackageReference Include="System.CommandLine" />
     <PackageReference Include="Microsoft.Data.Sqlite" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Console" />
     <PackageReference Include="PrettyPrompt" />
     <PackageReference Include="Spectre.Console" />
   </ItemGroup>

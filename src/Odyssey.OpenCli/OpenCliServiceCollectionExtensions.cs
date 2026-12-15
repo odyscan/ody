@@ -1,5 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
+using Odyssey.OpenCli.Logging;
 using Odyssey.Abstractions.Security.NetworkTrust;
 using Odyssey.Abstractions.Advisories;
 using Odyssey.OpenCli.Advisories;
@@ -23,19 +23,23 @@ internal static class OpenCliServiceCollectionExtensions
 
     extension(IServiceCollection services)
     {
-        /// <summary>Registers logging and the scan, discovery and reporting engines.</summary>
-        /// <param name="verbose">
-        /// When <c>true</c>, the console shows engine logs from <see cref="LogLevel.Information"/>, otherwise from
-        /// <see cref="LogLevel.Warning"/>. Log export is not affected.
-        /// </param>
-        public IServiceCollection AddOpenCliEngines(
-            bool verbose = false)
+        /// <summary>
+        /// Registers logging to <paramref name="log"/> and the scan, discovery and reporting engines. Without a
+        /// log, nothing is logged, as a test wants.
+        /// </summary>
+        public IServiceCollection AddOpenCliEngines(RunLog? log = null)
         {
             ArgumentNullException.ThrowIfNull(services);
 
             services.AddTenancy(Tenancy.SingleTenant);
 
-            services.AddLogging(logging => logging.AddOpenCliConsole(verbose));
+            services.AddLogging(logging =>
+            {
+                if (log is not null)
+                {
+                    logging.AddOpenCliLog(log);
+                }
+            });
 
             services.AddIntegrationScanner();
             services.AddIntegrationDiscovery();
