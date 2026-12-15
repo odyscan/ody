@@ -14,7 +14,7 @@ To report a vulnerability, see [SECURITY.md](https://github.com/odyscan/ody/blob
 - **Makes outbound HTTPS requests** to package registries, to release-note and changelog sources,
   and to the OSV advisory database.
 - **Writes** to `.ody/` inside that repository, to `.agents/skills/` when you run `ody skills install`,
-  and to `~/.ody/trusted-hosts` when you run `ody trust`.
+  to `~/.ody/trusted-hosts` when you run `ody trust`, and run logs to `~/.ody/logs/` outside a repository.
 
 ## What `ody` does not do
 

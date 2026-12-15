@@ -22,8 +22,12 @@ Bare `ody` opens the interactive shell. See [the quickstart](quickstart.md#use-t
 |---|---|
 | `--json` | Print one line of JSON on stdout instead of text. |
 | `--json-pretty` | Print indented JSON. Implies `--json`. |
-| `-v`, `--verbose` | Print detailed logs on stderr. |
+| `-v`, `--verbose` | Log in more detail, and print the log on stderr too. |
 | `-h`, `-?`, `--help` | Show help. |
+
+Each run writes its log to `.ody/logs/<command>-<date>-<time>.log`, or to `~/.ody/logs/` outside a
+repository. ody keeps the last 10. When a run logs a warning or an error, its last line on stderr says how many
+and where the log is: `3 warnings → .ody/logs/scan-20261215-101500.log`.
 
 ## Options for choosing integrations
 
