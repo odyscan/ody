@@ -17,6 +17,10 @@ internal static class GitHubReleasesEnricherSetup
         string? packageId = null) =>
         new(ScanSourceType.GitHubReleases, url, credential ?? AuthCredential.None, packageId);
 
+    /// <summary>The Debug lines that say why a version got no release notes.</summary>
+    internal static IEnumerable<string> ReleaseMisses(CapturingLogger logger) =>
+        logger.Debugs.Where(line => line.StartsWith("GitHub Releases at", StringComparison.Ordinal));
+
     internal static (GitHubReleasesEnricher Enricher, FakeHttpMessageHandler Handler) CreateEnricher()
     {
         var (enricher, handler, _) = CreateEnricherWithLogger();

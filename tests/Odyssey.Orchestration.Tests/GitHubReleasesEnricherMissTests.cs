@@ -9,7 +9,7 @@ public sealed class GitHubReleasesEnricherMissTests
     /// per version.
     /// </summary>
     [Test]
-    public async Task EnrichVersionAsync_RepoPublishesNoReleases_WarnsOncePerReleaseList()
+    public async Task EnrichVersionAsync_RepoPublishesNoReleases_LogsOncePerReleaseList()
     {
         var (enricher, handler, logger) = CreateEnricherWithLogger();
         handler.AddResponse(ListUrl, "[]");
@@ -17,12 +17,12 @@ public sealed class GitHubReleasesEnricherMissTests
         await enricher.EnrichVersionAsync(MakeSource(), "1.0.0", null, CancellationToken.None);
         await enricher.EnrichVersionAsync(MakeSource(), "2.0.0", null, CancellationToken.None);
 
-        await Assert.That(logger.Warnings.SingleOrDefault()).IsNotNull().And.Contains("owner/repo");
+        await Assert.That(logger.Infos.SingleOrDefault()).IsNotNull().And.Contains("owner/repo");
     }
 
     /// <summary>Releases exist but none reads as a version: a tag convention this enricher cannot read yet.</summary>
     [Test]
-    public async Task EnrichVersionAsync_NoReleaseTagReadsAsAVersion_WarnsNamingTheRepoAndVersion()
+    public async Task EnrichVersionAsync_NoReleaseTagReadsAsAVersion_LogsTheRepoAndVersion()
     {
         var (enricher, handler, logger) = CreateEnricherWithLogger();
         handler.AddResponse(ListUrl, MakeReleaseListJson("nightly", "release-2024-01"));
@@ -30,7 +30,7 @@ public sealed class GitHubReleasesEnricherMissTests
         var result = await enricher.EnrichVersionAsync(MakeSource(), "13.0.1", null, CancellationToken.None);
 
         await Assert.That(result).IsNull();
-        var warning = logger.Warnings.SingleOrDefault();
+        var warning = ReleaseMisses(logger).SingleOrDefault();
         await Assert.That(warning).IsNotNull();
         await Assert.That(warning!).Contains("13.0.1");
         await Assert.That(warning).Contains("owner/repo");
@@ -41,7 +41,7 @@ public sealed class GitHubReleasesEnricherMissTests
     /// lost one.
     /// </summary>
     [Test]
-    public async Task EnrichVersionAsync_OtherVersionsTaggedButNotThisOne_WarnsNamingTheVersion()
+    public async Task EnrichVersionAsync_OtherVersionsTaggedButNotThisOne_LogsTheVersion()
     {
         var (enricher, handler, logger) = CreateEnricherWithLogger();
         handler.AddResponse(ListUrl, MakeReleaseListJson("13.0.4"));
@@ -49,12 +49,12 @@ public sealed class GitHubReleasesEnricherMissTests
         var result = await enricher.EnrichVersionAsync(MakeSource(), "9.9.9", null, CancellationToken.None);
 
         await Assert.That(result).IsNull();
-        await Assert.That(logger.Warnings.SingleOrDefault()).IsNotNull().And.Contains("9.9.9");
+        await Assert.That(ReleaseMisses(logger).SingleOrDefault()).IsNotNull().And.Contains("9.9.9");
     }
 
     /// <summary>Each version is its own fact, so each one that misses says so.</summary>
     [Test]
-    public async Task EnrichVersionAsync_TwoVersionsMiss_WarnsForEach()
+    public async Task EnrichVersionAsync_TwoVersionsMiss_LogsEach()
     {
         var (enricher, handler, logger) = CreateEnricherWithLogger();
         handler.AddResponse(ListUrl, MakeReleaseListJson("release-2024-01"));
@@ -63,7 +63,7 @@ public sealed class GitHubReleasesEnricherMissTests
         await enricher.EnrichVersionAsync(source, "1.0.0", null, CancellationToken.None);
         await enricher.EnrichVersionAsync(source, "2.0.0", null, CancellationToken.None);
 
-        await Assert.That(logger.Warnings.Count()).IsEqualTo(2);
+        await Assert.That(ReleaseMisses(logger).Count()).IsEqualTo(2);
     }
 
     /// <summary>Some hosts sample logs and read traces, so the ending must be on both.</summary>

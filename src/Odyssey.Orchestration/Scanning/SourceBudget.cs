@@ -47,9 +47,12 @@ internal sealed class SourceBudget(TimeProvider clock, ILogger logger)
         {
             if (_parked.TryAdd(key, EnrichmentEnding.RateLimited))
             {
-                logger.LogWarning(
-                    "Enricher for {SourceType} at {SourceUrl} is unavailable until {RetryAfter:u} ({Reason}). This scan skips it for the rest of its versions. Later scans retry recent versions whose notes are missing or weak.",
+                logger.LogDebug(
+                    "Enricher for {SourceType} at {SourceUrl} is unavailable until {RetryAfter:u} ({Reason}).",
                     source.Type.Word, source.SafeUrl, failure.RetryAfter, failure.Message);
+                logger.LogWarning(
+                    "{SourceType} at {Host} is rate-limited until {RetryAfter:u}. This scan skips it for the rest of its versions. Later scans retry recent versions whose notes are missing or weak.",
+                    source.Type.Word, HostOf(source), failure.RetryAfter);
             }
 
             return false;
@@ -57,7 +60,7 @@ internal sealed class SourceBudget(TimeProvider clock, ILogger logger)
 
         if (_retryAnnounced.TryAdd(key, 0))
         {
-            logger.LogWarning(
+            logger.LogInformation(
                 "Enricher for {SourceType} at {SourceUrl} hit a temporary error; retrying once ({Reason}).",
                 source.Type.Word, source.SafeUrl, failure.Message);
         }
@@ -86,12 +89,16 @@ internal sealed class SourceBudget(TimeProvider clock, ILogger logger)
         }
         else
         {
-            logger.LogWarning(
+            logger.LogInformation(
                 failure,
                 "Enricher for {SourceType} at {SourceUrl} failed; this version keeps the notes it has.",
                 source.Type.Word, source.SafeUrl);
         }
     }
+
+    /// <summary>A rate limit is the host's, so its warning names the host and reads the same for every repository.</summary>
+    private static string HostOf(ConfiguredSource source) =>
+        Uri.TryCreate(source.Url, UriKind.Absolute, out var url) ? url.Host : source.SafeUrl;
 
     /// <summary>
     /// What counts as one source: type and URL, since one host reached as two source types is two budgets.

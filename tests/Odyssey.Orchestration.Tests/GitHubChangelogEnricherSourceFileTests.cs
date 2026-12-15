@@ -35,7 +35,7 @@ public sealed class GitHubChangelogEnricherSourceFileTests
 
         await Assert.That(result).IsNull();
         await Assert.That(handler.SentRequests.Select(r => r.RequestUri!.AbsoluteUri)).IsEquivalentTo([raw]);
-        await Assert.That(logger.Warnings.Any(w => w.Contains(raw) && !w.Contains("any path"))).IsTrue();
+        await Assert.That(logger.Infos.Any(w => w.Contains(raw) && !w.Contains("any path"))).IsTrue();
     }
 
     [Test]

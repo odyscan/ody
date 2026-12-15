@@ -14,7 +14,7 @@ public sealed class GitHubChangelogEnricherCandidateTests
     /// per version.
     /// </summary>
     [Test]
-    public async Task EnrichVersionAsync_NoCandidateFile_WarnsOncePerRepository()
+    public async Task EnrichVersionAsync_NoCandidateFile_LogsOncePerRepository()
     {
         var (enricher, _, logger) = CreateEnricherWithLogger();
 
@@ -22,7 +22,7 @@ public sealed class GitHubChangelogEnricherCandidateTests
         await enricher.EnrichVersionAsync(MakeSource(), "2.0.0", null, CancellationToken.None);
 
         await Assert.That(first).IsNull();
-        await Assert.That(logger.Warnings.SingleOrDefault()).IsNotNull().And.Contains("owner/repo");
+        await Assert.That(logger.Infos.SingleOrDefault()).IsNotNull().And.Contains("owner/repo");
     }
 
     /// <summary>A 200 with an empty body is not a hit, so a stub file does not stop the candidates behind it.</summary>

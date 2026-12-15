@@ -118,8 +118,8 @@ internal sealed partial class GitHubReleasesEnricher(
     }
 
     /// <summary>
-    /// Tags why no notes were found, and warns. Releases whose tags read as no version mean a tag style
-    /// this enricher does not know yet.
+    /// Tags why no notes were found, and logs it at Debug: the scan summary counts these per reason. Releases
+    /// whose tags read as no version mean a tag style this enricher does not know yet.
     /// </summary>
     private void ReportMiss(
         Activity? activity, ReleaseList releases, bool releaseFound, string owner, string repo, string version)
@@ -132,13 +132,13 @@ internal sealed partial class GitHubReleasesEnricher(
 
         if (ending == EnrichmentEnding.Unreadable)
         {
-            logger.LogWarning(
+            logger.LogDebug(
                 "GitHub Releases at {Url} lists {Count} release(s), but no tag looks like a version (for example '{SampleTag}'), so none matches {Version}. This enricher does not know the repository's tag style.",
                 ReleasesPageUrl(owner, repo), releases.Published.Length, releases.Published[0].TagName, version);
         }
         else if (ending == EnrichmentEnding.Absent)
         {
-            logger.LogWarning(
+            logger.LogDebug(
                 "GitHub Releases at {Url} has no release notes for {Version}.",
                 ReleasesPageUrl(owner, repo), version);
         }
