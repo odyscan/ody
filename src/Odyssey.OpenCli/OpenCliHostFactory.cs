@@ -16,8 +16,9 @@ internal static class OpenCliHostFactory
     private static readonly AsyncLocal<Action<IServiceCollection>?> _hostConfigurationHook = new();
 
     /// <summary>
-    /// Test-only hook applied to every host before it is built; the E2E suite swaps in fake registries here.
-    /// Static because argv cannot carry a delegate; async-local so a parallel test's hosts don't run it.
+    /// Applied to every host before it is built: <see cref="OdyInProcess"/> and the tests swap services here.
+    /// Static because argv cannot carry a delegate; async-local, so it stays on the flow that set it and leaves
+    /// with the async method that set it.
     /// </summary>
     internal static Action<IServiceCollection>? HostConfigurationHook
     {
