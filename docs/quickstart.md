@@ -32,7 +32,8 @@ Every new integration is tracked. To choose which ones to track, run `ody manage
 in [the interactive shell](#use-the-interactive-shell), or use `ody untrack` (see [commands](commands.md#track--untrack)).
 
 The first run creates `.ody/` in the repository root. Everything ody knows about the repository lives in
-`.ody/ody.db`. Add `.ody/` to your `.gitignore`: the store belongs to your machine, not to the repository.
+`.ody/ody.db`. ody puts a `.gitignore` in `.ody/`, so git leaves it out: the store belongs to your machine, not
+to the repository.
 
 ## Scan
 
@@ -42,7 +43,7 @@ ody scan
 
 `ody scan` asks the package registries for new versions of each tracked integration. For each upgrade it
 finds, it gathers the release notes, changelog entries and security advisories, and writes a change report.
-Add `--verbose` to see each request in detail.
+The log goes to `.ody/logs/`. Add `--verbose` to see each request in detail.
 
 ![ody scan checks three integrations, finds new versions of each and writes three reports](assets/ody-scan.png)
 

@@ -46,12 +46,14 @@ advisory. `--all` shows them.
 | Path | What it holds |
 |---|---|
 | `.ody/ody.db` in the repository | The integrations, their versions and the change reports. A SQLite database. |
+| `.ody/logs/` in the repository | The logs of the last 10 runs. |
+| `~/.ody/logs/` | The logs of the last 10 runs outside a repository: `search`, `details`, `trust` and the shell. |
 | `~/.ody/trusted-hosts` | The hosts you trusted with `ody trust`. One per line. |
 | `~/.ody/bin/ody` | The binary, when you used an install script. |
 | `.agents/skills/` in the repository | The guides `ody skills install` writes. |
 
-Add `.ody/` to the repository's `.gitignore`. The store holds your machine's view of the repository, and a
-fresh clone builds its own with `ody discover`.
+ody writes a `.gitignore` into `.ody/` that leaves the whole folder out of git. The store holds your machine's
+view of the repository, and a fresh clone builds its own with `ody discover`.
 
 A new ody version may change the store's layout. When it does, ody starts the store over: your tracking
 choices are kept, and the next `ody discover` and `ody scan` fill in the rest.

@@ -140,6 +140,7 @@ mise uninstall --all github:odyscan/ody    # then remove it from your global mis
 Then, if you want, delete:
 
 - `~/.ody/trusted-hosts`, the hosts you trusted with `ody trust`.
+- `~/.ody/logs/`, the logs of runs outside a repository.
 - The `.ody/` folder in each repository you scanned.
 
 Next: [Quickstart](quickstart.md).

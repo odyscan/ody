@@ -6,6 +6,16 @@ below, so add each change under Unreleased as it lands.
 
 ## [Unreleased]
 
+### Changed
+
+- The console shows progress and results, not logs. Each run writes its log to `.ody/logs/` (outside a
+  repository, `~/.ody/logs/`) and keeps the last 10. A run that logged a warning or an error ends with one line
+  that points to the file. `--verbose` still prints the log on stderr.
+- A version without release notes no longer logs a warning. The scan summary counts those versions by reason
+  and names the packages with the most.
+- A warning is logged once per run: the same rate limit or refused credential is not repeated per package.
+- ody writes a `.gitignore` into `.ody/`, so git leaves the folder out.
+
 ## [0.1.1] - 2026-12-11
 
 ### Security
