@@ -70,6 +70,7 @@ internal static class ScanTextWriter
         WriteTransitive(console, outcome.Transitive);
         WriteCredentialDenials(console, outcome.CredentialDenials, counts.CredentialDenied);
         WriteParkedSources(console, outcome.ParkedSources);
+        WriteNotesGaps(console, outcome.NotesGaps);
 
         var notesRecovered = outcome.Results.Sum(r => r.NotesRecovered);
         if (notesRecovered > 0)
@@ -97,6 +98,20 @@ internal static class ScanTextWriter
             {
                 console.WriteLine($"    fix: {source.Remedy}");
             }
+        }
+    }
+
+    private static void WriteNotesGaps(IAnsiConsole console, IReadOnlyList<NotesGap> gaps)
+    {
+        foreach (var gap in gaps)
+        {
+            string[] named =
+            [
+                .. gap.Largest.Select(p => $"{p.Identifier} {p.Versions}"),
+                .. gap.OtherPackages > 0 ? [$"and {gap.OtherPackages} more"] : Array.Empty<string>(),
+            ];
+            WritePlain(console, $"{gap.Versions} version(s) without notes: {gap.Reason}");
+            WritePlain(console, $"    most in: {string.Join(", ", named)}");
         }
     }
 

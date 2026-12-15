@@ -52,6 +52,15 @@ internal sealed class CapturingScanProgressReporter : IScanProgressReporter
         return Task.CompletedTask;
     }
 
+    public IReadOnlyDictionary<string, int> VersionsWithoutNotes { get; private set; } = new Dictionary<string, int>();
+
+    public Task ReportVersionsWithoutNotesAsync(
+        Guid integrationId, IReadOnlyDictionary<string, int> countsByReason, CancellationToken ct = default)
+    {
+        VersionsWithoutNotes = countsByReason;
+        return Task.CompletedTask;
+    }
+
     public int NotesRecovered { get; private set; }
 
     public int NotesUpgraded { get; private set; }

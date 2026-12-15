@@ -106,6 +106,24 @@ public sealed class ScanPipelineTests
     }
 
     [Test]
+    public async Task ExecuteScan_VersionsWithoutNotes_ReportsTheirCountPerReason()
+    {
+        var store = new InMemoryScanStore { Target = Target([Source()]) };
+        var scanner = FakeIntegrationScanner.Returning(
+            Delta("2.0.0") with { NoNotesReason = "no source configured" },
+            Delta("3.0.0") with { NoNotesReason = "no source configured" },
+            Delta("4.0.0"));
+        var reporter = Substitute.For<IScanProgressReporter>();
+
+        await CreatePipeline(store, scanner).ExecuteScanAsync(store.Target.Id, reporter);
+
+        await reporter.Received(1).ReportVersionsWithoutNotesAsync(
+            store.Target.Id,
+            Arg.Is<IReadOnlyDictionary<string, int>>(counts => counts.Count == 1 && counts["no source configured"] == 2),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
     public async Task ExecuteScan_WithNoNewVersions_MarksSuccessAndWritesWithoutTransitions()
     {
         var source = Source();
