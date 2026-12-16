@@ -7,14 +7,6 @@ using Odyssey.Reporting.Digest;
 
 namespace Odyssey.OpenCli.Commands.Report;
 
-/// <summary>What each report in the envelope carries beside its row.</summary>
-internal enum ReportBody
-{
-    None,
-    Markdown,
-    Digest,
-}
-
 /// <summary>The JSON envelope every change-report command writes, so their shapes can't drift apart.</summary>
 internal static class ReportEnvelopeJsonWriter
 {
