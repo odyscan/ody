@@ -190,6 +190,37 @@ public sealed class RunLogTests : IDisposable
     }
 
     [Test]
+    public async Task Log_FolderCannotBeMade_SaysSoOnceAndCarriesOn()
+    {
+        var blocker = Path.Combine(_temp.Root, "blocker");
+        File.WriteAllText(blocker, "a file where the folder should be");
+        var log = new RunLog(
+            () => Path.Combine(blocker, "logs"), "scan", verbose: false, _stderr, new FakeTimeProvider(Now));
+        var logger = log.CreateLogger("Odyssey.Probe");
+
+        logger.LogWarning("first");
+        logger.LogWarning("second");
+        log.Dispose();
+
+        await Assert.That(_stderr.ToString().Split("could not be written").Length - 1).IsEqualTo(1)
+            .Because("without the notice a user follows no arrow and wonders where the log went");
+        await Assert.That(log.FilePath).IsNull();
+        await Assert.That(log.ClosingLine()).IsEqualTo("2 warnings");
+    }
+
+    [Test]
+    public async Task Log_AfterDispose_OpensNoFile()
+    {
+        var log = Create();
+
+        log.Dispose();
+        log.CreateLogger("Odyssey.Probe").LogWarning("late");
+
+        await Assert.That(log.FilePath).IsNull();
+        await Assert.That(Directory.Exists(LogDirectory)).IsFalse();
+    }
+
+    [Test]
     public async Task Log_Exception_WritesItUnderTheLine()
     {
         var log = Create();
