@@ -3,7 +3,7 @@ namespace Odyssey.Orchestration.Scanning.Probers;
 public sealed class EnrichmentProberOptions
 {
     /// <summary>Wall-clock budget for all probes together.</summary>
-    internal int TotalTimeoutMs { get; set; } = 5_000;
+    public int TotalTimeoutMs { get; set; } = 5_000;
 
     /// <summary>Timeout for one probe request; just under the total, so one slow host cannot use it all.</summary>
     public int PerProbeTimeoutMs { get; set; } = 4_000;
