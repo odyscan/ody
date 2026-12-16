@@ -89,7 +89,10 @@ internal static class MarkdownReportFormatter
     {
         string[] leftOut =
         [
-            .. digest.MoreChanges > 0 ? [Plural(digest.MoreChanges, "change")] : Array.Empty<string>(),
+            .. digest.MoreBreakingChanges > 0 ? [Plural(digest.MoreBreakingChanges, "breaking change")] : Array.Empty<string>(),
+            .. digest.MoreChanges > digest.MoreBreakingChanges
+                ? [Plural(digest.MoreChanges - digest.MoreBreakingChanges, "other change")]
+                : Array.Empty<string>(),
             .. digest.NewFeatures > 0 ? [Plural(digest.NewFeatures, "new feature")] : Array.Empty<string>(),
             .. digest.MigrationSteps > 0 ? [Plural(digest.MigrationSteps, "migration step")] : Array.Empty<string>(),
         ];
