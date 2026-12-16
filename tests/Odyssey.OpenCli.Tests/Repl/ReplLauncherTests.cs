@@ -11,7 +11,7 @@ public sealed class ReplLauncherTests
         var stdout = new StringWriter();
         var stderr = new StringWriter();
 
-        var exitCode = await CliBootstrapper.BuildRootCommand()
+        var exitCode = await CliBootstrapper.BuildRootCommand(TestLogFolder.Path)
             .Parse([])
             .InvokeAsync(new InvocationConfiguration { Output = stdout, Error = stderr });
 
@@ -27,7 +27,7 @@ public sealed class ReplLauncherTests
         var launcher = new FakeReplLauncher();
         var stdout = new StringWriter();
 
-        var exitCode = await CliBootstrapper.BuildRootCommand(launcher)
+        var exitCode = await CliBootstrapper.BuildRootCommand(launcher, TestLogFolder.Path)
             .Parse([])
             .InvokeAsync(new InvocationConfiguration { Output = stdout, Error = new StringWriter() });
 
@@ -41,7 +41,7 @@ public sealed class ReplLauncherTests
         var launcher = new FakeReplLauncher();
         var stdout = new StringWriter();
 
-        var exitCode = await CliBootstrapper.BuildRootCommand(launcher)
+        var exitCode = await CliBootstrapper.BuildRootCommand(launcher, TestLogFolder.Path)
             .Parse(["--json"])
             .InvokeAsync(new InvocationConfiguration { Output = stdout, Error = new StringWriter() });
 
@@ -55,7 +55,7 @@ public sealed class ReplLauncherTests
     {
         var launcher = new FakeReplLauncher();
 
-        await CliBootstrapper.BuildRootCommand(launcher)
+        await CliBootstrapper.BuildRootCommand(launcher, TestLogFolder.Path)
             .Parse(["--verbose"])
             .InvokeAsync(new InvocationConfiguration { Output = new StringWriter(), Error = new StringWriter() });
 

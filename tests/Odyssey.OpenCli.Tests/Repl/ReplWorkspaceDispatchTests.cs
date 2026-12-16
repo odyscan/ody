@@ -26,7 +26,7 @@ public sealed class ReplWorkspaceDispatchTests : IDisposable
         var (console, _) = ReplTestHarness.CreateConsole();
         var input = new FakeReplInputSource("discover", "exit");
         var state = new ReplSessionState(repo);
-        var root = CliBootstrapper.BuildRootCommand();
+        var root = CliBootstrapper.BuildRootCommand(TestLogFolder.Path);
 
         var exitCode = await ReplSession.RunAsync(
             input,
@@ -55,7 +55,7 @@ public sealed class ReplWorkspaceDispatchTests : IDisposable
         var (console, _) = ReplTestHarness.CreateConsole();
         var input = new FakeReplInputSource($"cd {second}", "discover", "exit");
         var state = new ReplSessionState(first);
-        var root = CliBootstrapper.BuildRootCommand();
+        var root = CliBootstrapper.BuildRootCommand(TestLogFolder.Path);
 
         var exitCode = await ReplSession.RunAsync(
             input,
@@ -80,7 +80,7 @@ public sealed class ReplWorkspaceDispatchTests : IDisposable
         var input = new FakeReplInputSource("search npm lodash --take 0", "exit");
 
         await ReplSession.RunAsync(
-            input, new ReplSessionContext(console, error, ReplTestHarness.Config(CliBootstrapper.BuildRootCommand()),
+            input, new ReplSessionContext(console, error, ReplTestHarness.Config(CliBootstrapper.BuildRootCommand(TestLogFolder.Path)),
             new ReplSessionState(repo)), CancellationToken.None);
 
         await Assert.That(error.ToString().TrimEnd()).IsEqualTo("ody search npm: --take must be greater than zero.")

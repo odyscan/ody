@@ -15,11 +15,14 @@ internal sealed class CommandHost
 {
     private readonly GlobalOptions _globalOptions = new();
     private readonly bool _interactive;
+    private readonly string _userLogDirectory;
 
+    /// <param name="userLogDirectory">Where a run outside a workspace writes its log.</param>
     /// <param name="verbose">Makes <c>--verbose</c> the default: <c>ody --verbose</c> reaches each REPL line.</param>
     /// <param name="interactive">The REPL's tree: every command may use colour and prompt.</param>
-    public CommandHost(bool verbose = false, bool interactive = false)
+    public CommandHost(string userLogDirectory, bool verbose = false, bool interactive = false)
     {
+        _userLogDirectory = userLogDirectory;
         _interactive = interactive;
         if (verbose)
         {
@@ -97,7 +100,7 @@ internal sealed class CommandHost
             var context = CreateContext(parseResult);
             var repositoryRoot = string.Empty;
             var log = new RunLog(
-                () => RunLogFolder.For(repositoryRoot), label, Verbose(parseResult), context.Error, TimeProvider.System);
+                () => RunLogFolder.For(repositoryRoot, _userLogDirectory), label, Verbose(parseResult), context.Error, TimeProvider.System);
             try
             {
                 var filter = DiscoveryFilter.None;

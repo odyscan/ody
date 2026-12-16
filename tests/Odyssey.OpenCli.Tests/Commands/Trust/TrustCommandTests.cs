@@ -24,7 +24,7 @@ public sealed class TrustCommandTests : IDisposable
     {
         var stdout = new StringWriter();
         var stderr = new StringWriter();
-        var host = new CommandHost();
+        var host = new CommandHost(TestLogFolder.Path);
         var root = new RootCommand("test");
         host.AddGlobalOptions(root);
         root.Subcommands.Add(TrustCommand.Create(host, _home));

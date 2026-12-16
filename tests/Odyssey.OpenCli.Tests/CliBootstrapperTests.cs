@@ -11,7 +11,7 @@ public sealed class CliBootstrapperTests
     {
         var stdout = new StringWriter();
         var stderr = new StringWriter();
-        var exitCode = CliBootstrapper.BuildRootCommand()
+        var exitCode = CliBootstrapper.BuildRootCommand(TestLogFolder.Path)
             .Parse(args)
             .Invoke(new InvocationConfiguration { Output = stdout, Error = stderr });
         return (exitCode, stdout.ToString(), stderr.ToString());
@@ -78,7 +78,7 @@ public sealed class CliBootstrapperTests
     [Test]
     public async Task BuildRootCommand_VerboseFlag_IsRecognisedOnRootAndSubcommand()
     {
-        var root = CliBootstrapper.BuildRootCommand();
+        var root = CliBootstrapper.BuildRootCommand(TestLogFolder.Path);
         var config = ReplParser.CreateConfiguration();
 
         var bare = root.Parse(["--verbose"], config);
@@ -98,7 +98,7 @@ public sealed class CliBootstrapperTests
     [Test]
     public async Task BuildRootCommand_VerboseSession_DefaultsVerboseOnEveryCommand()
     {
-        var root = CliBootstrapper.BuildRootCommand(replLauncher: null, verbose: true);
+        var root = CliBootstrapper.BuildRootCommand(replLauncher: null, TestLogFolder.Path, verbose: true);
         var config = ReplParser.CreateConfiguration();
 
         var nested = root.Parse(["scan"], config);

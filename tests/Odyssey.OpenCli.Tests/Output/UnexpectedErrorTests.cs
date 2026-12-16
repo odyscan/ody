@@ -64,7 +64,7 @@ public sealed class UnexpectedErrorTests
 
     private static RootCommand ThrowingRoot(bool writeFirst)
     {
-        var root = CliBootstrapper.BuildRootCommand();
+        var root = CliBootstrapper.BuildRootCommand(TestLogFolder.Path);
         var boom = new Command("boom") { new Argument<string[]>("rest") { Arity = ArgumentArity.ZeroOrMore } };
         boom.SetAction(int (parseResult) =>
         {
