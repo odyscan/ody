@@ -1,5 +1,7 @@
+using Odyssey.Abstractions.Advisories;
 using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.OpenCli.Output;
+using Odyssey.OpenCli.Store;
 using Spectre.Console;
 using Odyssey.NuGet;
 
@@ -9,6 +11,67 @@ namespace Odyssey.OpenCli.Commands.Scan;
 internal static class ScanTextWriter
 {
     private const int MaxListedIdentifiers = 3;
+
+    /// <summary>Rows in the table, so the summary stays under 40 lines whatever the number of packages.</summary>
+    public const int MaxRows = 15;
+
+    /// <summary>
+    /// Lists the integrations that need action, worst first: a failed scan, an advisory, a known breaking change or a
+    /// removed version. The rest are counted, since a major bump alone grades High and would fill the table.
+    /// </summary>
+    private static void WriteTable(OutputContext context, IAnsiConsole console, ScanOutcome outcome)
+    {
+        var reports = outcome.OpenReports
+            .Where(r => r.IntegrationId is not null && !r.IsSuppressed)
+            .ToLookup(r => r.IntegrationId!.Value);
+        var actionable = outcome.OrderedResults
+            .Where(result => NeedsAction(result, reports[result.Entry.Id]))
+            .OrderByDescending(result => result.IsFailed)
+            .ThenByDescending(result => reports[result.Entry.Id].Select(r => r.Content.Report.Severity).DefaultIfEmpty().Max())
+            .ToList();
+
+        if (actionable.Count > 0)
+        {
+            var table = context.NewTable("Ecosystem", "Name", "Current", "Status", "Versions", "Reports");
+            foreach (var result in actionable.Take(MaxRows))
+            {
+                table.AddEscapedRow(
+                    result.Entry.Ecosystem,
+                    result.Entry.Identifier,
+                    string.IsNullOrEmpty(result.Entry.ResolvedVersion) ? "-" : result.Entry.ResolvedVersion,
+                    result.StatusWord,
+                    result.VersionsFound.ToString(),
+                    result.ReportsCreated.ToString());
+            }
+
+            console.Write(table);
+        }
+
+        if (actionable.Count > MaxRows)
+        {
+            console.WriteLine($"and {actionable.Count - MaxRows} more that need action: ody report list");
+        }
+
+        var rest = outcome.Results.Except(actionable).ToList();
+        var upgrades = rest.Count(result => reports[result.Entry.Id].Any(r => !r.IsCurrentVersionReport));
+        if (upgrades > 0)
+        {
+            console.WriteLine(
+                $"{upgrades} other {(upgrades == 1 ? "upgrade" : "upgrades")} with no known breaking change: ody report list");
+        }
+
+        if (rest.Count > upgrades)
+        {
+            console.WriteLine($"{rest.Count - upgrades} up to date");
+        }
+    }
+
+    private static bool NeedsAction(ScanIntegrationResult result, IEnumerable<ChangeReportRecord> reports) =>
+        result.IsFailed
+        || result.Vulnerable > 0
+        || reports.Any(r => r.CarriesAdvisory
+            || r.Content.Report.Metadata.BreakingChanges.Length > 0
+            || RegistryStandingGrade.Band(r.Content.Standing) == ReportBand.Critical);
 
     public static void Write(OutputContext context, ScanOutcome outcome)
     {
@@ -31,20 +94,7 @@ internal static class ScanTextWriter
             return;
         }
 
-        var table = context.NewTable("Ecosystem", "Name", "Current", "Status", "Versions", "Reports");
-
-        foreach (var result in outcome.OrderedResults)
-        {
-            table.AddEscapedRow(
-                result.Entry.Ecosystem,
-                result.Entry.Identifier,
-                string.IsNullOrEmpty(result.Entry.ResolvedVersion) ? "-" : result.Entry.ResolvedVersion,
-                result.StatusWord,
-                result.VersionsFound.ToString(),
-                result.ReportsCreated.ToString());
-        }
-
-        console.Write(table);
+        WriteTable(context, console, outcome);
 
         var counts = ScanSummaryCounts.From(outcome.Results);
         console.WriteLine($"Total: {counts.Scanned} scanned, {counts.WithNewVersions} with new versions, {counts.TotalReports} report(s), {outcome.PrunedReports} pruned, {counts.Failed} failed");

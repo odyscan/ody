@@ -77,6 +77,11 @@ First, `scan` looks up the release-note and changelog sources of each integratio
 at once, and prints `ody scan: finding changelog sources [23/144]` as each lookup ends. A first scan of a large project
 spends most of its time here. A lookup that fails is retried on the next scan.
 
+The summary table lists the integrations that need action, worst first: a failed scan, a security
+advisory, a known breaking change, or a version its registry removed. The rest are counted: the other
+upgrades, and the integrations already up to date. `ody report list` shows every open report, and
+`scan --json` lists every integration.
+
 - `--no-enrichment` skips looking online for missing release-note and changelog sources, and skips the
   security advisory checks, for direct and transitive packages. Release-note sources found earlier are still
   used. Leave it off when you need advisories.

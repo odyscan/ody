@@ -23,7 +23,8 @@ internal sealed class ScanCommandHandler(
     TransitivePackageStore transitivePackages,
     TransitiveReportPass transitivePass,
     IEnumerable<IEcosystemDiscoverer> ecosystemDiscoverers,
-    TrackedIntegrationScan trackedScan)
+    TrackedIntegrationScan trackedScan,
+    ChangeReportStore changeReports)
 {
     public async Task<int> RunAsync(
         bool noEnrichment,
@@ -114,7 +115,9 @@ internal sealed class ScanCommandHandler(
             transitiveWritten ? transitiveResult : TransitiveScanResult.None,
             transitivePass.NoLockFile(tracked.Select(e => e.Ecosystem), inventory.LockedEcosystems));
 
-        WriteResult(context, ToScanOutcome(scanned, transitiveSummary));
+        var (_, openReports) = await steps.TryStoreBeforeResultAsync(
+            workspace, "read open reports", changeReports.ListAsync, cancellationToken).ConfigureAwait(false);
+        WriteResult(context, ToScanOutcome(scanned, transitiveSummary) with { OpenReports = openReports ?? [] });
         var counts = ScanSummaryCounts.From(scanned.Results);
         ScanProgressLines.Done(
             context.Error,
