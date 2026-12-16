@@ -4,15 +4,6 @@ using Odyssey.Reporting.Models;
 
 namespace Odyssey.Reporting.Digest;
 
-/// <summary>One version a digest reads, with its notes best first and why it has none.</summary>
-public sealed record DigestVersion(string Version, IReadOnlyList<string> Notes, string NoNotesReason);
-
-/// <summary>One change and the version that brought it.</summary>
-public sealed record DigestEntry(string Version, string Text);
-
-/// <summary>How many versions have no notes for one reason.</summary>
-public sealed record NotesGapCount(string Reason, int Versions);
-
 /// <summary>
 /// What matters in a change report, small enough to read in one screen: every advisory, then breaking changes,
 /// deprecations and compatibility notes newest version first, while they fit; counts for the rest. Each surface
