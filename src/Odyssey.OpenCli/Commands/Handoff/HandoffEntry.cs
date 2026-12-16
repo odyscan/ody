@@ -26,26 +26,27 @@ internal sealed class HandoffEntry
 
     public ChangeReportRecord Report { get; }
 
-    /// <summary><c>ecosystem:name</c>, as <c>report show</c> takes it.</summary>
-    public string Package => $"{Report.Ecosystem}:{Report.Identifier}";
-
-    public string ShowCommand => $"ody report show {Package}";
+    public string ShowCommand => $"ody report show {Report.Package}";
 
     public int BreakingChanges => _digest.BreakingChanges.Count + _digest.MoreBreakingChanges;
 
-    /// <summary>The versions that brought the breaking changes the digest shows, newest first.</summary>
-    public IReadOnlyList<string> BreakingVersions =>
-        [.. _digest.BreakingChanges.Select(e => e.Version).Distinct(StringComparer.Ordinal)];
+    /// <summary>The versions that brought a breaking change, newest first.</summary>
+    public IReadOnlyList<string> BreakingVersions => _digest.BreakingVersions;
 
     public int Deprecations => _digest.Deprecations.Count + _digest.MoreDeprecations;
 
     public int CompatibilityNotes => _digest.CompatibilityNotes.Count + _digest.MoreCompatibilityNotes;
 
     /// <summary>
-    /// An upgrade with no advisory and no breaking change, which may shrink to a name in the index's last line.
+    /// An upgrade with no finding and no breaking change, which may shrink to a name in the index's last line.
     /// A report on the current version is a finding of its own, so it keeps its entry.
     /// </summary>
-    public bool CanShrink => !Report.CarriesAdvisory && BreakingChanges == 0 && !Report.IsCurrentVersionReport;
+    public bool CanShrink =>
+        BreakingChanges == 0
+        && !Report.CarriesAdvisory
+        && !Report.CarriesStanding
+        && !Report.CarriesDeprecation
+        && !Report.IsCurrentVersionReport;
 
     public static string Band(SecurityAdvisory advisory) => CvssSeverity.NormalizeBand(advisory.Severity);
 
@@ -88,8 +89,7 @@ internal sealed class HandoffEntry
     private string NewestBreakingVersions()
     {
         var versions = BreakingVersions;
-        var more = versions.Count > VersionsShown || _digest.MoreBreakingChanges > 0;
-        return string.Join(", ", versions.Take(VersionsShown)) + (more ? ", …" : "");
+        return string.Join(", ", versions.Take(VersionsShown)) + (versions.Count > VersionsShown ? ", …" : "");
     }
 
     private string? Advisories()

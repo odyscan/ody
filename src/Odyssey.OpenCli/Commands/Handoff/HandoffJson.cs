@@ -42,7 +42,7 @@ internal static class HandoffJson
         envelope["more"] = new JsonObject
         {
             ["count"] = document.Shrunk.Count,
-            ["packages"] = new JsonArray([.. document.Shrunk.Select(e => (JsonNode)e.Package)]),
+            ["packages"] = new JsonArray([.. document.Shrunk.Select(e => (JsonNode)e.Report.Package)]),
         };
         envelope["summary"] = new JsonObject
         {
