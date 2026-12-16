@@ -42,7 +42,7 @@ internal static class ReportEnvelopeJsonWriter
                     item["markdown"] = report.ToMarkdown();
                     break;
                 case ReportBody.Digest:
-                    item["digest"] = Digest(report.Digest());
+                    item["digest"] = DigestJson(report.Digest());
                     break;
             }
             items.Add(item);
@@ -76,7 +76,7 @@ internal static class ReportEnvelopeJsonWriter
         output.Flush();
     }
 
-    private static JsonObject Digest(ReportDigest digest) => new()
+    private static JsonObject DigestJson(ReportDigest digest) => new()
     {
         ["advisories"] = new JsonArray([.. digest.Advisories.Select(a => (JsonNode)new JsonObject
         {

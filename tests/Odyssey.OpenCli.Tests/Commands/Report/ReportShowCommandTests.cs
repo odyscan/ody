@@ -185,9 +185,18 @@ public sealed class ReportShowCommandTests : IDisposable
         using var document = JsonDocument.Parse(stdout);
         var report = document.RootElement.GetProperty("reports")[0];
         await Assert.That(report.TryGetProperty("markdown", out _)).IsFalse();
-        var breaking = report.GetProperty("digest").GetProperty("breakingChanges")[0];
+        var digest = report.GetProperty("digest");
+        var breaking = digest.GetProperty("breakingChanges")[0];
         await Assert.That(breaking.GetProperty("version").GetString()).IsEqualTo("12.3.0");
         await Assert.That(breaking.GetProperty("text").GetString()).IsEqualTo("removed legacy API");
+        string[] fields =
+        [
+            "advisories", "breakingChanges", "deprecations", "compatibilityNotes", "moreBreakingChanges",
+            "moreDeprecations", "moreCompatibilityNotes", "newFeatures", "migrationSteps", "versions",
+            "versionsWithNotes", "notesGaps",
+        ];
+        await Assert.That(digest.EnumerateObject().Select(p => p.Name)).IsEquivalentTo(fields)
+            .Because("scripts read these names; docs/agents.md lists them");
     }
 
     [Test]
