@@ -23,7 +23,7 @@ internal static class ScanJsonWriter
             ["results"] = new JsonArray([.. outcome.OrderedResults.Select(Result)]),
             ["credentialDenials"] = new JsonArray([.. outcome.CredentialDenials.Select(Denial)]),
             ["parkedSources"] = new JsonArray([.. outcome.ParkedSources.Select(Parked)]),
-            ["versionsWithoutNotes"] = new JsonArray([.. outcome.NotesGaps.Select(Gap)]),
+            ["notesGaps"] = new JsonArray([.. outcome.NotesGaps.Select(Gap)]),
             ["transitive"] = Transitive(outcome.Transitive),
             ["summary"] = Summary(outcome),
         };

@@ -76,6 +76,8 @@ ody report show -i commander --json
   [security](security.md#the-trust-boundary).
 - `parkedSources` lists the release-note sources the scan stopped asking, such as GitHub when its rate
   limit ran out. A report with no release notes is not proof that the release has none.
+- `notesGaps` counts the versions left without release notes, by reason, with the packages that have the
+  most.
 
 ## After the upgrade
 

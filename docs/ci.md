@@ -100,6 +100,7 @@ in CI:
 | `results[]` | One entry per integration: `ecosystem`, `identifier`, `currentVersion`, `status`, `reportsCreated`, `securityAdvisories`, `error` |
 | `credentialDenials[]` | The credentials held back. Empty when none were. |
 | `parkedSources[]` | The release-note sources the scan stopped asking: `sourceType`, `reason` (`rate-limited`, `failing` or `unreachable`), `integrations`, `versionsWithoutNotes`, `remedy` (null when there is none). Empty when none were. |
+| `notesGaps[]` | The versions left without release notes, one entry per reason: `reason` (display text, such as `github-releases: returned nothing`), `versions`, `largest[]` (the three packages with the most: `identifier`, `versions`), `otherPackages`. Empty when every version has notes. |
 | `summary.scanned`, `summary.reportsCreated`, `summary.securityAdvisories`, `summary.failed` | Totals for the run |
 
 `ody report list --json`:

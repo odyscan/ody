@@ -12,7 +12,7 @@ below, so add each change under Unreleased as it lands.
   repository, `~/.ody/logs/`) and keeps the last 10. A run that logged a warning or an error ends with one line
   that points to the file. `--verbose` still prints the log on stderr.
 - A version without release notes no longer logs a warning. The scan summary counts those versions by reason
-  and names the packages with the most.
+  and names the packages with the most; `scan --json` carries the same in `notesGaps`.
 - A warning is logged once per run: the same rate limit or refused credential is not repeated per package.
 - ody writes a `.gitignore` into `.ody/`, so git leaves the folder out.
 

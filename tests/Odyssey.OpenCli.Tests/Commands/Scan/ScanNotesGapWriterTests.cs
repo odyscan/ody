@@ -67,7 +67,7 @@ public sealed class ScanNotesGapWriterTests
 
         ScanJsonWriter.Write(sw, Outcome(Result("aws-sdk", 214), Result("lodash", 50)), pretty: false);
 
-        var gap = JsonDocument.Parse(sw.ToString()).RootElement.GetProperty("versionsWithoutNotes")[0];
+        var gap = JsonDocument.Parse(sw.ToString()).RootElement.GetProperty("notesGaps")[0];
         await Assert.That(gap.GetProperty("reason").GetString()).IsEqualTo(NoSource);
         await Assert.That(gap.GetProperty("versions").GetInt32()).IsEqualTo(264);
         await Assert.That(gap.GetProperty("largest")[0].GetProperty("identifier").GetString()).IsEqualTo("aws-sdk");
