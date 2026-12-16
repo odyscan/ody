@@ -112,9 +112,9 @@ public sealed class ScanCommandTests : IDisposable
     [Test]
     public async Task Scan_AllowCredentialHost_IsRepeatableAndAcceptsTwoValuesAfterOneToken()
     {
-        var repeated = CliBootstrapper.BuildRootCommand().Parse(
+        var repeated = CliBootstrapper.BuildRootCommand(TestLogFolder.Path).Parse(
             ["scan", "--path", _repoRoot, "--allow-credential-host", "a.corp", "--allow-credential-host", "b.corp"]);
-        var oneToken = CliBootstrapper.BuildRootCommand().Parse(
+        var oneToken = CliBootstrapper.BuildRootCommand(TestLogFolder.Path).Parse(
             ["scan", "--path", _repoRoot, "--allow-credential-host", "a.corp", "b.corp"]);
 
         await Assert.That(repeated.Errors).IsEmpty();
@@ -130,7 +130,7 @@ public sealed class ScanCommandTests : IDisposable
     [Test]
     public async Task Scan_AllowCredentialHost_ReachesTheAllowlistTheTrustGateConsults()
     {
-        var parsed = CliBootstrapper.BuildRootCommand().Parse(
+        var parsed = CliBootstrapper.BuildRootCommand(TestLogFolder.Path).Parse(
             ["scan", "--path", _repoRoot, "--allow-credential-host", "http://nexus.corp:8081"]);
 
         await using var provider = OpenCliHostFactory.Build(
@@ -146,7 +146,7 @@ public sealed class ScanCommandTests : IDisposable
     [Test]
     public async Task Scan_WithoutAllowCredentialHost_DoesNotFault()
     {
-        var parsed = CliBootstrapper.BuildRootCommand().Parse(["scan", "--path", _repoRoot]);
+        var parsed = CliBootstrapper.BuildRootCommand(TestLogFolder.Path).Parse(["scan", "--path", _repoRoot]);
 
         await Assert.That(parsed.Errors).IsEmpty();
     }

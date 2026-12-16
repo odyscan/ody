@@ -10,7 +10,7 @@ internal static class OdyCli
     {
         var stdout = new StringWriter();
         var stderr = new StringWriter();
-        var exit = await CliBootstrapper.BuildRootCommand()
+        var exit = await CliBootstrapper.BuildRootCommand(TestLogFolder.Path)
             .Parse(args, ReplParser.CreateConfiguration())
             .InvokeAsync(new InvocationConfiguration { Output = stdout, Error = stderr });
         return (exit, stdout.ToString(), stderr.ToString());

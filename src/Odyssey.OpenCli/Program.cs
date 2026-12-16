@@ -1,6 +1,7 @@
 using Odyssey.ConsoleUi.Repl;
 using Odyssey.ConsoleUi.Telemetry;
 using Odyssey.OpenCli;
+using Odyssey.OpenCli.Logging;
 using Odyssey.OpenCli.Repl;
 
 try
@@ -9,7 +10,7 @@ try
         ? new PrettyPromptReplLauncher()
         : null;
     using var traceExport = CliTraceExport.Start(OpenCliTelemetry.ServiceName);
-    return await CliBootstrapper.InvokeAsync(CliBootstrapper.BuildRootCommand(launcher), args, Console.Out, Console.Error);
+    return await CliBootstrapper.InvokeAsync(CliBootstrapper.BuildRootCommand(launcher, RunLogFolder.UserDirectory), args, Console.Out, Console.Error);
 }
 catch (Exception ex)
 {

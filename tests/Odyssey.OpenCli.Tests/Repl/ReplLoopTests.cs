@@ -108,7 +108,7 @@ public sealed class ReplLoopTests
         FakeReplInputSource input,
         TextWriter error)
     {
-        var root = CliBootstrapper.BuildRootCommand();
+        var root = CliBootstrapper.BuildRootCommand(TestLogFolder.Path);
         var state = new ReplSessionState(Environment.CurrentDirectory);
         return ReplSession.RunAsync(
             input,

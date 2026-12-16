@@ -84,7 +84,7 @@ public sealed class DetailsCommandTests
     public async Task Details_EachEcosystem_HasItsTextsAndDefaultRegistry(
         string ecosystem, string description, string packageHelp, string registryHelp, string defaultRegistry)
     {
-        var root = CliBootstrapper.BuildRootCommand();
+        var root = CliBootstrapper.BuildRootCommand(TestLogFolder.Path);
         var command = root.Subcommands.Single(c => c.Name == "details").Subcommands.Single(c => c.Name == ecosystem);
         var package = command.Arguments.Single();
         var registry = command.Options.Single(o => o.Name == "--registry");

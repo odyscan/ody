@@ -87,7 +87,7 @@ public sealed class SearchCommandTests
     public async Task Search_EachEcosystem_HasItsTextsAndDefaults(
         string ecosystem, string description, string queryHelp, string registryHelp, string defaultRegistry)
     {
-        var root = CliBootstrapper.BuildRootCommand();
+        var root = CliBootstrapper.BuildRootCommand(TestLogFolder.Path);
         var command = root.Subcommands.Single(c => c.Name == "search").Subcommands.Single(c => c.Name == ecosystem);
         var query = command.Arguments.Single();
         var registry = command.Options.Single(o => o.Name == "--registry");

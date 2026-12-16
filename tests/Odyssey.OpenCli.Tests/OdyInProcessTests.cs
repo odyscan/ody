@@ -18,6 +18,7 @@ public sealed class OdyInProcessTests : IDisposable
     public async Task InvokeAsync_ReplacedService_IsTheOneTheCommandUses()
     {
         var stdout = new StringWriter();
+        _repo.Workspace.EnsureCreated();
 
         var exit = await OdyInProcess.InvokeAsync(
             ["report", "list", "--path", _repo.Root, "--json"], stdout, TextWriter.Null,

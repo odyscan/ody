@@ -7,8 +7,8 @@ internal static class RunLogFolder
 {
     public const string FolderName = "logs";
 
-    /// <summary>Settable so tests keep their logs out of the user's home.</summary>
-    internal static string UserDirectory { get; set; } = Path.Combine(
+    /// <summary><c>~/.ody/logs</c>, for runs outside a repository.</summary>
+    public static string UserDirectory { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
         CredentialHostAllowlistSource.UserConfigFolderName,
         FolderName);
@@ -18,16 +18,16 @@ internal static class RunLogFolder
     /// <c>discover</c>, and a folder made for a log would hide that. A cloned repository can link <c>.ody</c> or
     /// its <c>logs</c> anywhere, and pruning deletes there, so a link sends the log to the user's folder.
     /// </summary>
-    public static string For(string repositoryRoot)
+    public static string For(string repositoryRoot, string userDirectory)
     {
         if (repositoryRoot.Length == 0)
         {
-            return UserDirectory;
+            return userDirectory;
         }
 
         var workspace = new OdysseyWorkspace(repositoryRoot);
         var logs = Path.Combine(workspace.WorkspaceDirectory, FolderName);
-        return workspace.Exists && !IsLink(workspace.WorkspaceDirectory) && !IsLink(logs) ? logs : UserDirectory;
+        return workspace.Exists && !IsLink(workspace.WorkspaceDirectory) && !IsLink(logs) ? logs : userDirectory;
     }
 
     private static bool IsLink(string folder) => new DirectoryInfo(folder).LinkTarget is not null;

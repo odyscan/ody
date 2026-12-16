@@ -15,6 +15,7 @@ using Odyssey.OpenCli.Commands.Scan;
 using Odyssey.OpenCli.Commands.Search;
 using Odyssey.OpenCli.Commands.Tracking;
 using Odyssey.OpenCli.Commands.Trust;
+using Odyssey.OpenCli.Logging;
 using Odyssey.OpenCli.Output;
 using Odyssey.OpenCli.Repl;
 using Odyssey.OpenCli.Skills;
@@ -33,7 +34,10 @@ internal static class CliBootstrapper
 
     internal static readonly JsonSerializerOptions PrettyJson = new() { WriteIndented = true };
 
-    public static RootCommand BuildRootCommand() => BuildRootCommand(replLauncher: null);
+    public static RootCommand BuildRootCommand() => BuildRootCommand(RunLogFolder.UserDirectory);
+
+    internal static RootCommand BuildRootCommand(string userLogDirectory) =>
+        BuildRootCommand(replLauncher: null, userLogDirectory);
 
     /// <summary>
     /// Builds the root command. With a launcher, a bare <c>ody</c> in text mode starts the REPL; otherwise it
@@ -41,9 +45,10 @@ internal static class CliBootstrapper
     /// <c>ody --verbose</c> reaches each line typed in the REPL. <paramref name="interactive"/> marks the REPL's
     /// tree, whose commands may use colour and prompt.
     /// </summary>
-    internal static RootCommand BuildRootCommand(IReplLauncher? replLauncher, bool verbose = false, bool interactive = false)
+    internal static RootCommand BuildRootCommand(
+        IReplLauncher? replLauncher, string userLogDirectory, bool verbose = false, bool interactive = false)
     {
-        var host = new CommandHost(verbose, interactive);
+        var host = new CommandHost(userLogDirectory, verbose, interactive);
 
         var rootCommand = new RootCommand(Description);
         host.AddGlobalOptions(rootCommand);

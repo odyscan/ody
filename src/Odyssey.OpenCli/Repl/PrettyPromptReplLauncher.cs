@@ -25,7 +25,7 @@ internal sealed class PrettyPromptReplLauncher : IReplLauncher
             var options = new ReplRunOptions
             {
                 Console = console,
-                Root = CliBootstrapper.BuildRootCommand(replLauncher: null, verbose, interactive: true),
+                Root = CliBootstrapper.BuildRootCommand(replLauncher: null, RunLogFolder.UserDirectory, verbose, interactive: true),
                 Theme = ReplPalette.Theme,
                 IncludeWorkspaceCommands = true,
                 Hints = "help: ?  ·  exit: Ctrl-D",

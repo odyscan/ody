@@ -7,11 +7,13 @@ namespace Odyssey.OpenCli.E2E.Tests;
 // copy: no shared test library references Odyssey.OpenCli; the unit suite has the same one
 internal static class OdyCli
 {
+    private static readonly string LogFolder = Path.Combine(Path.GetTempPath(), "ody-e2e-logs-" + Environment.ProcessId);
+
     public static async Task<(int ExitCode, string Stdout, string Stderr)> InvokeAsync(params string[] args)
     {
         var stdout = new StringWriter();
         var stderr = new StringWriter();
-        var exitCode = await CliBootstrapper.BuildRootCommand()
+        var exitCode = await CliBootstrapper.BuildRootCommand(LogFolder)
             .Parse(args, ReplParser.CreateConfiguration())
             .InvokeAsync(new InvocationConfiguration { Output = stdout, Error = stderr })
             .ConfigureAwait(false);

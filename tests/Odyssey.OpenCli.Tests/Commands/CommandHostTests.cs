@@ -29,7 +29,7 @@ public sealed class CommandHostTests : IDisposable
     [Test]
     public async Task WorkspaceOptionFor_EveryCommandWithAPathOption_FindsIt()
     {
-        var withPath = AllCommands(CliBootstrapper.BuildRootCommand())
+        var withPath = AllCommands(CliBootstrapper.BuildRootCommand(TestLogFolder.Path))
             .Where(command => command.Options.Any(option => option.Name == "--path"))
             .ToList();
 
@@ -52,7 +52,7 @@ public sealed class CommandHostTests : IDisposable
     [Arguments("trust remove corp.example")]
     public async Task WorkspaceOptionFor_CommandWithoutWorkspace_ReturnsNull(string line)
     {
-        var command = CliBootstrapper.BuildRootCommand().Parse(line).CommandResult.Command;
+        var command = CliBootstrapper.BuildRootCommand(TestLogFolder.Path).Parse(line).CommandResult.Command;
 
         await Assert.That(CommandHost.WorkspaceOptionFor(command)).IsNull();
     }
@@ -84,7 +84,7 @@ public sealed class CommandHostTests : IDisposable
     {
         CommandInvocation? seen = null;
 
-        await InvokeAsync(new CommandHost(interactive: true), workspace: false, invocation => seen = invocation, "group", "run");
+        await InvokeAsync(new CommandHost(TestLogFolder.Path, interactive: true), workspace: false, invocation => seen = invocation, "group", "run");
 
         await Assert.That(seen!.Context.Color).IsTrue();
         await Assert.That(seen.Context.Interactive).IsTrue();
@@ -191,7 +191,7 @@ public sealed class CommandHostTests : IDisposable
     public async Task SetInvocation_CredentialHosts_ReachTheAllowlist()
     {
         var allowed = false;
-        var host = new CommandHost();
+        var host = new CommandHost(TestLogFolder.Path);
         var command = new Command("run");
         host.SetInvocation(
             command,
@@ -212,7 +212,7 @@ public sealed class CommandHostTests : IDisposable
     [Test]
     public async Task SetInvocation_CommandWarnsThenThrows_StillEndsWithTheClosingLine()
     {
-        var host = new CommandHost();
+        var host = new CommandHost(TestLogFolder.Path);
         var command = new Command("run");
         host.SetInvocation(command, Label, workspace: false, (invocation, _, _) =>
         {
@@ -243,7 +243,7 @@ public sealed class CommandHostTests : IDisposable
 
     private static Task<(int Exit, string Stderr)> InvokeAsync(
         bool workspace, Action<CommandInvocation> run, params string[] args) =>
-        InvokeAsync(new CommandHost(), workspace, run, args);
+        InvokeAsync(new CommandHost(TestLogFolder.Path), workspace, run, args);
 
     private static Task<(int Exit, string Stderr)> InvokeAsync(
         CommandHost host, bool workspace, Action<CommandInvocation> run, params string[] args)

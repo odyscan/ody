@@ -7,7 +7,7 @@ namespace Odyssey.OpenCli.Tests.Repl;
 public sealed class CommandRegistryFactoryTests
 {
     private static ConsoleUi.Commands.CommandRegistry Registry() =>
-        CommandRegistryFactory.Create(CliBootstrapper.BuildRootCommand(), includeWorkspaceCommands: true);
+        CommandRegistryFactory.Create(CliBootstrapper.BuildRootCommand(TestLogFolder.Path), includeWorkspaceCommands: true);
 
     [Test]
     public async Task Create_IncludesEveryLeafCommand_WithMultiWordNamesForNestedVerbs()
