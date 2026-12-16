@@ -48,7 +48,6 @@ ody discover --json
 | `--identifier <glob>` | Case-insensitive glob, e.g. `"Microsoft.*"`. |
 | `--prune` | Delete integrations absent from this run (within scope). |
 | `--untrack-absent` | Keep absent integrations but stop scanning them. Mutually exclusive with `--prune`. |
-| `--no-enrichment` | Skip resolving enrichment sources (GitHub Releases, changelog, RSS). |
 | `--json` / `--json-pretty` | Emit JSON. |
 | `--verbose` / `-v` | Print engine diagnostics on stderr. Off by default. |
 

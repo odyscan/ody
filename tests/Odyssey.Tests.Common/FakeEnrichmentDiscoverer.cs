@@ -6,16 +6,21 @@ namespace Odyssey.Tests.Common;
 
 /// <summary>
 /// Answers <see cref="Hint"/>, by default none, for <paramref name="ecosystem"/>. Records what each call was
-/// handed.
+/// handed. Safe to call from several threads.
 /// </summary>
 public sealed class FakeEnrichmentDiscoverer(string ecosystem) : IEnrichmentSourceDiscoverer
 {
+    private int _calls;
+
     public EnrichmentHint? Hint { get; set; }
 
     /// <summary>Thrown, as a faulted task, by the first call only.</summary>
     public Exception? FirstCallFailure { get; set; }
 
-    public int Calls { get; private set; }
+    /// <summary>Awaited by every call before it answers.</summary>
+    public Func<Task>? OnCall { get; set; }
+
+    public int Calls => Volatile.Read(ref _calls);
 
     /// <summary>The feed URL the resolver was given as the primary source.</summary>
     public string? LastPrimarySourceUrl { get; private set; }
@@ -24,14 +29,16 @@ public sealed class FakeEnrichmentDiscoverer(string ecosystem) : IEnrichmentSour
 
     public string Ecosystem => ecosystem;
 
-    public Task<EnrichmentHint?> DiscoverAsync(
+    public async Task<EnrichmentHint?> DiscoverAsync(
         string integrationId, string primarySourceUrl, AuthCredential credential, CancellationToken cancellationToken)
     {
-        Calls++;
+        var call = Interlocked.Increment(ref _calls);
         LastPrimarySourceUrl = primarySourceUrl;
         LastCredential = credential;
-        return Calls == 1 && FirstCallFailure is not null
-            ? Task.FromException<EnrichmentHint?>(FirstCallFailure)
-            : Task.FromResult(Hint);
+        if (OnCall is not null)
+            await OnCall();
+        if (call == 1 && FirstCallFailure is not null)
+            throw FirstCallFailure;
+        return Hint;
     }
 }

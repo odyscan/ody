@@ -17,6 +17,15 @@ public sealed partial class DiscoverCommandTests : IDisposable
     public void Dispose() => _temp.Dispose();
 
     [Test]
+    public async Task Discover_NoEnrichmentFlag_IsRejected()
+    {
+        var (exitCode, _, stderr) = await OdyCli.InvokeAsync("discover", "--path", _repoRoot, "--no-enrichment");
+
+        await Assert.That(exitCode).IsEqualTo(1);
+        await Assert.That(stderr).Contains("Unrecognized command or argument '--no-enrichment'.");
+    }
+
+    [Test]
     public async Task Discover_NuGetCsproj_PersistsIntegrationsToSqliteStore()
     {
         WriteFile(Path.Combine("src", "App", "App.csproj"), """

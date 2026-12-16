@@ -12,7 +12,7 @@ internal sealed class ReportE2ETests
         sample.SeedNextVersion(registries);
         sample.Write(workspace.Root);
 
-        await OdyCli.InvokeAsync("discover", "--path", workspace.Root, "--no-enrichment");
+        await OdyCli.InvokeAsync("discover", "--path", workspace.Root);
         await OdyCli.InvokeAsync("scan", "--path", workspace.Root, "--no-enrichment");
 
         var (listExit, listStdout, _) = await OdyCli.InvokeAsync(

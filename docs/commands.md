@@ -50,7 +50,7 @@ The identifier is the npm package name with its scope (`lodash`, `@angular/core`
 ## discover
 
 ```bash
-ody discover [-p <path>] [-e <ecosystem>] [-i <glob>] [--prune | --untrack-absent] [--no-enrichment]
+ody discover [-p <path>] [-e <ecosystem>] [-i <glob>] [--prune | --untrack-absent]
 ```
 
 Reads the manifests and lock files, records the integrations in `.ody/ody.db` and prints the tracking
@@ -63,7 +63,6 @@ you can change that in the review before it is saved.
   - `--untrack-absent` keeps it but stops scanning it.
   - `--prune` deletes it. Within the `-e` and `-i` limits only, but check them first: a wrong limit
     deletes more than you meant.
-- `--no-enrichment` skips looking for release-note and changelog sources. The next scan looks instead.
 
 ## scan
 
@@ -73,6 +72,10 @@ ody scan [-p <path>] [-e <ecosystem>] [-i <glob>] [--no-enrichment] [--allow-cre
 
 Checks each tracked integration for new versions and writes one change report per upgrade.
 Scanning again is cheap: ody skips versions it has already seen.
+
+First, `scan` looks up the release-note and changelog sources of each integration that has none yet, several
+at once, and prints `finding changelog sources [23/144]` as each lookup ends. A first scan of a large project
+spends most of its time here. A lookup that fails is retried on the next scan.
 
 - `--no-enrichment` skips looking online for missing release-note and changelog sources, and skips the
   security advisory checks, for direct and transitive packages. Release-note sources found earlier are still

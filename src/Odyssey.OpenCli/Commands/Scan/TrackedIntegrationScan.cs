@@ -56,8 +56,7 @@ internal sealed class TrackedIntegrationScan(
         var (inventory, tracked, transitive, online) = request;
         if (online)
         {
-            ScanProgressLines.CheckingAdvisories(error);
-            await RunOnlinePrePassAsync(tracked, transitive, cancellationToken).ConfigureAwait(false);
+            await RunOnlinePrePassAsync(tracked, transitive, error, cancellationToken).ConfigureAwait(false);
         }
 
         var results = await ScanAllAsync(tracked, checkAdvisories: online, error, cancellationToken).ConfigureAwait(false);
@@ -96,13 +95,17 @@ internal sealed class TrackedIntegrationScan(
     private async Task RunOnlinePrePassAsync(
         IReadOnlyList<InventoryEntry> tracked,
         IReadOnlyList<TransitivePackageRecord> transitive,
+        TextWriter error,
         CancellationToken cancellationToken)
     {
         await enrichmentBackfill.RunAsync(
-            tracked, DateTime.UtcNow, cancellationToken,
-            (entry, ct) => credentialResolver.ResolveForAsync(entry, store.ListOccurrencesAsync, ct))
-            .ConfigureAwait(false);
+            tracked,
+            DateTime.UtcNow,
+            (entry, ct) => credentialResolver.ResolveForAsync(entry, store.ListOccurrencesAsync, ct),
+            error,
+            cancellationToken).ConfigureAwait(false);
 
+        ScanProgressLines.CheckingAdvisories(error);
         using var advisoryScope = scopeFactory.CreateScope();
         var advisoryPass = advisoryScope.ServiceProvider.GetRequiredService<AdvisoryScanPass>();
         await advisoryPass.RunAsync(tracked, transitive, DateTime.UtcNow, cancellationToken).ConfigureAwait(false);
