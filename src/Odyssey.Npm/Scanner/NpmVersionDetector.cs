@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Scanner;
+using Odyssey.Abstractions.Security;
 using Odyssey.Abstractions.Versioning;
 
 namespace Odyssey.Npm.Scanner;
@@ -133,7 +134,10 @@ internal sealed partial class NpmVersionDetector(
             }
             catch (Exception ex) when (awaited.Contains(version) && ex.IsFailureNotCancellation(cancellationToken))
             {
-                logger.LogWarning(ex,
+                logger.LogWarning(
+                    "The npm registry at {RegistryHost} did not answer for version metadata; restatements have less detail.",
+                    HostOf(source));
+                logger.LogInformation(ex,
                     "Version metadata for '{PackageId}@{Version}' could not be read; its restatement will have less detail.",
                     source.PackageId, version);
                 return (version, doc: null, error: true);
@@ -179,15 +183,28 @@ internal sealed partial class NpmVersionDetector(
                 "The full packument for '{PackageId}' has no publish dates; its new versions get no date.",
                 source.PackageId);
         }
-        catch (Exception ex) when (ex.IsFailureNotCancellation(cancellationToken))
+        catch (ResponseTooLargeException ex)
         {
             logger.LogWarning(ex,
+                "The full packument for '{PackageId}' is too large to read; its new versions get no date.",
+                source.PackageId);
+        }
+        catch (Exception ex) when (ex.IsFailureNotCancellation(cancellationToken))
+        {
+            logger.LogWarning(
+                "The npm registry at {RegistryHost} did not answer for publish dates; new versions get no date.",
+                HostOf(source));
+            logger.LogInformation(ex,
                 "The full packument for '{PackageId}' could not be read; its new versions get no date.",
                 source.PackageId);
         }
 
         return null;
     }
+
+    /// <summary>A registry that fails, fails for every package, so its warning names the host and reads the same each time.</summary>
+    private static string HostOf(SourceDescriptor source) =>
+        Uri.TryCreate(source.Url, UriKind.Absolute, out var url) ? url.Host : source.SafeUrl;
 
     private static DateTime? ParseTimestamp(Dictionary<string, string>? timeMap, string version)
     {

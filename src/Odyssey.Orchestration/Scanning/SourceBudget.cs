@@ -47,12 +47,12 @@ internal sealed class SourceBudget(TimeProvider clock, ILogger logger)
         {
             if (_parked.TryAdd(key, EnrichmentEnding.RateLimited))
             {
-                logger.LogDebug(
+                logger.LogInformation(
                     "Enricher for {SourceType} at {SourceUrl} is unavailable until {RetryAfter:u} ({Reason}).",
                     source.Type.Word, source.SafeUrl, failure.RetryAfter, failure.Message);
                 logger.LogWarning(
-                    "{SourceType} at {Host} is rate-limited until {RetryAfter:u}. This scan skips it for the rest of its versions. Later scans retry recent versions whose notes are missing or weak.",
-                    source.Type.Word, HostOf(source), failure.RetryAfter);
+                    "{SourceType} at {Host} is rate-limited. This scan skips it for the rest of its versions. Later scans retry recent versions whose notes are missing or weak.",
+                    source.Type.Word, HostOf(source));
             }
 
             return false;
@@ -79,9 +79,8 @@ internal sealed class SourceBudget(TimeProvider clock, ILogger logger)
 
         var failedVersions = _failedVersions.AddOrUpdate(key, 1, (_, count) => count + 1);
 
-        if (failedVersions >= MaxFailedVersionsBeforeParking)
+        if (failedVersions >= MaxFailedVersionsBeforeParking && _parked.TryAdd(key, EnrichmentEnding.Failing))
         {
-            _parked.TryAdd(key, EnrichmentEnding.Failing);
             logger.LogWarning(
                 failure,
                 "Enricher for {SourceType} at {SourceUrl} failed on {FailedVersions} versions. This scan skips it for the rest of its versions. Later scans retry recent versions whose notes are missing or weak.",
@@ -96,7 +95,10 @@ internal sealed class SourceBudget(TimeProvider clock, ILogger logger)
         }
     }
 
-    /// <summary>A rate limit is the host's, so its warning names the host and reads the same for every repository.</summary>
+    /// <summary>
+    /// A rate limit is the host's, so its warning names the host, not the wait, and reads the same for every
+    /// repository.
+    /// </summary>
     private static string HostOf(ConfiguredSource source) =>
         Uri.TryCreate(source.Url, UriKind.Absolute, out var url) ? url.Host : source.SafeUrl;
 

@@ -41,7 +41,7 @@ public sealed class SourceBudgetTests
 
         await Assert.That(budget.TryClaimRetry(Source(), failure)).IsFalse();
         await Assert.That(budget.MayAsk(Source())).IsFalse();
-        await Assert.That(logger.Warnings.Count(w => w.Contains("rate-limited until"))).IsEqualTo(1);
+        await Assert.That(logger.Warnings.Count(w => w.Contains("is rate-limited"))).IsEqualTo(1);
     }
 
     [Test]
@@ -55,6 +55,35 @@ public sealed class SourceBudgetTests
 
         await Assert.That(logger.Warnings.Distinct().Count()).IsEqualTo(1)
             .Because("a rate limit is the host's, and the run log shows a warning it has seen once");
+    }
+
+    [Test]
+    public async Task TryClaimRetry_RateLimitedRepositoriesOnOneHostWithDifferentWaits_WarnTheSameWords()
+    {
+        var (budget, logger) = BudgetAt(Now);
+
+        _ = budget.TryClaimRetry(
+            Source("https://github.com/a/one"), new TransientHttpRequestException("rate-limited", retryAfter: Now.AddMinutes(30)));
+        _ = budget.TryClaimRetry(
+            Source("https://github.com/b/two"), new TransientHttpRequestException("rate-limited", retryAfter: Now.AddMinutes(31)));
+
+        await Assert.That(logger.Warnings.Distinct().Count()).IsEqualTo(1)
+            .Because("each response may name its own wait, and the user should still read the warning once");
+        await Assert.That(logger.Infos.Count(i => i.Contains("unavailable until"))).IsEqualTo(2)
+            .Because("the log file keeps when each one may be asked again");
+    }
+
+    [Test]
+    public async Task RecordFailure_AfterTheSourceIsParked_WarnsNoMore()
+    {
+        var (budget, logger) = BudgetAt(Now);
+
+        for (var version = 0; version < 4; version++)
+        {
+            budget.RecordFailure(Source(), new InvalidOperationException("malformed payload"));
+        }
+
+        await Assert.That(logger.Warnings.Count()).IsEqualTo(1);
     }
 
     [Test]
@@ -113,7 +142,7 @@ public sealed class SourceBudgetTests
         _ = budget.TryClaimRetry(Source(), failure);
         _ = budget.TryClaimRetry(Source(), failure);
 
-        await Assert.That(logger.Warnings.Count(w => w.Contains("rate-limited until"))).IsEqualTo(1);
+        await Assert.That(logger.Warnings.Count(w => w.Contains("is rate-limited"))).IsEqualTo(1);
     }
 
     [Test]
