@@ -280,4 +280,31 @@ public sealed class FeedCredentialResolverTests : IDisposable
         await Assert.That(readIds).IsEquivalentTo([entry.Id])
             .Because("scan asks twice per entry and many entries share a feed, so only the first ask reads the directories");
     }
+    [Test]
+    public async Task ResolveFeedsAsync_OnlyOneIntegrationOnTheFeedSeesTheNestedConfig_EveryIntegrationGetsItsCredential()
+    {
+        WriteNuGetConfig(relativeDirectory: "src/b", password: "nested-secret");
+        var a = Entry("Acme.A");
+        var b = Entry("Acme.B");
+        var manifests = new Dictionary<Guid, string> { [a.Id] = "src/a/A.csproj", [b.Id] = "src/b/B.csproj" };
+        Func<Guid, CancellationToken, Task<IReadOnlyList<OccurrenceRecord>>> listOccurrences = (id, _) =>
+            Task.FromResult<IReadOnlyList<OccurrenceRecord>>([new OccurrenceRecord { IntegrationId = id, ManifestPath = manifests[id], IsFrozen = false }]);
+        var resolver = CreateResolver();
+
+        await resolver.ResolveFeedsAsync([a, b], listOccurrences, CancellationToken.None);
+        var forA = await resolver.ResolveForAsync(a, listOccurrences, CancellationToken.None);
+
+        await Assert.That(forA.Token).IsEqualTo("nested-secret")
+            .Because("the feed is cached once per run, so it must be resolved from every integration's directories, not the first one's");
+    }
+
+    private static InventoryEntry Entry(string identifier) => new()
+    {
+        Id = Guid.CreateVersion7(),
+        Ecosystem = NuGetEcosystem.Key,
+        Identifier = identifier,
+        ResolvedFeedUrl = FeedUrl,
+        DiscoveredAt = DateTime.UtcNow,
+        UpdatedAt = DateTime.UtcNow,
+    };
 }

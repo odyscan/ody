@@ -15,7 +15,7 @@ internal static class ScanProgressLines
         Write(error, $"finding changelog sources [{ended}/{total}]");
 
     public static void SourceLookupsFailed(TextWriter error, int failed) =>
-        Write(error, $"could not look up changelog sources for {failed} packages; the next scan tries again");
+        Write(error, $"could not look up changelog sources for {failed} {(failed == 1 ? "package" : "packages")}; the next scan tries again");
 
     public static void CheckingAdvisories(TextWriter error) => Write(error, "checking advisories");
 
