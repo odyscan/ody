@@ -312,6 +312,29 @@ public sealed class NpmVersionDetectorIncrementalTests
     }
 
     [Test]
+    public async Task DetectVersionsAsync_FullPackumentsFailForTwoPackages_WarnTheSameWords()
+    {
+        var handler = new FakeNpmHttpHandler();
+        foreach (var package in new[] { "lodash", "react" })
+        {
+            handler
+                .AddResponse(package, MakeAbbreviatedPackumentJson(latest: "2.0.0", versions: ["1.0.0", "2.0.0"]), acceptContains: "vnd.npm.install-v1+json")
+                .AddResponse($"{package}/2.0.0", MakeVersionDocumentJson("2.0.0"))
+                .FailFullPackument(package, HttpStatusCode.Forbidden);
+        }
+
+        var logger = new CapturingLogger<NpmVersionDetector>();
+        var detector = CreateDetector(handler, logger);
+
+        await detector.DetectVersionsAsync(MakeSource("lodash"), MakeContext("1.0.0"), CancellationToken.None);
+        await detector.DetectVersionsAsync(MakeSource("react"), MakeContext("1.0.0"), CancellationToken.None);
+
+        await Assert.That(logger.Warnings.Distinct().Count()).IsEqualTo(1)
+            .Because("an unreachable registry is one fact about one source, and the run log shows a warning it has seen once");
+        await Assert.That(logger.Infos.Count(i => i.Contains("packument for 'react'"))).IsEqualTo(1).Because("the log still says which package lost its dates");
+    }
+
+    [Test]
     public async Task DetectVersionsAsync_IncrementalFullPackumentWithoutATimeMap_ReturnsTheNewVersionsUndatedWithOneWarning()
     {
         var abbrJson = MakeAbbreviatedPackumentJson(latest: "2.0.0", versions: ["1.0.0", "2.0.0"]);
