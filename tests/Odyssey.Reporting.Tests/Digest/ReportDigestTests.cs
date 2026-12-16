@@ -67,6 +67,81 @@ public sealed class ReportDigestTests
     }
 
     [Test]
+    public async Task Build_SameTextDeprecatedThenBroken_PutsTheBreakingChangeOnTheVersionThatBrokeIt()
+    {
+        DigestVersion[] versions =
+        [
+            WithNotes(1, "### Deprecated\n- The sync methods"),
+            WithNotes(2, "### Breaking Changes\n- The sync methods"),
+        ];
+
+        var digest = ReportDigest.Build(Metadata(["The sync methods"], ["The sync methods"]), versions, [], "1.2.0");
+
+        await Assert.That(digest.BreakingChanges).IsEquivalentTo([new DigestEntry("1.2.0", "The sync methods")]);
+        await Assert.That(digest.Deprecations).IsEquivalentTo([new DigestEntry("1.1.0", "The sync methods")]);
+    }
+
+    [Test]
+    public async Task Build_ChangeStatedTwice_IsTheOldestVersions()
+    {
+        DigestVersion[] versions =
+        [
+            WithNotes(1, "### Breaking Changes\n- Drop the old API"),
+            WithNotes(2, "### Breaking Changes\n- Drop the old API"),
+        ];
+
+        var digest = ReportDigest.Build(Metadata(["Drop the old API"]), versions, [], "1.2.0");
+
+        await Assert.That(digest.BreakingChanges).IsEquivalentTo([new DigestEntry("1.1.0", "Drop the old API")]);
+    }
+
+    [Test]
+    [Arguments(ReportDigest.MaxEntries - 1, 0)]
+    [Arguments(ReportDigest.MaxEntries, 0)]
+    [Arguments(ReportDigest.MaxEntries + 1, 1)]
+    public async Task Build_AtTheEntryLimit_CountsOnlyWhatDoesNotFit(int changes, int more)
+    {
+        var breaking = Enumerable.Range(0, changes).Select(n => $"Breaking {n}").ToArray();
+
+        var digest = ReportDigest.Build(Metadata(breaking), [Plain(1)], [], "1.1.0");
+
+        await Assert.That(digest.BreakingChanges.Count).IsEqualTo(changes - more);
+        await Assert.That(digest.MoreBreakingChanges).IsEqualTo(more);
+    }
+
+    [Test]
+    public async Task Build_MoreAdvisoriesThanRoom_KeepsThemAllAndCountsEveryChange()
+    {
+        var advisories = Enumerable.Range(0, ReportDigest.MaxEntries + 2).Select(Advisory).ToArray();
+
+        var digest = ReportDigest.Build(Metadata(["Gone"], ["Old"], ["Needs Node 20"]), [Plain(1)], advisories, "1.1.0");
+
+        await Assert.That(digest.Advisories.Count).IsEqualTo(ReportDigest.MaxEntries + 2);
+        await Assert.That(digest.MoreChanges).IsEqualTo(3);
+    }
+
+    [Test]
+    public async Task Build_RoomLeftAfterBreakingChanges_GoesToDeprecationsThenCompatibilityNotes()
+    {
+        var breaking = Enumerable.Range(0, ReportDigest.MaxEntries - 2).Select(n => $"Breaking {n}").ToArray();
+
+        var digest = ReportDigest.Build(
+            Metadata(breaking, ["Old one", "Old two"], ["Needs Node 20"]), [Plain(1)], [], "1.1.0");
+
+        await Assert.That(digest.Deprecations.Count).IsEqualTo(2);
+        await Assert.That(digest.CompatibilityNotes).IsEmpty();
+        await Assert.That(digest.MoreCompatibilityNotes).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task Build_VersionWithoutNotesOrReason_SaysNoReasonWasRecorded()
+    {
+        var digest = ReportDigest.Build(Metadata(), [new DigestVersion("1.1.0", [], string.Empty)], [], "1.1.0");
+
+        await Assert.That(digest.NotesGaps).IsEquivalentTo([new NotesGapCount(ReportDigest.NoReasonRecorded, 1)]);
+    }
+
+    [Test]
     public async Task Build_CountsTheVersionsAndWhyNotesAreMissing()
     {
         DigestVersion[] versions =
