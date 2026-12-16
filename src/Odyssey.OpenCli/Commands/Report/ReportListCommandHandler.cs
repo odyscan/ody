@@ -35,7 +35,7 @@ internal sealed class ReportListCommandHandler(
         {
             ReportEnvelopeJsonWriter.Write(
                 context.Out, ReportListCommand.CommandLabel, workspace.RepositoryRoot, reports, context.Pretty,
-                includeMarkdown: false, includeSummary: true);
+                ReportBody.None, includeSummary: true);
         }
         else
         {

@@ -65,11 +65,14 @@ ody report list
 # Include reports that were suppressed (frozen)
 ody report list --all
 
-# Render one integration's report(s) as markdown
+# One integration's report(s) as a digest: advisories, then breaking changes and deprecations, each with its version
 ody report show --ecosystem nuget --identifier FluentValidation
 
-# The same, as JSON: one entry per report with its row fields plus a `markdown` field
+# The same, as JSON: one entry per report with its row fields plus a `digest` field
 ody report show -e nuget -i FluentValidation --json
+
+# Every version and its release notes, only when the digest is not enough
+ody report show -e nuget -i FluentValidation --full
 
 # For an agent brief over a scope (one document, most urgent first), run `ody handoff` — see the `ody-apply` skill
 ody handoff -e nuget

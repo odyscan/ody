@@ -3,6 +3,7 @@ using System.Text;
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Advisories;
 using Odyssey.OpenCli.Store;
+using Odyssey.Reporting.Digest;
 using Odyssey.Reporting.Formatting;
 using Odyssey.Reporting.Models;
 
@@ -22,6 +23,12 @@ internal static class MarkdownReportFormatter
         /// report's title, so a document that embeds several reports under its own H1 renders each at 2.
         /// </summary>
         public string ToMarkdown(int headingLevel = 1) => Format(report, headingLevel);
+
+        /// <summary>
+        /// Renders the report's digest: the same header and findings, then each change with its version and counts
+        /// for the rest, instead of every version's notes.
+        /// </summary>
+        public string ToDigestMarkdown(int headingLevel = 1) => FormatDigest(report, headingLevel);
     }
 
     /// <summary>
@@ -43,6 +50,89 @@ internal static class MarkdownReportFormatter
     /// header and a summary.
     /// </summary>
     private static string Format(ChangeReportRecord row, int headingLevel)
+    {
+        var sb = Top(row, headingLevel);
+        var (sectionLevel, report) = (headingLevel + 1, row.Content.Report);
+        AppendIntermediateVersionsSection(sb, sectionLevel, row.Content.IntermediateVersions);
+        AppendBulletSection(sb, sectionLevel, "Breaking changes", report.Metadata.BreakingChanges);
+        AppendBulletSection(sb, sectionLevel, "Deprecations", report.Metadata.Deprecations);
+        AppendBulletSection(sb, sectionLevel, "Compatibility notes", report.Metadata.CompatibilityNotes);
+        AppendBulletSection(sb, sectionLevel, "New features", report.Metadata.NewFeatures);
+        AppendBulletSection(sb, sectionLevel, "Migration steps", report.Metadata.MigrationSteps);
+
+        return sb.ToString();
+    }
+
+    private static string FormatDigest(ChangeReportRecord row, int headingLevel)
+    {
+        var sb = Top(row, headingLevel);
+        var digest = row.Digest();
+        var sectionLevel = headingLevel + 1;
+        AppendDigestSection(sb, sectionLevel, "Breaking changes", digest.BreakingChanges);
+        AppendDigestSection(sb, sectionLevel, "Deprecations", digest.Deprecations);
+        AppendDigestSection(sb, sectionLevel, "Compatibility notes", digest.CompatibilityNotes);
+
+        string[] counts = [.. new[] { VersionCounts(digest), LeftOut(row, digest) }.Where(line => line.Length > 0)];
+        if (counts.Length > 0)
+        {
+            sb.AppendLine();
+            foreach (var line in counts)
+            {
+                sb.AppendLine(line);
+            }
+        }
+
+        return sb.ToString();
+    }
+
+    private static string LeftOut(ChangeReportRecord row, ReportDigest digest)
+    {
+        string[] leftOut =
+        [
+            .. digest.MoreChanges > 0 ? [Plural(digest.MoreChanges, "change")] : Array.Empty<string>(),
+            .. digest.NewFeatures > 0 ? [Plural(digest.NewFeatures, "new feature")] : Array.Empty<string>(),
+            .. digest.MigrationSteps > 0 ? [Plural(digest.MigrationSteps, "migration step")] : Array.Empty<string>(),
+        ];
+        return leftOut.Length == 0
+            ? string.Empty
+            : $"Left out: {string.Join(", ", leftOut)}. Full report: "
+                + $"ody report show --full -e {row.Ecosystem} -i {row.Identifier}".ToMarkdownCodeSpan();
+    }
+
+    private static void AppendDigestSection(StringBuilder sb, int level, string title, IReadOnlyList<DigestEntry> entries)
+    {
+        if (entries.Count == 0)
+        {
+            return;
+        }
+
+        sb.AppendLine();
+        sb.Append(Heading(level)).AppendLine(title);
+        foreach (var entry in entries)
+        {
+            sb.Append("- ").Append(entry.Version.EscapeMarkdownInline()).Append(": ")
+              .AppendLine(entry.Text.EscapeMarkdownInline());
+        }
+    }
+
+    /// <summary>Empty for a one-version upgrade, whose header already says whether it has notes.</summary>
+    private static string VersionCounts(ReportDigest digest)
+    {
+        if (digest.Versions < 2)
+        {
+            return string.Empty;
+        }
+
+        var counts = $"{Plural(digest.Versions, "version")}, {digest.VersionsWithNotes} with notes.";
+        return digest.NotesGaps.Count == 0
+            ? counts
+            : $"{counts} Without notes: {string.Join(", ", digest.NotesGaps.Select(g => $"{g.Versions} {g.Reason.EscapeMarkdownInline()}"))}.";
+    }
+
+    private static string Plural(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
+
+    /// <summary>What both views open with: the header, the findings and the summary.</summary>
+    private static StringBuilder Top(ChangeReportRecord row, int headingLevel)
     {
         ArgumentNullException.ThrowIfNull(row);
         ArgumentException.ThrowIfNullOrWhiteSpace(row.Ecosystem);
@@ -99,14 +189,7 @@ internal static class MarkdownReportFormatter
             AppendTransitiveFixSection(sb, sectionLevel, row.Identifier, content.ManifestPaths);
         }
 
-        AppendIntermediateVersionsSection(sb, sectionLevel, content.IntermediateVersions);
-        AppendBulletSection(sb, sectionLevel, "Breaking changes", report.Metadata.BreakingChanges);
-        AppendBulletSection(sb, sectionLevel, "Deprecations", report.Metadata.Deprecations);
-        AppendBulletSection(sb, sectionLevel, "Compatibility notes", report.Metadata.CompatibilityNotes);
-        AppendBulletSection(sb, sectionLevel, "New features", report.Metadata.NewFeatures);
-        AppendBulletSection(sb, sectionLevel, "Migration steps", report.Metadata.MigrationSteps);
-
-        return sb.ToString();
+        return sb;
     }
 
     private static void AppendTransitiveFixSection(

@@ -3,8 +3,17 @@ using System.Text.Json.Nodes;
 using Odyssey.Abstractions;
 using Odyssey.OpenCli.Reporting;
 using Odyssey.OpenCli.Store;
+using Odyssey.Reporting.Digest;
 
 namespace Odyssey.OpenCli.Commands.Report;
+
+/// <summary>What each report in the envelope carries beside its row.</summary>
+internal enum ReportBody
+{
+    None,
+    Markdown,
+    Digest,
+}
 
 /// <summary>The JSON envelope every change-report command writes, so their shapes can't drift apart.</summary>
 internal static class ReportEnvelopeJsonWriter
@@ -15,16 +24,16 @@ internal static class ReportEnvelopeJsonWriter
         string repositoryPath,
         IReadOnlyList<ChangeReportRecord> reports,
         bool pretty,
-        bool includeMarkdown,
+        ReportBody body,
         bool includeSummary) =>
-        Write(output, Build(commandLabel, repositoryPath, reports, includeMarkdown, includeSummary), pretty);
+        Write(output, Build(commandLabel, repositoryPath, reports, body, includeSummary), pretty);
 
     /// <summary>The envelope, for a command that adds fields of its own before writing it.</summary>
     public static JsonObject Build(
         string commandLabel,
         string repositoryPath,
         IReadOnlyList<ChangeReportRecord> reports,
-        bool includeMarkdown,
+        ReportBody body,
         bool includeSummary)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(commandLabel);
@@ -35,9 +44,14 @@ internal static class ReportEnvelopeJsonWriter
         foreach (var report in reports)
         {
             var item = Row(report);
-            if (includeMarkdown)
+            switch (body)
             {
-                item["markdown"] = report.ToMarkdown();
+                case ReportBody.Markdown:
+                    item["markdown"] = report.ToMarkdown();
+                    break;
+                case ReportBody.Digest:
+                    item["digest"] = Digest(report.Digest());
+                    break;
             }
             items.Add(item);
         }
@@ -69,6 +83,37 @@ internal static class ReportEnvelopeJsonWriter
         output.WriteLine(envelope.ToJsonString(pretty ? CliBootstrapper.PrettyJson : CliBootstrapper.CompactJson));
         output.Flush();
     }
+
+    private static JsonObject Digest(ReportDigest digest) => new()
+    {
+        ["advisories"] = new JsonArray([.. digest.Advisories.Select(a => (JsonNode)new JsonObject
+        {
+            ["id"] = a.Id,
+            ["severity"] = a.Severity,
+            ["cvssScore"] = a.CvssScore,
+            ["summary"] = a.Summary,
+            ["fixedVersion"] = a.FixedVersion,
+            ["url"] = a.Url,
+        })]),
+        ["breakingChanges"] = Entries(digest.BreakingChanges),
+        ["deprecations"] = Entries(digest.Deprecations),
+        ["compatibilityNotes"] = Entries(digest.CompatibilityNotes),
+        ["moreBreakingChanges"] = digest.MoreBreakingChanges,
+        ["moreDeprecations"] = digest.MoreDeprecations,
+        ["moreCompatibilityNotes"] = digest.MoreCompatibilityNotes,
+        ["newFeatures"] = digest.NewFeatures,
+        ["migrationSteps"] = digest.MigrationSteps,
+        ["versions"] = digest.Versions,
+        ["versionsWithNotes"] = digest.VersionsWithNotes,
+        ["notesGaps"] = new JsonArray([.. digest.NotesGaps.Select(g => (JsonNode)new JsonObject
+        {
+            ["reason"] = g.Reason,
+            ["versions"] = g.Versions,
+        })]),
+    };
+
+    private static JsonArray Entries(IReadOnlyList<DigestEntry> entries) =>
+        new([.. entries.Select(e => (JsonNode)new JsonObject { ["version"] = e.Version, ["text"] = e.Text })]);
 
     /// <summary>
     /// One report as JSON. <c>registryStanding</c> is empty on a report that grades a version change rather than

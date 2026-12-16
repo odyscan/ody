@@ -49,7 +49,7 @@ internal sealed class HandoffCommandHandler(
         {
             var envelope = ReportEnvelopeJsonWriter.Build(
                 HandoffCommand.CommandLabel, workspace.RepositoryRoot, reports,
-                includeMarkdown: true, includeSummary: true);
+                ReportBody.Markdown, includeSummary: true);
             envelope["document"] = document;
             ReportEnvelopeJsonWriter.Write(context.Out, envelope, context.Pretty);
         }
