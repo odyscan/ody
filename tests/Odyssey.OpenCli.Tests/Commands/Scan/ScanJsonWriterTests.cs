@@ -74,7 +74,7 @@ public sealed class ScanJsonWriterTests
               "remedy": null
             }
           ],
-          "versionsWithoutNotes": [],
+          "notesGaps": [],
           "transitive": {
             "checked": 3,
             "securityAdvisories": 1,

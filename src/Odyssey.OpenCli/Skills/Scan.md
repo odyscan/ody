@@ -108,6 +108,20 @@ A report says why a version has no notes — `No release notes. github-releases:
 
 Those versions keep empty notes; a later scan does not revisit them.
 
+`notesGaps`, also always present, counts every version left without notes by reason, whatever the cause.
+`reason` is display text, not a fixed code:
+
+```jsonc
+"notesGaps": [
+  {
+    "reason": "github-releases: returned nothing",
+    "versions": 405,
+    "largest": [ { "identifier": "typescript", "versions": 391 }, { "identifier": "rxjs", "versions": 14 } ],
+    "otherPackages": 0
+  }
+]
+```
+
 ## Withheld credentials — green does not always mean complete
 
 A scan never sends a registry credential to a host that only the scanned repository's own config names.
