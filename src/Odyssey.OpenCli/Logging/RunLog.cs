@@ -20,6 +20,7 @@ internal sealed partial class RunLog(Func<string> directory, string command, boo
     private readonly HashSet<string> _warned = new(StringComparer.Ordinal);
     private readonly TextWriter _echo = verbose ? stderr : TextWriter.Null;
     private StreamWriter? _file;
+    private bool _disposed;
 
     public LogLevel MinimumLevel { get; } = verbose ? LogLevel.Debug : LogLevel.Information;
 
@@ -56,7 +57,16 @@ internal sealed partial class RunLog(Func<string> directory, string command, boo
     {
         lock (_gate)
         {
-            _file?.Dispose();
+            _disposed = true;
+            try
+            {
+                _file?.Dispose();
+            }
+            catch (IOException ex)
+            {
+                Abandon(ex);
+            }
+
             _file = null;
         }
     }
@@ -66,7 +76,7 @@ internal sealed partial class RunLog(Func<string> directory, string command, boo
         lock (_gate)
         {
             var shown = level == LogLevel.Warning && !_warned.Add(message) ? LogLevel.Debug : level;
-            if (shown < MinimumLevel)
+            if (_disposed || shown < MinimumLevel)
             {
                 return;
             }
@@ -74,8 +84,34 @@ internal sealed partial class RunLog(Func<string> directory, string command, boo
             Count(shown);
             var line = $"{clock.GetLocalNow():HH:mm:ss.fff} {shown} {category}: {message}";
             var text = exception is null ? line : $"{line}{Environment.NewLine}{exception}";
-            (_file ??= Open()).WriteLine(text);
+            WriteToFile(text);
             _echo.WriteLine(text);
+        }
+    }
+
+    /// <summary>A log that cannot be written must not fail the command, so the run goes on without a file.</summary>
+    private void WriteToFile(string text)
+    {
+        try
+        {
+            (_file ??= Open()).WriteLine(text);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Abandon(ex);
+        }
+    }
+
+    /// <summary>
+    /// Says once on stderr that the log stopped, since the closing line can no longer point to all of it. The
+    /// failed writer is left to its finalizer: disposing it would flush, and fail, again.
+    /// </summary>
+    private void Abandon(Exception ex)
+    {
+        if (_file != StreamWriter.Null)
+        {
+            _file = StreamWriter.Null;
+            stderr.WriteLine($"The log file could not be written: {ex.Message}");
         }
     }
 
@@ -91,38 +127,33 @@ internal sealed partial class RunLog(Func<string> directory, string command, boo
         }
     }
 
-    /// <summary>A log that cannot be written must not fail the command, so the run goes on without a file.</summary>
     private StreamWriter Open()
     {
-        try
+        var folder = Directory.CreateDirectory(directory()).FullName;
+        Prune(folder);
+        var stem = $"{command.Replace(' ', '-')}-{clock.GetLocalNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}";
+        for (var attempt = 1; ; attempt++)
         {
-            var folder = Directory.CreateDirectory(directory()).FullName;
-            Prune(folder);
-            var path = FreePath(folder);
-            var writer = new StreamWriter(new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read))
+            var path = Path.Combine(folder, attempt == 1 ? stem + Extension : $"{stem}-{attempt}{Extension}");
+            if (TryCreateNew(path) is { } stream)
             {
-                AutoFlush = true,
-            };
-            FilePath = path;
-            return writer;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            _echo.WriteLine($"The log file could not be written: {ex.Message}");
-            return StreamWriter.Null;
+                FilePath = path;
+                return new StreamWriter(stream) { AutoFlush = true };
+            }
         }
     }
 
-    private string FreePath(string folder)
+    /// <summary>Null when another run took <paramref name="path"/> first, in the same second.</summary>
+    private static FileStream? TryCreateNew(string path)
     {
-        var stem = $"{command.Replace(' ', '-')}-{clock.GetLocalNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}";
-        var path = Path.Combine(folder, stem + Extension);
-        for (var attempt = 2; File.Exists(path); attempt++)
+        try
         {
-            path = Path.Combine(folder, $"{stem}-{attempt}{Extension}");
+            return new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
         }
-
-        return path;
+        catch (IOException) when (File.Exists(path))
+        {
+            return null;
+        }
     }
 
     /// <summary>
