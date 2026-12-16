@@ -43,6 +43,34 @@ internal sealed class FeedCredentialResolver(
                 () => ResolveUncached(key.Ecosystem, key.FeedUrl, manifestDirectories))).Value;
 
     /// <summary>
+    /// Resolves each feed of <paramref name="entries"/> once, from the directories of every integration on it,
+    /// so the credential this run keeps for a feed does not depend on which integration asks first.
+    /// </summary>
+    public async Task ResolveFeedsAsync(
+        IEnumerable<InventoryEntry> entries,
+        Func<Guid, CancellationToken, Task<IReadOnlyList<OccurrenceRecord>>> listOccurrences,
+        CancellationToken ct)
+    {
+        var feeds = entries
+            .Where(e => !string.IsNullOrEmpty(e.ResolvedFeedUrl))
+            .GroupBy(e => (e.Ecosystem, FeedUrl: e.ResolvedFeedUrl));
+        foreach (var feed in feeds.Where(f => !_cache.ContainsKey(f.Key)))
+        {
+            var manifestDirectories = new List<string>();
+            foreach (var entry in feed)
+            {
+                var occurrences = await listOccurrences(entry.Id, ct).ConfigureAwait(false);
+                manifestDirectories.AddRange(occurrences.Select(o => NormalizeManifestDirectory(o.ManifestPath)));
+            }
+
+            Resolve(
+                feed.Key.Ecosystem,
+                feed.Key.FeedUrl,
+                [.. manifestDirectories.Distinct(StringComparer.OrdinalIgnoreCase)]);
+        }
+    }
+
+    /// <summary>
     /// The credential for <paramref name="entry"/>'s stored feed, searched from every directory the
     /// integration was found in, so a credential in a nested config is found too.
     /// </summary>

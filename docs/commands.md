@@ -74,7 +74,7 @@ Checks each tracked integration for new versions and writes one change report pe
 Scanning again is cheap: ody skips versions it has already seen.
 
 First, `scan` looks up the release-note and changelog sources of each integration that has none yet, several
-at once, and prints `finding changelog sources [23/144]` as each lookup ends. A first scan of a large project
+at once, and prints `ody scan: finding changelog sources [23/144]` as each lookup ends. A first scan of a large project
 spends most of its time here. A lookup that fails is retried on the next scan.
 
 - `--no-enrichment` skips looking online for missing release-note and changelog sources, and skips the

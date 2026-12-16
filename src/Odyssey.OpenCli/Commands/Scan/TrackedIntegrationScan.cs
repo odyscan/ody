@@ -54,6 +54,7 @@ internal sealed class TrackedIntegrationScan(
     public async Task<Outcome> RunAsync(Request request, TextWriter error, CancellationToken cancellationToken)
     {
         var (inventory, tracked, transitive, online) = request;
+        await credentialResolver.ResolveFeedsAsync(tracked, store.ListOccurrencesAsync, cancellationToken).ConfigureAwait(false);
         if (online)
         {
             await RunOnlinePrePassAsync(tracked, transitive, error, cancellationToken).ConfigureAwait(false);

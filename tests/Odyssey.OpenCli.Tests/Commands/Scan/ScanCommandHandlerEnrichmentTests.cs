@@ -214,6 +214,49 @@ public sealed class ScanCommandHandlerEnrichmentTests : IDisposable
     }
 
     [Test]
+    public async Task Run_OneOfTwoLookupsFails_CountsOnePackageAndSavesTheOther()
+    {
+        await _localStore.InitializeAsync(CancellationToken.None);
+        await SeedAsync("nuget", "Polly", "8.4.0");
+        await SeedAsync("nuget", "Serilog", "4.0.0");
+        _enrichmentDiscoverer.FirstCallFailure = new HttpRequestException("network down");
+        _enrichmentDiscoverer.Hint = new EnrichmentHint([new UrlCandidate("https://github.com/owner/repo", UrlKind.Repository)]);
+        _enrichmentProber.Result =
+        [
+            new ScannerSource(ScanSourceType.GitHubReleases,
+                "https://api.github.com/repos/owner/repo/releases", "GitHub Releases", "", false),
+        ];
+
+        var (_, _, stderr) = await InvokeAsync(OutputFormat.Text);
+
+        await Assert.That(stderr)
+            .Contains("ody scan: could not look up changelog sources for 1 package; the next scan tries again");
+        var integrations = await _localStore.ListIntegrationsAsync(CancellationToken.None);
+        await Assert.That(integrations.Count(i => i.EnrichmentSourcesDiscoveredAt is not null)).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task Run_SavingFoundSourcesFails_IsNotCountedAsAFailedLookup()
+    {
+        await _localStore.InitializeAsync(CancellationToken.None);
+        await SeedAsync("nuget", "Polly", "8.4.0");
+        await _fixture.ExecuteSqlAsync(
+            "CREATE TRIGGER refuse_insert BEFORE INSERT ON enrichment_sources BEGIN SELECT RAISE(ABORT, 'refused'); END;");
+        _enrichmentDiscoverer.Hint = new EnrichmentHint([new UrlCandidate("https://github.com/owner/repo", UrlKind.Repository)]);
+        _enrichmentProber.Result =
+        [
+            new ScannerSource(ScanSourceType.GitHubReleases,
+                "https://api.github.com/repos/owner/repo/releases", "GitHub Releases", "", false),
+        ];
+
+        var (exit, _, stderr) = await InvokeAsync(OutputFormat.Text);
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.Success);
+        await Assert.That(stderr).DoesNotContain("could not look up")
+            .Because("the lookup worked; the store refused the save, and the log says so");
+    }
+
+    [Test]
     public async Task Run_SeveralUnstampedIntegrations_LooksUpTheirSourcesAtOnce()
     {
         await _localStore.InitializeAsync(CancellationToken.None);
@@ -223,8 +266,8 @@ public sealed class ScanCommandHandlerEnrichmentTests : IDisposable
         var bothStarted = new TaskCompletionSource();
         _enrichmentDiscoverer.OnCall = async () =>
         {
-            if (Interlocked.Increment(ref started) == 2)
-                bothStarted.SetResult();
+            if (Interlocked.Increment(ref started) >= 2)
+                bothStarted.TrySetResult();
             await bothStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
         };
         _enrichmentDiscoverer.Hint = new EnrichmentHint([new UrlCandidate("https://github.com/owner/repo", UrlKind.Repository)]);
