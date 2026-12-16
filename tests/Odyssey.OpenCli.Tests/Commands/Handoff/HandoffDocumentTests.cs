@@ -32,7 +32,7 @@ public sealed class HandoffDocumentTests
     [Test]
     public async Task Build_NarrowedScope_NamesBothAxesEscaped()
     {
-        var document = HandoffDocument.Build([Report("npm", "polly")], new DiscoveryFilter(["npm"], "pol*"), PreparedAt);
+        var document = HandoffDocument.Build([Report("npm", "polly")], new DiscoveryFilter(["npm"], "pol*"), includeSuppressed: false, PreparedAt);
 
         await Assert.That(document.Text).Contains(@"for ecosystem npm, identifier pol\*.");
     }
@@ -40,7 +40,7 @@ public sealed class HandoffDocumentTests
     [Test]
     public async Task Build_SeveralPatterns_NamesEveryPatternEscaped()
     {
-        var document = HandoffDocument.Build([Report("nuget", "Polly")], new DiscoveryFilter([], "pol*", "serilog"), PreparedAt);
+        var document = HandoffDocument.Build([Report("nuget", "Polly")], new DiscoveryFilter([], "pol*", "serilog"), includeSuppressed: false, PreparedAt);
 
         await Assert.That(document.Text).Contains(@"for identifier pol\* or serilog.");
     }
@@ -139,7 +139,7 @@ public sealed class HandoffDocumentTests
         await Assert.That(Tokens(document.Text)).IsLessThanOrEqualTo(HandoffDocument.TokenLimit);
         await Assert.That(document.Entries.Count(e => !e.CanShrink)).IsEqualTo(20);
         await Assert.That(document.Shrunk).IsNotEmpty();
-        await Assert.That(document.Text).Contains($"\n+{document.Shrunk.Count} upgrades with no known breaking change: upgrade-");
+        await Assert.That(document.Text).Contains($"\n+{document.Shrunk.Count} upgrades with no known breaking change: npm:upgrade-");
     }
 
     [Test]
@@ -150,7 +150,9 @@ public sealed class HandoffDocumentTests
         var document = Build([.. upgrades]);
 
         await Assert.That(Tokens(document.Text)).IsLessThanOrEqualTo(HandoffDocument.TokenLimit);
-        await Assert.That(document.Text).Contains(" more (`ody report list`).");
+        await Assert.That(Tokens(document.Text)).IsGreaterThan(HandoffDocument.TokenLimit - 20)
+            .Because("the closing line names upgrades until the room runs out");
+        await Assert.That(document.Text).Contains(" more; `ody handoff --json` lists them.\n");
     }
 
     [Test]
@@ -165,10 +167,54 @@ public sealed class HandoffDocumentTests
         await Assert.That(document.Shrunk).IsEmpty();
     }
 
+    [Test]
+    public async Task Build_ScopedOverflow_TheHintKeepsTheScopeAndAll()
+    {
+        var upgrades = Enumerable.Range(0, 2000).Select(i => Report("npm", $"upgrade-with-a-long-name-{i:D4}"));
+
+        var document = HandoffDocument.Build([.. upgrades], new DiscoveryFilter(["npm"], "up*"), includeSuppressed: true, PreparedAt);
+
+        await Assert.That(document.Text).Contains("`ody handoff --json -e npm -i 'up*' --all` lists them.");
+    }
+
+    [Test]
+    public async Task Build_FindingsFillTheLimit_OneShrunkUpgradeIsCountedInAShortLine()
+    {
+        var findings = Enumerable.Range(0, 200)
+            .Select(i => Report("npm", $"breaking-{i:D3}", Severity.Critical, breaking: ["removed an API"]));
+
+        var document = Build([.. findings, Report("npm", "zod")]);
+
+        await Assert.That(document.Shrunk.Count).IsEqualTo(1);
+        await Assert.That(document.Text).EndsWith("\n+1 upgrade with no known breaking change; `ody handoff --json` lists them.\n");
+    }
+
+    [Test]
+    public async Task Build_CurrentVersionReportsOverTheLimit_KeepTheirEntries()
+    {
+        var notices = Enumerable.Range(0, 300).Select(i => Report("npm", $"deprecated-{i:D3}") with { ToVersion = "1.0.0" });
+
+        var document = Build([.. notices]);
+
+        await Assert.That(document.Entries.Count).IsEqualTo(300);
+        await Assert.That(document.Shrunk).IsEmpty();
+    }
+
+    [Test]
+    public async Task Build_ManyAdvisories_StillNamesTheBreakingVersions()
+    {
+        SecurityAdvisory[] advisories = [.. Enumerable.Range(0, 35).Select(i => new SecurityAdvisory($"GHSA-{i:D3}", "Low", null, "", "", ""))];
+
+        var document = Build([Report("npm", "aws-sdk", Severity.Critical, breaking: ["drops v2 clients"], advisories: advisories)]);
+
+        await Assert.That(document.Text).Contains(", 1 breaking change (2.0.0)\n");
+        await Assert.That(document.Entries[0].BreakingVersions).IsEquivalentTo(["2.0.0"]);
+    }
+
     private static int Tokens(string text) => (text.Length + 3) / 4;
 
     private static HandoffDocument Build(IReadOnlyList<ChangeReportRecord> reports) =>
-        HandoffDocument.Build(reports, DiscoveryFilter.None, PreparedAt);
+        HandoffDocument.Build(reports, DiscoveryFilter.None, includeSuppressed: false, PreparedAt);
 
     private static ChangeReportRecord Report(
         string ecosystem,

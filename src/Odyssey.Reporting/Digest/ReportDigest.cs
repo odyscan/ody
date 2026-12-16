@@ -29,6 +29,9 @@ public sealed record ReportDigest(
     /// <summary>The reason given for versions whose scan recorded none.</summary>
     public const string NoReasonRecorded = "no reason recorded";
 
+    /// <summary>The versions that brought a breaking change, newest first, the ones left out for room included.</summary>
+    public IReadOnlyList<string> BreakingVersions { get; init; } = [];
+
     /// <summary>The total of the changes left out for room.</summary>
     public int MoreChanges => MoreBreakingChanges + MoreDeprecations + MoreCompatibilityNotes;
 
@@ -49,7 +52,8 @@ public sealed record ReportDigest(
         var (breakingBy, deprecatedBy) = BroughtBy(versions);
         var ranked = new Ranking(versions, toVersion);
         var room = Math.Max(0, MaxEntries - advisories.Count);
-        var (breaking, moreBreaking) = Fit(ranked.Entries(metadata.BreakingChanges, breakingBy), ref room);
+        var allBreaking = ranked.Entries(metadata.BreakingChanges, breakingBy);
+        var (breaking, moreBreaking) = Fit(allBreaking, ref room);
         var (deprecations, moreDeprecations) = Fit(ranked.Entries(metadata.Deprecations, deprecatedBy), ref room);
         var (compatibility, moreCompatibility) = Fit(ranked.Entries(metadata.CompatibilityNotes, []), ref room);
 
@@ -66,7 +70,10 @@ public sealed record ReportDigest(
             metadata.MigrationSteps.Length,
             versions.Count,
             versions.Count - withoutNotes.Count,
-            GapsByReason(withoutNotes));
+            GapsByReason(withoutNotes))
+        {
+            BreakingVersions = [.. allBreaking.Select(e => e.Version).Distinct(StringComparer.Ordinal)],
+        };
     }
 
     /// <summary>

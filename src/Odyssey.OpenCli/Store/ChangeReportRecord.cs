@@ -27,6 +27,9 @@ internal sealed record ChangeReportRecord
 
     public required string ToVersion { get; init; }
 
+    /// <summary><c>ecosystem:name</c>, as <c>report show</c> takes it.</summary>
+    public string Package => $"{Ecosystem}:{Identifier}";
+
     /// <summary>The generator's severity word (<c>Low</c> … <c>Critical</c>), also stored as a column.</summary>
     public string Severity => Content.Report.Severity.ToString();
 

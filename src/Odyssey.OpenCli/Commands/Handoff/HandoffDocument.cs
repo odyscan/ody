@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Odyssey.Abstractions.Discovery;
+using Odyssey.OpenCli.Output;
 using Odyssey.OpenCli.Store;
 using Odyssey.Reporting.Formatting;
 
@@ -8,8 +9,8 @@ namespace Odyssey.OpenCli.Commands.Handoff;
 
 /// <summary>
 /// The index <c>ody handoff</c> writes: a title, a short preamble, then one entry per report, most urgent first.
-/// Past <see cref="TokenLimit"/>, upgrades with no advisory and no breaking change shrink, from the last, to
-/// names in one closing line. Findings always keep their entries.
+/// Past <see cref="TokenLimit"/>, upgrades with no finding and no breaking change shrink, from the last, to
+/// names in one closing line. Findings always keep their entries, even past the limit.
 /// </summary>
 internal sealed record HandoffDocument(string Text, IReadOnlyList<HandoffEntry> Entries, IReadOnlyList<HandoffEntry> Shrunk)
 {
@@ -23,10 +24,12 @@ internal sealed record HandoffDocument(string Text, IReadOnlyList<HandoffEntry> 
     /// <summary>Room kept for the closing line once anything shrinks: its words, counts and at least one name.</summary>
     private const int TailReserve = 200;
 
-    private const string ListCommand = "ody report list";
-
-    /// <summary>The index of <paramref name="reports"/>, which come most urgent first.</summary>
-    public static HandoffDocument Build(IReadOnlyList<ChangeReportRecord> reports, DiscoveryFilter scope, DateTime preparedAt)
+    /// <summary>
+    /// The index of <paramref name="reports"/>, which come most urgent first. <paramref name="includeSuppressed"/> is
+    /// whether <c>--all</c> was given, which the closing line's hint repeats.
+    /// </summary>
+    public static HandoffDocument Build(
+        IReadOnlyList<ChangeReportRecord> reports, DiscoveryFilter scope, bool includeSuppressed, DateTime preparedAt)
     {
         ArgumentNullException.ThrowIfNull(reports);
         ArgumentNullException.ThrowIfNull(scope);
@@ -41,60 +44,96 @@ internal sealed record HandoffDocument(string Text, IReadOnlyList<HandoffEntry> 
             .Select(r => new HandoffEntry(r))
             .Select(e => (Entry: e, Markdown: Environment.NewLine + e.ToMarkdown()))
             .ToList();
-
-        var length = top.Length + entries.Sum(e => e.Markdown.Length);
-        var shrunk = new List<HandoffEntry>();
-        bool Over() => length > MaxCharacters || (shrunk.Count > 0 && length + TailReserve > MaxCharacters);
-        for (var i = entries.Count - 1; i >= 0 && Over(); i--)
-        {
-            if (entries[i].Entry.CanShrink)
-            {
-                length -= entries[i].Markdown.Length;
-                shrunk.Insert(0, entries[i].Entry);
-                entries.RemoveAt(i);
-            }
-        }
+        var shrink = ToShrink(entries, top.Length + entries.Sum(e => e.Markdown.Length));
+        var kept = entries.Where(e => !shrink.Contains(e.Entry)).ToList();
+        HandoffEntry[] shrunk = [.. entries.Select(e => e.Entry).Where(shrink.Contains)];
 
         var sb = new StringBuilder(top);
-        foreach (var (_, markdown) in entries)
+        foreach (var (_, markdown) in kept)
         {
             sb.Append(markdown);
         }
 
-        if (shrunk.Count > 0)
+        if (shrunk.Length > 0)
         {
             sb.AppendLine();
-            sb.AppendLine(Tail(shrunk, room: MaxCharacters - sb.Length - Environment.NewLine.Length));
+            var hint = Hint(scope, includeSuppressed);
+            sb.AppendLine(Tail(shrunk, hint, room: MaxCharacters - sb.Length - Environment.NewLine.Length));
         }
 
-        return new(sb.ToString(), [.. entries.Select(e => e.Entry)], shrunk);
+        return new(sb.ToString(), [.. kept.Select(e => e.Entry)], shrunk);
     }
 
-    /// <summary>The closing line that names the shrunk upgrades while <paramref name="room"/> characters last.</summary>
-    private static string Tail(IReadOnlyList<HandoffEntry> shrunk, int room)
+    /// <summary>
+    /// The entries to shrink, from the last: once the index is over the limit, enough that it fits with room for
+    /// the closing line.
+    /// </summary>
+    private static HashSet<HandoffEntry> ToShrink(IReadOnlyList<(HandoffEntry Entry, string Markdown)> entries, int length)
     {
-        var head = $"+{shrunk.Count} upgrades with no known breaking change: ";
-        string[] names = [.. shrunk.Select(e => e.Report.Identifier.EscapeMarkdownInline())];
-        var all = head + string.Join(", ", names) + ".";
+        var shrink = new HashSet<HandoffEntry>();
+        if (length <= MaxCharacters)
+        {
+            return shrink;
+        }
+
+        for (var i = entries.Count - 1; i >= 0 && length + TailReserve > MaxCharacters; i--)
+        {
+            if (entries[i].Entry.CanShrink)
+            {
+                length -= entries[i].Markdown.Length;
+                shrink.Add(entries[i].Entry);
+            }
+        }
+
+        return shrink;
+    }
+
+    /// <summary>
+    /// The closing line: the shrunk upgrades by <c>ecosystem:name</c> while <paramref name="room"/> characters
+    /// last, then a count of the rest and the command that lists them all.
+    /// </summary>
+    private static string Tail(IReadOnlyList<HandoffEntry> shrunk, string hint, int room)
+    {
+        var upgrades = $"+{Counted.Of(shrunk.Count, "upgrade")} with no known breaking change";
+        string[] names = [.. shrunk.Select(e => e.Report.Package.EscapeMarkdownInline())];
+        var all = $"{upgrades}: {string.Join(", ", names)}.";
         if (all.Length <= room)
         {
             return all;
         }
 
+        var head = upgrades + ": ";
         var shown = 0;
-        var used = head.Length + RestLength(names.Length);
-        while (shown < names.Length && used + names[shown].Length + 2 + RestLength(names.Length - shown - 1) <= room)
+        var used = head.Length;
+        while (shown < names.Length && used + names[shown].Length + 2 + Rest(names.Length - shown - 1, hint).Length <= room)
         {
             used += names[shown].Length + 2;
             shown++;
         }
 
-        return head + string.Concat(names.Take(shown).Select(n => n + ", ")) + Rest(names.Length - shown);
+        return shown == 0
+            ? $"{upgrades}; {hint.ToMarkdownCodeSpan()} lists them."
+            : head + string.Concat(names.Take(shown).Select(n => n + ", ")) + Rest(names.Length - shown, hint);
     }
 
-    private static string Rest(int count) => $"… and {count} more ({ListCommand.ToMarkdownCodeSpan()}).";
+    private static string Rest(int count, string hint) => $"… and {count} more; {hint.ToMarkdownCodeSpan()} lists them.";
 
-    private static int RestLength(int count) => Rest(count).Length;
+    /// <summary><c>handoff --json</c> in the same scope, whose <c>more</c> names every shrunk upgrade.</summary>
+    private static string Hint(DiscoveryFilter scope, bool includeSuppressed)
+    {
+        var sb = new StringBuilder("ody handoff --json");
+        foreach (var ecosystem in scope.Ecosystems)
+        {
+            sb.Append(" -e ").Append(ecosystem);
+        }
+
+        foreach (var pattern in scope.IdentifierPatterns)
+        {
+            sb.Append(" -i '").Append(pattern).Append('\'');
+        }
+
+        return includeSuppressed ? sb.Append(" --all").ToString() : sb.ToString();
+    }
 
     private static string Top(IReadOnlyList<ChangeReportRecord> reports, DiscoveryFilter scope, DateTime preparedAt)
     {

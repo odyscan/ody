@@ -49,6 +49,17 @@ public sealed class ReportShowCommandTests : IDisposable
     }
 
     [Test]
+    public async Task Show_EcosystemColonGlob_MatchesLikeIdentifier()
+    {
+        await ReportRows.SeedAsync(_repoRoot, "npm", "Polly", ("1.0.0", "1.1.0"));
+
+        var (exit, stdout, _) = await OdyCli.InvokeAsync("report", "show", "npm:pol*", "--path", _repoRoot);
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.Success);
+        await Assert.That(stdout).Contains("# npm · Polly");
+    }
+
+    [Test]
     public async Task Show_BareName_ShowsItInEveryEcosystem()
     {
         await ReportRows.SeedAsync(_repoRoot, "nuget", "Polly", ("8.4.0", "8.5.0"));
@@ -74,6 +85,7 @@ public sealed class ReportShowCommandTests : IDisposable
 
     [Test]
     [Arguments("npm:")]
+    [Arguments(":Polly")]
     [Arguments(" ")]
     public async Task Show_BlankName_ReturnsInvalidUsage(string package)
     {

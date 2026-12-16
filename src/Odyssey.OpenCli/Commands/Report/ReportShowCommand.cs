@@ -54,7 +54,7 @@ internal static class ReportShowCommand
                 if (!TryParsePackage(package, out filter))
                 {
                     return invocation.Context.Fail(
-                        CommandLabel, ExitCodes.InvalidUsage, $"'{package}' names no package; give it as ecosystem:name, like npm:aws-sdk.");
+                        CommandLabel, ExitCodes.InvalidUsage, $"'{package}' names no package; give ecosystem:name, like npm:aws-sdk, or a name.");
                 }
             }
 
@@ -74,13 +74,13 @@ internal static class ReportShowCommand
         return command;
     }
 
-    /// <summary>Reads <c>ecosystem:name</c> or a bare name, split on the first colon.</summary>
+    /// <summary>Reads <c>ecosystem:name</c> or a bare name, split on the first colon. Neither half may be blank.</summary>
     private static bool TryParsePackage(string package, out DiscoveryFilter filter)
     {
         var colon = package.IndexOf(':', StringComparison.Ordinal);
         var ecosystem = colon < 0 ? string.Empty : package[..colon].Trim();
         var name = (colon < 0 ? package : package[(colon + 1)..]).Trim();
         filter = new DiscoveryFilter(ecosystem.Length == 0 ? [] : [ecosystem], name);
-        return name.Length > 0;
+        return name.Length > 0 && (colon < 0 || ecosystem.Length > 0);
     }
 }

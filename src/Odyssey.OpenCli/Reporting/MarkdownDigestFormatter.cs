@@ -79,6 +79,6 @@ internal static class MarkdownDigestFormatter
         return leftOut.Length == 0
             ? null
             : $"Left out: {string.Join(", ", leftOut)}. Full report: "
-                + $"ody report show --full {row.Ecosystem}:{row.Identifier}".ToMarkdownCodeSpan();
+                + $"ody report show --full {row.Package}".ToMarkdownCodeSpan();
     }
 }
