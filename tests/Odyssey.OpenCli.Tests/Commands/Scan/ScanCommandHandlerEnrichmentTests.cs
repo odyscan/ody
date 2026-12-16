@@ -185,6 +185,102 @@ public sealed class ScanCommandHandlerEnrichmentTests : IDisposable
     }
 
     [Test]
+    public async Task Run_UnstampedIntegrations_WritesALineAsEachSourceLookupEnds()
+    {
+        await _localStore.InitializeAsync(CancellationToken.None);
+        await SeedAsync("nuget", "Polly", "8.4.0");
+        await SeedAsync("nuget", "Serilog", "4.0.0");
+
+        var (_, _, stderr) = await InvokeAsync(OutputFormat.Text);
+
+        await Assert.That(stderr).Contains("ody scan: finding changelog sources [1/2]");
+        await Assert.That(stderr).Contains("ody scan: finding changelog sources [2/2]");
+    }
+
+    [Test]
+    public async Task Run_SourceLookupsFail_SaysOnceHowManyPackagesWait()
+    {
+        await _localStore.InitializeAsync(CancellationToken.None);
+        await SeedAsync("nuget", "Polly", "8.4.0");
+        await SeedAsync("nuget", "Serilog", "4.0.0");
+        _enrichmentDiscoverer.Hint = new EnrichmentHint([new UrlCandidate("https://github.com/owner/repo", UrlKind.Repository)]);
+        _enrichmentProber.Throw = new HttpRequestException("network down");
+
+        var (exit, _, stderr) = await InvokeAsync(OutputFormat.Text);
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.Success);
+        await Assert.That(stderr)
+            .Contains("ody scan: could not look up changelog sources for 2 packages; the next scan tries again");
+    }
+
+    [Test]
+    public async Task Run_SeveralUnstampedIntegrations_LooksUpTheirSourcesAtOnce()
+    {
+        await _localStore.InitializeAsync(CancellationToken.None);
+        await SeedAsync("nuget", "Polly", "8.4.0");
+        await SeedAsync("nuget", "Serilog", "4.0.0");
+        var started = 0;
+        var bothStarted = new TaskCompletionSource();
+        _enrichmentDiscoverer.OnCall = async () =>
+        {
+            if (Interlocked.Increment(ref started) == 2)
+                bothStarted.SetResult();
+            await bothStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        };
+        _enrichmentDiscoverer.Hint = new EnrichmentHint([new UrlCandidate("https://github.com/owner/repo", UrlKind.Repository)]);
+        _enrichmentProber.Result =
+        [
+            new ScannerSource(ScanSourceType.GitHubReleases,
+                "https://api.github.com/repos/owner/repo/releases", "GitHub Releases", "", false),
+        ];
+
+        await InvokeAsync(OutputFormat.Text);
+
+        var integrations = await _localStore.ListIntegrationsAsync(CancellationToken.None);
+        await Assert.That(integrations.All(i => i.EnrichmentSourcesDiscoveredAt is not null)).IsTrue()
+            .Because("each lookup waits for the other, so one at a time would time out the first");
+    }
+
+    [Test]
+    public async Task Run_UnstampedIntegration_LooksUpAtItsStoredFeed()
+    {
+        await _localStore.InitializeAsync(CancellationToken.None);
+        await SeedAsync("nuget", "Acme.Widgets", "1.2.3", feedUrl: "https://nuget.acme.internal/v3/index.json");
+
+        await InvokeAsync(OutputFormat.Text);
+
+        await Assert.That(_enrichmentDiscoverer.LastPrimarySourceUrl).IsEqualTo("https://nuget.acme.internal/v3/index.json");
+    }
+
+    [Test]
+    public async Task Run_NoSourcesFound_LeavesTheIntegrationForTheNextScan()
+    {
+        await _localStore.InitializeAsync(CancellationToken.None);
+        var entry = await SeedAsync("nuget", "Polly", "8.4.0");
+
+        await InvokeAsync(OutputFormat.Text);
+
+        var fetched = await _localStore.FindIntegrationByIdAsync(entry.Id, CancellationToken.None);
+        await Assert.That(fetched!.EnrichmentSourcesDiscoveredAt).IsNull()
+            .Because("an empty result is not stamped, so the next scan looks again");
+    }
+
+    [Test]
+    public async Task Run_IntegrationWithNoFeedUrl_IsNotLookedUp()
+    {
+        await _localStore.InitializeAsync(CancellationToken.None);
+        var entry = await SeedAsync("nuget", "Polly", "8.4.0", feedUrl: string.Empty);
+        _enrichmentDiscoverer.Hint = new EnrichmentHint([new UrlCandidate("https://github.com/App-vNext/Polly", UrlKind.Repository)]);
+
+        await InvokeAsync(OutputFormat.Text);
+
+        await Assert.That(_enrichmentDiscoverer.Calls).IsEqualTo(0)
+            .Because("a row with no resolved feed would be probed at a wrong default feed");
+        var fetched = await _localStore.FindIntegrationByIdAsync(entry.Id, CancellationToken.None);
+        await Assert.That(fetched!.EnrichmentSourcesDiscoveredAt).IsNull();
+    }
+
+    [Test]
     public async Task Run_PersistedUnknownEnrichmentType_IsSkippedFromTheMerge()
     {
         await _localStore.InitializeAsync(CancellationToken.None);

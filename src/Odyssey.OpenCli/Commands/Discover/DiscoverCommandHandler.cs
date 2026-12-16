@@ -96,7 +96,7 @@ internal sealed class DiscoverCommandHandler(
         }
 
         var review = TrackingReviewBuilder.Build(discovery.Integrations, baselineStep.Value.After(absentStep.Value));
-        return await PresentAndEnrichAsync(run, review, saved.Value, cancellationToken).ConfigureAwait(false);
+        return await presenter.PresentAsync(review, run.Context, run.Steps, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<StepResult<AbsentOutcome>> CleanUpAbsentAsync(
@@ -114,29 +114,6 @@ internal sealed class DiscoverCommandHandler(
         }
 
         return absentStep;
-    }
-
-    private async Task<int> PresentAndEnrichAsync(
-        DiscoverRun run,
-        TrackingReview review,
-        IReadOnlyList<InventoryEntry> saved,
-        CancellationToken cancellationToken)
-    {
-        var presentationCode = await presenter
-            .PresentAsync(review, run.Context, run.Steps, cancellationToken)
-            .ConfigureAwait(false);
-        if (presentationCode != ExitCodes.Success)
-        {
-            return presentationCode;
-        }
-
-        if (!run.Options.NoEnrichment)
-        {
-            await persistence.BackfillEnrichmentSourcesAsync(saved, run.Stamp, cancellationToken)
-                .ConfigureAwait(false);
-        }
-
-        return ExitCodes.Success;
     }
 
     private string? UsageProblem(DiscoverOptions options, DiscoveryFilter filter)

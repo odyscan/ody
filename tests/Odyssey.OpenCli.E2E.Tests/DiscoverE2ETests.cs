@@ -11,7 +11,7 @@ internal sealed class DiscoverE2ETests
         sample.Write(workspace.Root);
 
         var (exitCode, stdout, stderr) = await OdyCli.InvokeAsync(
-            "discover", "--path", workspace.Root, "--no-enrichment");
+            "discover", "--path", workspace.Root);
 
         await Assert.That(exitCode).IsEqualTo(ExitCodes.Success);
         await Assert.That(stderr).DoesNotContain("failed");

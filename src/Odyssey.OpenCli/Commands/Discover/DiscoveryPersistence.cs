@@ -7,14 +7,13 @@ namespace Odyssey.OpenCli.Commands.Discover;
 
 /// <summary>
 /// What one <c>ody discover</c> run writes: the integrations with their occurrences and the transitive packages,
-/// each with the feed it comes from, and, after the review, the saved integrations' enrichment sources.
+/// each with the feed it comes from.
 /// </summary>
 internal sealed class DiscoveryPersistence(
     OdysseyWorkspace workspace,
     ILocalStore store,
     TransitivePackageStore transitivePackages,
-    FeedResolverFactory feedResolvers,
-    EnrichmentSourceBackfill enrichmentBackfill)
+    FeedResolverFactory feedResolvers)
 {
     /// <summary>
     /// Saves the run's integrations, then its transitive packages, as two store steps. Returns the saved
@@ -45,9 +44,6 @@ internal sealed class DiscoveryPersistence(
             ? new StepResult<IReadOnlyList<InventoryEntry>>(exitCode, [])
             : persisted;
     }
-
-    public Task BackfillEnrichmentSourcesAsync(IReadOnlyList<InventoryEntry> persisted, DateTime stamp, CancellationToken cancellationToken) =>
-        enrichmentBackfill.RunAsync(persisted, stamp, cancellationToken);
 
     private async Task<IReadOnlyList<InventoryEntry>> PersistAsync(
         IReadOnlyList<ConsolidatedIntegration> consolidated,

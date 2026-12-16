@@ -1,5 +1,4 @@
 using Microsoft.Data.Sqlite;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.Abstractions.Discovery;
@@ -18,7 +17,6 @@ namespace Odyssey.OpenCli.Tests.Commands.Discover;
 internal sealed class DiscoverCommandHandlerFixture : IDisposable
 {
     private readonly TempWorkspace _temp;
-    private readonly List<ServiceProvider> _scopeProviders = [];
 
     internal string RepoRoot { get; }
     internal OdysseyWorkspace Workspace { get; }
@@ -36,22 +34,14 @@ internal sealed class DiscoverCommandHandlerFixture : IDisposable
         TransitivePackages = new TransitivePackageStore(connection);
     }
 
-    public void Dispose()
-    {
-        foreach (var provider in _scopeProviders)
-        {
-            provider.Dispose();
-        }
-        _temp.Dispose();
-    }
+    public void Dispose() => _temp.Dispose();
 
     internal async Task<int> RunAsync(IDiscoveryEngine engine, DiscoverRun? run = null)
     {
         run ??= new DiscoverRun();
-        var (filter, prune, untrackAbsent, noEnrichment, error, prompt) =
-            (run.Filter, run.Prune, run.UntrackAbsent, run.NoEnrichment, run.Error, run.Prompt);
-        var (scopeFactory, format, output, logger, interactive) =
-            (run.ScopeFactory, run.Format, run.Output, run.Logger, run.Interactive);
+        var (filter, prune, untrackAbsent, error, prompt) =
+            (run.Filter, run.Prune, run.UntrackAbsent, run.Error, run.Prompt);
+        var (format, output, logger, interactive) = (run.Format, run.Output, run.Logger, run.Interactive);
         var userNpmrcInRepoNotOnMachine = RepoRoot;
         var persistence = new DiscoveryPersistence(
             Workspace,
@@ -61,11 +51,7 @@ internal sealed class DiscoverCommandHandlerFixture : IDisposable
                 Workspace,
                 new NuGetConfigReader(new RealFileSystem(), NullLogger<NuGetConfigReader>.Instance),
                 new NpmConfigReader(
-                    new RealFileSystem(), NullLogger<NpmConfigReader>.Instance, userConfigDirectory: userNpmrcInRepoNotOnMachine)),
-            new EnrichmentSourceBackfill(
-                NullLogger<EnrichmentSourceBackfill>.Instance,
-                Store,
-                scopeFactory ?? BuildScopeFactory()));
+                    new RealFileSystem(), NullLogger<NpmConfigReader>.Instance, userConfigDirectory: userNpmrcInRepoNotOnMachine)));
         var handler = new DiscoverCommandHandler(
             logger ?? NullLogger<DiscoverCommandHandler>.Instance,
             Workspace,
@@ -76,31 +62,12 @@ internal sealed class DiscoverCommandHandlerFixture : IDisposable
             persistence);
 
         return await handler.RunAsync(
-            new DiscoverOptions(prune, untrackAbsent, noEnrichment),
+            new DiscoverOptions(prune, untrackAbsent),
             filter ?? DiscoveryFilter.None,
             OutputContext.Text(output ?? new StringWriter(), error ?? new StringWriter())
                 with
             { Format = format, Interactive = interactive },
             CancellationToken.None);
-    }
-
-    /// <summary>
-    /// A real <see cref="EnrichmentSourceResolver"/> wired to fakes. With no discoverers it returns nothing, so the
-    /// enrichment pass leaves each integration unstamped without touching the network.
-    /// </summary>
-    internal IServiceScopeFactory BuildScopeFactory(
-        FakeEnrichmentProber? prober = null,
-        params FakeEnrichmentDiscoverer[] discoverers)
-    {
-        var services = new ServiceCollection();
-        services.AddScoped(_ => new EnrichmentSourceResolver(
-            discoverers,
-            prober ?? new FakeEnrichmentProber(),
-            new FakeKnownEnrichmentProvider(),
-            NullLogger<EnrichmentSourceResolver>.Instance));
-        var provider = services.BuildServiceProvider();
-        _scopeProviders.Add(provider);
-        return provider.GetRequiredService<IServiceScopeFactory>();
     }
 
     /// <summary>
@@ -148,13 +115,9 @@ internal sealed class DiscoverCommandHandlerFixture : IDisposable
 
         public bool UntrackAbsent { get; init; }
 
-        public bool NoEnrichment { get; init; }
-
         public TextWriter? Error { get; init; }
 
         public ITrackingReviewPrompt? Prompt { get; init; }
-
-        public IServiceScopeFactory? ScopeFactory { get; init; }
 
         public OutputFormat Format { get; init; } = OutputFormat.Text;
 

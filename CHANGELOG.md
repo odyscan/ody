@@ -6,7 +6,16 @@ below, so add each change under Unreleased as it lands.
 
 ## [Unreleased]
 
+### Breaking
+
+- `ody discover --no-enrichment` is removed. `discover` no longer looks for release-note and changelog
+  sources, so it returns as soon as it has printed its list; drop the flag from scripts.
+
 ### Changed
+
+- `ody scan` looks up the release-note and changelog sources of every package before it checks for new
+  versions, several at once and with no 30-second limit, and shows its progress. A package's lookup that fails
+  is counted in one line, and the next scan tries it again.
 
 - The console shows progress and results, not logs. Each run writes its log to `.ody/logs/` (outside a
   repository, `~/.ody/logs/`) and keeps the last 10. A run that logged a warning or an error ends with one line

@@ -47,6 +47,7 @@ public sealed class ScanCommandHandlerProgressTests
 
         await Assert.That(Lines(stderr)).IsEqualTo(string.Join('\n',
             [
+                "ody scan: finding changelog sources [1/1]",
                 "ody scan: checking advisories",
                 "ody scan: [1/1] npm left-pad",
                 "ody scan: checking transitive packages",

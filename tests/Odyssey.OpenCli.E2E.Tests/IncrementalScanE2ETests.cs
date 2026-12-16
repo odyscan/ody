@@ -56,7 +56,7 @@ internal sealed class IncrementalScanE2ETests
         sample.SeedNextVersion(registries);
         sample.Write(root);
 
-        var (discoverExit, _, _) = await OdyCli.InvokeAsync("discover", "--path", root, "--no-enrichment");
+        var (discoverExit, _, _) = await OdyCli.InvokeAsync("discover", "--path", root);
         await Assert.That(discoverExit).IsEqualTo(ExitCodes.Success);
         var (scanExit, _, _) = await OdyCli.InvokeAsync("scan", "--path", root, "--no-enrichment");
         await Assert.That(scanExit).IsEqualTo(ExitCodes.Success);

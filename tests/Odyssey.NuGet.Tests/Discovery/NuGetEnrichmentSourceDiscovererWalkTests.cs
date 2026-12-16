@@ -27,7 +27,7 @@ public sealed class NuGetEnrichmentSourceDiscovererWalkTests
 
         var leafRequests = handler.SentRequests.Count(
             r => r.RequestUri!.AbsoluteUri.Contains("catalog0/data/urlless.", StringComparison.Ordinal));
-        await Assert.That(leafRequests).IsEqualTo(5).Because("EnrichmentSourceBackfill gives the whole pass 30 seconds, which one package must not spend");
+        await Assert.That(leafRequests).IsEqualTo(5).Because("scan looks up every package's sources before it polls, so one package must not hold up the rest");
     }
 
     private static string TwoPageRegistrationIndexOlderPageHasUrl(string olderProjectUrl) => $$"""

@@ -11,6 +11,12 @@ internal static class ScanProgressLines
 {
     private const string Prefix = $"ody {ScanCommand.Name}: ";
 
+    public static void FindingSources(TextWriter error, int ended, int total) =>
+        Write(error, $"finding changelog sources [{ended}/{total}]");
+
+    public static void SourceLookupsFailed(TextWriter error, int failed) =>
+        Write(error, $"could not look up changelog sources for {failed} packages; the next scan tries again");
+
     public static void CheckingAdvisories(TextWriter error) => Write(error, "checking advisories");
 
     public static void Integration(TextWriter error, int number, int total, InventoryEntry entry)
