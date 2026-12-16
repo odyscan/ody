@@ -15,7 +15,8 @@ internal static class RunLogFolder
 
     /// <summary>
     /// A command never creates <c>.ody/</c> for its log: commands that find no workspace tell the user to run
-    /// <c>discover</c>, and a folder made for a log would hide that.
+    /// <c>discover</c>, and a folder made for a log would hide that. A cloned repository can link <c>.ody</c> or
+    /// its <c>logs</c> anywhere, and pruning deletes there, so a link sends the log to the user's folder.
     /// </summary>
     public static string For(string repositoryRoot)
     {
@@ -25,6 +26,9 @@ internal static class RunLogFolder
         }
 
         var workspace = new OdysseyWorkspace(repositoryRoot);
-        return workspace.Exists ? Path.Combine(workspace.WorkspaceDirectory, FolderName) : UserDirectory;
+        var logs = Path.Combine(workspace.WorkspaceDirectory, FolderName);
+        return workspace.Exists && !IsLink(workspace.WorkspaceDirectory) && !IsLink(logs) ? logs : UserDirectory;
     }
+
+    private static bool IsLink(string folder) => new DirectoryInfo(folder).LinkTarget is not null;
 }
