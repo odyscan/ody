@@ -80,7 +80,7 @@ public sealed class LocalScanStoreScanTargetTests : IDisposable
                     fileSystem, trustPolicy, NullLogger<NuGetCredentialReader>.Instance,
                     environmentLookup: name => name == "ACME_PAT" ? "token-from-env" : null),
                 new NpmCredentialReader(fileSystem, trustPolicy, NullLogger<NpmCredentialReader>.Instance),
-            ]);
+            ], NullLogger<FeedCredentialResolver>.Instance);
         var scanStore = new LocalScanStore(_fixture.LocalStore, _fixture.Versions, resolver, new AmbientGitHubTokenReader(NullLogger.Instance, ghCliLookup: StubGhCli.None));
 
         var entry = await _fixture.SaveAsync(NewEntry(ecosystem: "nuget", name: "Acme.Sdk", version: "1.0.0", feedUrl: feedUrl));
