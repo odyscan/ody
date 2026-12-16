@@ -96,46 +96,50 @@ internal sealed class CommandHost
         {
             var context = CreateContext(parseResult);
             var repositoryRoot = string.Empty;
-            using var log = new RunLog(
+            var log = new RunLog(
                 () => RunLogFolder.For(repositoryRoot), label, Verbose(parseResult), context.Error, TimeProvider.System);
-            var filter = DiscoveryFilter.None;
-            string problem;
-
-            if (pathOption is not null)
+            try
             {
-                using var loggerFactory = LoggerFactory.Create(logging => logging.AddOpenCliLog(log));
-                if (!WorkspacePathResolver.TryResolve(
-                        label, parseResult.GetValue(pathOption),
-                        loggerFactory.CreateLogger(typeof(WorkspacePathResolver)), out repositoryRoot, out problem))
+                var filter = DiscoveryFilter.None;
+                string problem;
+
+                if (pathOption is not null)
+                {
+                    using var loggerFactory = LoggerFactory.Create(logging => logging.AddOpenCliLog(log));
+                    if (!WorkspacePathResolver.TryResolve(
+                            label, parseResult.GetValue(pathOption),
+                            loggerFactory.CreateLogger(typeof(WorkspacePathResolver)), out repositoryRoot, out problem))
+                    {
+                        return context.Fail(label, ExitCodes.InvalidUsage, problem);
+                    }
+                }
+
+                if (filterOptions is not null && !filterOptions.TryBuildFilter(parseResult, out filter, out problem))
                 {
                     return context.Fail(label, ExitCodes.InvalidUsage, problem);
                 }
-            }
 
-            if (filterOptions is not null && !filterOptions.TryBuildFilter(parseResult, out filter, out problem))
+                await using var invocation = new CommandInvocation(
+                    repositoryRoot,
+                    filter,
+                    context,
+                    log,
+                    () => workspace
+                        ? OpenCliHostFactory.Build(repositoryRoot, log, credentialHosts?.Invoke(parseResult))
+                        : OpenCliHostFactory.BuildEngines(log));
+                return await run(invocation, parseResult, cancellationToken).ConfigureAwait(false);
+            }
+            finally
             {
-                return context.Fail(label, ExitCodes.InvalidUsage, problem);
+                WriteClosingLine(log, context.Error);
             }
-
-            int exitCode;
-            await using (var invocation = new CommandInvocation(
-                             repositoryRoot,
-                             filter,
-                             context,
-                             log,
-                             () => workspace
-                                 ? OpenCliHostFactory.Build(repositoryRoot, log, credentialHosts?.Invoke(parseResult))
-                                 : OpenCliHostFactory.BuildEngines(log)))
-            {
-                exitCode = await run(invocation, parseResult, cancellationToken).ConfigureAwait(false);
-            }
-
-            WriteClosingLine(log, context.Error);
-            return exitCode;
         });
     }
 
-    /// <summary>After the services are disposed, so the count holds every line the run logged.</summary>
+    /// <summary>
+    /// Runs after the services are disposed, so the count holds every line the run logged, and also when the
+    /// command throws or fails early.
+    /// </summary>
     private static void WriteClosingLine(RunLog log, TextWriter error)
     {
         log.Dispose();

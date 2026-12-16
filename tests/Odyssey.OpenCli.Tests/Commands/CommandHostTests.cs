@@ -1,5 +1,6 @@
 using System.CommandLine;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.ConsoleUi.Repl;
 using Odyssey.OpenCli.Commands;
@@ -206,6 +207,35 @@ public sealed class CommandHostTests : IDisposable
         await InvokeAsync(host, command, "run", "--path", _repo.Root);
 
         await Assert.That(allowed).IsTrue();
+    }
+
+    [Test]
+    public async Task SetInvocation_CommandWarnsThenThrows_StillEndsWithTheClosingLine()
+    {
+        var host = new CommandHost();
+        var command = new Command("run");
+        host.SetInvocation(command, Label, workspace: false, (invocation, _, _) =>
+        {
+            using var loggerFactory = invocation.CreateLoggerFactory();
+            loggerFactory.CreateLogger("Odyssey.Probe").LogWarning("source down");
+            throw new InvalidOperationException("boom");
+        });
+
+        var root = new RootCommand { command };
+        host.AddGlobalOptions(root);
+        var stderr = new StringWriter();
+
+        var configuration = new InvocationConfiguration
+        {
+            Output = TextWriter.Null,
+            Error = stderr,
+            EnableDefaultExceptionHandler = false,
+        };
+
+        await Assert.That(async () => await root.Parse(["run"], ReplParser.CreateConfiguration()).InvokeAsync(configuration))
+            .Throws<InvalidOperationException>();
+        await Assert.That(stderr.ToString()).Contains("1 warning →")
+            .Because("a run that fails is the one whose log the user most needs");
     }
 
     private static IEnumerable<Command> AllCommands(Command command) =>
