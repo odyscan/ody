@@ -115,9 +115,9 @@ internal sealed class ScanCommandHandler(
             transitiveWritten ? transitiveResult : TransitiveScanResult.None,
             transitivePass.NoLockFile(tracked.Select(e => e.Ecosystem), inventory.LockedEcosystems));
 
-        var (_, openReports) = await steps.TryStoreBeforeResultAsync(
+        var (reportsFailure, openReports) = await steps.TryStoreBeforeResultAsync(
             workspace, "read open reports", changeReports.ListAsync, cancellationToken).ConfigureAwait(false);
-        WriteResult(context, ToScanOutcome(scanned, transitiveSummary) with { OpenReports = openReports ?? [] });
+        WriteResult(context, ToScanOutcome(scanned, transitiveSummary) with { OpenReports = openReports });
         var counts = ScanSummaryCounts.From(scanned.Results);
         ScanProgressLines.Done(
             context.Error,
@@ -125,7 +125,8 @@ internal sealed class ScanCommandHandler(
             counts.TotalReports + transitiveSummary.Result.Written,
             counts.Failed + (transitiveWritten ? 0 : 1));
 
-        return scanned.AnyFailed || !transitiveWritten ? ExitCodes.GeneralError : ExitCodes.Success;
+        return reportsFailure
+            ?? (scanned.AnyFailed || !transitiveWritten ? ExitCodes.GeneralError : ExitCodes.Success);
     }
 
     private ScanOutcome ToScanOutcome(TrackedIntegrationScan.Outcome scanned, TransitiveScanSummary transitive) =>
