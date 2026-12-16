@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Discovery;
@@ -12,7 +13,8 @@ namespace Odyssey.OpenCli.Store;
 /// </summary>
 internal sealed class FeedCredentialResolver(
     OdysseyWorkspace workspace,
-    IEnumerable<IFeedCredentialReader> readers)
+    IEnumerable<IFeedCredentialReader> readers,
+    ILogger<FeedCredentialResolver> logger)
 {
     private readonly IReadOnlyDictionary<string, IFeedCredentialReader> _readers =
         readers.ByEcosystem();
@@ -20,6 +22,8 @@ internal sealed class FeedCredentialResolver(
     private readonly ConcurrentDictionary<(string Ecosystem, string FeedUrl), Lazy<AuthCredential>> _cache = new();
 
     private readonly ConcurrentDictionary<(string Ecosystem, string FeedUrl), CredentialDenial> _denials = new();
+
+    private readonly ConcurrentDictionary<(string Ecosystem, string FeedUrl), bool> _failedFeeds = new();
 
     /// <summary>
     /// Every feed this run withheld a credential from. The scan lists them at the end with the integrations
@@ -45,7 +49,7 @@ internal sealed class FeedCredentialResolver(
     /// <summary>
     /// Resolves each feed of <paramref name="entries"/> once, from the directories of every integration on it,
     /// so the credential this run keeps for a feed does not depend on which integration asks first. A feed that
-    /// fails is skipped: its integrations resolve it one by one, each failing on its own.
+    /// fails is kept out of the cache: each of its integrations then searches its own directories.
     /// </summary>
     public async Task ResolveFeedsAsync(
         IEnumerable<InventoryEntry> entries,
@@ -63,7 +67,12 @@ internal sealed class FeedCredentialResolver(
             }
             catch (Exception ex) when (ex.IsFailureNotCancellation(ct))
             {
-                _cache.TryRemove(feed.Key, out _);
+                logger.LogInformation(
+                    ex,
+                    "Could not resolve the {Ecosystem} feed {FeedUrl} for all its packages; each resolves it alone.",
+                    feed.Key.Ecosystem,
+                    feed.Key.FeedUrl.ToCredentialSafeUrl());
+                ResolveAloneFromNowOn(feed.Key);
             }
         }
     }
@@ -80,7 +89,15 @@ internal sealed class FeedCredentialResolver(
             manifestDirectories.AddRange(occurrences.Select(o => NormalizeManifestDirectory(o.ManifestPath)));
         }
 
-        Resolve(feed.Key.Ecosystem, feed.Key.FeedUrl, [.. manifestDirectories.Distinct(StringComparer.OrdinalIgnoreCase)]);
+        var distinct = manifestDirectories.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        Resolve(feed.Key.Ecosystem, feed.Key.FeedUrl, distinct);
+    }
+
+    /// <summary>A <see cref="Lazy{T}"/> keeps the exception it threw, so a failed feed must leave the cache.</summary>
+    private void ResolveAloneFromNowOn((string Ecosystem, string FeedUrl) feed)
+    {
+        _cache.TryRemove(feed, out _);
+        _failedFeeds[feed] = true;
     }
 
     /// <summary>
@@ -92,7 +109,8 @@ internal sealed class FeedCredentialResolver(
         Func<Guid, CancellationToken, Task<IReadOnlyList<OccurrenceRecord>>> listOccurrences,
         CancellationToken ct)
     {
-        if (_cache.TryGetValue((entry.Ecosystem, entry.ResolvedFeedUrl), out var resolved))
+        var feed = (entry.Ecosystem, entry.ResolvedFeedUrl);
+        if (_cache.TryGetValue(feed, out var resolved))
         {
             return resolved.Value;
         }
@@ -102,7 +120,9 @@ internal sealed class FeedCredentialResolver(
             .Select(o => NormalizeManifestDirectory(o.ManifestPath))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
-        return Resolve(entry.Ecosystem, entry.ResolvedFeedUrl, manifestDirectories);
+        return _failedFeeds.ContainsKey(feed)
+            ? ResolveUncached(entry.Ecosystem, entry.ResolvedFeedUrl, manifestDirectories)
+            : Resolve(entry.Ecosystem, entry.ResolvedFeedUrl, manifestDirectories);
     }
 
     private AuthCredential ResolveUncached(string ecosystem, string feedUrl, IReadOnlyList<string>? manifestDirectories)

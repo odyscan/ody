@@ -50,7 +50,7 @@ public sealed class FeedCredentialResolverTests : IDisposable
             [
                 new NuGetCredentialReader(fileSystem, trustPolicy, NullLogger<NuGetCredentialReader>.Instance),
                 new NpmCredentialReader(fileSystem, trustPolicy, NullLogger<NpmCredentialReader>.Instance),
-            ]);
+            ], NullLogger<FeedCredentialResolver>.Instance);
     }
 
     private void WriteNuGetConfig(string relativeDirectory, string password)
@@ -124,7 +124,7 @@ public sealed class FeedCredentialResolverTests : IDisposable
             [
                 new NuGetCredentialReader(fileSystem, trustPolicy, NullLogger<NuGetCredentialReader>.Instance),
                 new NpmCredentialReader(fileSystem, trustPolicy, NullLogger<NpmCredentialReader>.Instance),
-            ]);
+            ], NullLogger<FeedCredentialResolver>.Instance);
 
         var credential = resolver.Resolve(NuGetEcosystem.Key, FeedUrl);
 
@@ -147,7 +147,7 @@ public sealed class FeedCredentialResolverTests : IDisposable
             [
                 new NuGetCredentialReader(fileSystem, trustPolicy, NullLogger<NuGetCredentialReader>.Instance),
                 new NpmCredentialReader(fileSystem, trustPolicy, NullLogger<NpmCredentialReader>.Instance),
-            ]);
+            ], NullLogger<FeedCredentialResolver>.Instance);
 
         var credential = resolver.Resolve(NuGetEcosystem.Key, FeedUrl);
 
@@ -174,7 +174,7 @@ public sealed class FeedCredentialResolverTests : IDisposable
             [
                 new NuGetCredentialReader(fileSystem, trustPolicy, logger),
                 new NpmCredentialReader(fileSystem, trustPolicy, NullLogger<NpmCredentialReader>.Instance),
-            ]);
+            ], NullLogger<FeedCredentialResolver>.Instance);
 
         var credential = resolver.Resolve(NuGetEcosystem.Key, FeedUrl, manifestDirectories);
 
@@ -281,21 +281,22 @@ public sealed class FeedCredentialResolverTests : IDisposable
             .Because("scan asks twice per entry and many entries share a feed, so only the first ask reads the directories");
     }
     [Test]
-    public async Task ResolveFeedsAsync_OnlyOneIntegrationOnTheFeedSeesTheNestedConfig_EveryIntegrationGetsItsCredential()
+    public async Task ResolveFeedsAsync_OnlyOneIntegrationSeesTheNestedConfig_EveryIntegrationGetsItsCredential()
     {
         WriteNuGetConfig(relativeDirectory: "src/b", password: "nested-secret");
         var a = Entry("Acme.A");
         var b = Entry("Acme.B");
         var manifests = new Dictionary<Guid, string> { [a.Id] = "src/a/A.csproj", [b.Id] = "src/b/B.csproj" };
         Func<Guid, CancellationToken, Task<IReadOnlyList<OccurrenceRecord>>> listOccurrences = (id, _) =>
-            Task.FromResult<IReadOnlyList<OccurrenceRecord>>([new OccurrenceRecord { IntegrationId = id, ManifestPath = manifests[id], IsFrozen = false }]);
+            Task.FromResult<IReadOnlyList<OccurrenceRecord>>(
+                [new OccurrenceRecord { IntegrationId = id, ManifestPath = manifests[id], IsFrozen = false }]);
         var resolver = CreateResolver();
 
         await resolver.ResolveFeedsAsync([a, b], listOccurrences, CancellationToken.None);
         var forA = await resolver.ResolveForAsync(a, listOccurrences, CancellationToken.None);
 
         await Assert.That(forA.Token).IsEqualTo("nested-secret")
-            .Because("the feed is cached once per run, so it must be resolved from every integration's directories, not the first one's");
+            .Because("the feed is cached once per run, so it is resolved from every integration's directories");
     }
 
     [Test]
@@ -304,10 +305,11 @@ public sealed class FeedCredentialResolverTests : IDisposable
         WriteNuGetConfig(relativeDirectory: "src/b", password: "nested-secret");
         var broken = Entry("Acme.A") with { ResolvedFeedUrl = "https://broken.acme.internal/v3/index.json" };
         var b = Entry("Acme.B");
-        Func<Guid, CancellationToken, Task<IReadOnlyList<OccurrenceRecord>>> listOccurrences = (id, _) => id == broken.Id
-            ? Task.FromException<IReadOnlyList<OccurrenceRecord>>(new IOException("database is locked"))
-            : Task.FromResult<IReadOnlyList<OccurrenceRecord>>(
-                [new OccurrenceRecord { IntegrationId = id, ManifestPath = "src/b/B.csproj", IsFrozen = false }]);
+        Func<Guid, CancellationToken, Task<IReadOnlyList<OccurrenceRecord>>> listOccurrences = (id, _) =>
+            id == broken.Id
+                ? Task.FromException<IReadOnlyList<OccurrenceRecord>>(new IOException("database is locked"))
+                : Task.FromResult<IReadOnlyList<OccurrenceRecord>>(
+                    [new OccurrenceRecord { IntegrationId = id, ManifestPath = "src/b/B.csproj", IsFrozen = false }]);
         Func<Guid, CancellationToken, Task<IReadOnlyList<OccurrenceRecord>>> unreadable = (_, _) =>
             Task.FromException<IReadOnlyList<OccurrenceRecord>>(new InvalidOperationException("read again"));
         var resolver = CreateResolver();
@@ -317,6 +319,82 @@ public sealed class FeedCredentialResolverTests : IDisposable
 
         await Assert.That(forB.Token).IsEqualTo("nested-secret")
             .Because("one feed's failure is left to that feed's own packages, so the scan goes on");
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task ResolveForAsync_AfterTheFeedFailed_EachIntegrationSearchesItsOwnDirectories(bool nestedFirst)
+    {
+        WriteNuGetConfig(relativeDirectory: "src/b", password: "nested-secret");
+        var a = Entry("Acme.A");
+        var b = Entry("Acme.B");
+        var manifests = new Dictionary<Guid, string> { [a.Id] = "src/a/A.csproj", [b.Id] = "src/b/B.csproj" };
+        var reads = 0;
+        Func<Guid, CancellationToken, Task<IReadOnlyList<OccurrenceRecord>>> failsOnce = (id, _) =>
+            Interlocked.Increment(ref reads) == 1
+                ? Task.FromException<IReadOnlyList<OccurrenceRecord>>(new IOException("database is locked"))
+                : Task.FromResult<IReadOnlyList<OccurrenceRecord>>(
+                    [new OccurrenceRecord { IntegrationId = id, ManifestPath = manifests[id], IsFrozen = false }]);
+        var resolver = CreateResolver();
+        await resolver.ResolveFeedsAsync([a, b], failsOnce, CancellationToken.None);
+
+        var (first, second) = nestedFirst ? (b, a) : (a, b);
+        var forFirst = await resolver.ResolveForAsync(first, failsOnce, CancellationToken.None);
+        var forSecond = await resolver.ResolveForAsync(second, failsOnce, CancellationToken.None);
+
+        var forB = nestedFirst ? forFirst : forSecond;
+        var forA = nestedFirst ? forSecond : forFirst;
+        await Assert.That(forB.Token).IsEqualTo("nested-secret");
+        await Assert.That(forA).IsEqualTo(AuthCredential.None)
+            .Because("after the feed-wide pass failed, no integration's answer is kept for the others");
+    }
+
+    [Test]
+    public async Task ResolveFeedsAsync_TheReaderThrows_ReadsAgainForEachIntegration()
+    {
+        var reader = new ThrowingReader();
+        var resolver = new FeedCredentialResolver(_workspace, [reader], NullLogger<FeedCredentialResolver>.Instance);
+        var a = Entry("Acme.A");
+        Func<Guid, CancellationToken, Task<IReadOnlyList<OccurrenceRecord>>> noOccurrences = (_, _) =>
+            Task.FromResult<IReadOnlyList<OccurrenceRecord>>([]);
+
+        await resolver.ResolveFeedsAsync([a], noOccurrences, CancellationToken.None);
+        await Assert.ThrowsAsync<InvalidDataException>(
+            () => resolver.ResolveForAsync(a, noOccurrences, CancellationToken.None));
+
+        await Assert.That(reader.Calls).IsEqualTo(2)
+            .Because("a failed read is not kept, so the integration's own scan reads again and fails on its own");
+    }
+
+    [Test]
+    public async Task ResolveFeedsAsync_Cancelled_Throws()
+    {
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+        Func<Guid, CancellationToken, Task<IReadOnlyList<OccurrenceRecord>>> listOccurrences = (_, ct) =>
+            Task.FromCanceled<IReadOnlyList<OccurrenceRecord>>(ct);
+
+        await Assert.ThrowsAsync<TaskCanceledException>(
+            () => CreateResolver().ResolveFeedsAsync([Entry("Acme.A")], listOccurrences, cancelled.Token));
+    }
+
+    private sealed class ThrowingReader : IFeedCredentialReader
+    {
+        public int Calls { get; private set; }
+
+        public string Ecosystem => NuGetEcosystem.Key;
+
+        public CredentialScheme PromptScheme => CredentialScheme.BasicPassword;
+
+        public CredentialResolution Resolve(string startDirectory, string feedUrl, RepositoryTrustRoot trustRoot)
+        {
+            Calls++;
+            throw new InvalidDataException("nuget.config is not valid XML");
+        }
+
+        public SuggestedCredential? Suggest(string startDirectory, string feedUrl, RepositoryTrustRoot trustRoot) =>
+            null;
     }
 
     private static InventoryEntry Entry(string identifier) => new()

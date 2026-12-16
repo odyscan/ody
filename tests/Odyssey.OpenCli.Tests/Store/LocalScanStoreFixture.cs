@@ -56,7 +56,7 @@ internal sealed class LocalScanStoreFixture : IDisposable
             [
                 new NuGetCredentialReader(fileSystem, trustPolicy, NullLogger<NuGetCredentialReader>.Instance),
                 new NpmCredentialReader(fileSystem, trustPolicy, NullLogger<NpmCredentialReader>.Instance),
-            ]);
+            ], NullLogger<FeedCredentialResolver>.Instance);
     }
 
     internal static InventoryEntry NewEntry(
