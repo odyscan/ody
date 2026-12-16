@@ -58,7 +58,7 @@ public sealed class RunLogTests : IDisposable
         log.CreateLogger("Odyssey.Probe").LogInformation("hello");
         log.Dispose();
 
-        await Assert.That(Path.GetFileName(log.FilePath)).IsEqualTo($"report-list-{Now.ToLocalTime():yyyyMMdd-HHmmss}.log");
+        await Assert.That(Path.GetFileName(log.FilePath)).IsEqualTo($"ody-report-list-{Now.ToLocalTime():yyyyMMdd-HHmmss}.log");
     }
 
     [Test]
@@ -153,16 +153,21 @@ public sealed class RunLogTests : IDisposable
 
         var kept = Directory.GetFiles(LogDirectory).Select(Path.GetFileName).Order().ToList();
         await Assert.That(kept.Count).IsEqualTo(RunLog.KeptFiles);
-        await Assert.That(kept[0]).IsEqualTo($"report-list-{Now.AddMinutes(2).ToLocalTime():yyyyMMdd-HHmmss}.log");
+        await Assert.That(kept[0]).IsEqualTo($"ody-report-list-{Now.AddMinutes(2).ToLocalTime():yyyyMMdd-HHmmss}.log");
     }
 
     [Test]
     public async Task Log_PrunesOnlyItsOwnFiles()
     {
         Directory.CreateDirectory(LogDirectory);
-        var foreign = Path.Combine(LogDirectory, "build.log");
+        var foreign = Path.Combine(LogDirectory, "backup-20261201-101500.log");
         File.WriteAllText(foreign, "not ody's");
         File.SetLastWriteTimeUtc(foreign, Now.AddDays(-1).UtcDateTime);
+        var target = Path.Combine(_temp.Root, "target.log");
+        File.WriteAllText(target, "not ody's either");
+        var link = Path.Combine(LogDirectory, "ody-scan-20261201-101500.log");
+        File.CreateSymbolicLink(link, target);
+        File.SetLastWriteTimeUtc(target, Now.AddDays(-1).UtcDateTime);
 
         for (var run = 0; run < RunLog.KeptFiles + 1; run++)
         {
@@ -172,7 +177,41 @@ public sealed class RunLogTests : IDisposable
         }
 
         await Assert.That(File.Exists(foreign)).IsTrue()
-            .Because("a cloned repository can point .ody/logs at any folder, so only ody's own file names are pruned");
+            .Because("another tool's file can share the name shape, so ody's own files start with 'ody-'");
+        await Assert.That(File.Exists(link)).IsTrue().Because("a link may point at anything, so pruning leaves it");
+    }
+
+    [Test]
+    public async Task Log_CommandWithDigits_IsPrunedToo()
+    {
+        for (var run = 0; run < RunLog.KeptFiles + 1; run++)
+        {
+            var log = new RunLog(
+                () => LogDirectory, "v2 check", verbose: false, _stderr, new FakeTimeProvider(Now.AddMinutes(run)));
+            log.CreateLogger("Odyssey.Probe").LogInformation("run {Run}", run);
+            log.Dispose();
+            File.SetLastWriteTimeUtc(log.FilePath!, Now.AddMinutes(run).UtcDateTime);
+        }
+
+        await Assert.That(Directory.GetFiles(LogDirectory).Length).IsEqualTo(RunLog.KeptFiles);
+    }
+
+    [Test]
+    public async Task Log_OnlyTheOwnerMayReadIt()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var log = Create();
+        log.CreateLogger("Odyssey.Probe").LogInformation("hello");
+        log.Dispose();
+
+        await Assert.That(File.GetUnixFileMode(log.FilePath!)).IsEqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite)
+            .Because("the file keeps URLs and exception text across ten runs");
+        await Assert.That(File.GetUnixFileMode(LogDirectory))
+            .IsEqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     }
 
     [Test]

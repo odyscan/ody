@@ -12,6 +12,8 @@ internal sealed class OdysseyWorkspace
 
     private const string GitignoreFileName = ".gitignore";
 
+    private const string IgnoreEverything = "*";
+
     /// <summary>
     /// Creates a workspace rooted at <paramref name="repositoryRoot"/>, absolute or relative, which need not
     /// exist yet.
@@ -43,15 +45,29 @@ internal sealed class OdysseyWorkspace
 
     /// <summary>
     /// Creates <see cref="WorkspaceDirectory"/> and its <c>.gitignore</c> if missing, so the database and the logs
-    /// stay out of git. The store creates the database on first open.
+    /// stay out of git. The store creates the database on first open. A linked <c>.ody</c> may be another
+    /// checkout's folder, so no <c>.gitignore</c> is written through the link.
     /// </summary>
     public void EnsureCreated()
     {
-        Directory.CreateDirectory(WorkspaceDirectory);
-        var gitignore = Path.Combine(WorkspaceDirectory, GitignoreFileName);
-        if (!File.Exists(gitignore))
+        var folder = Directory.CreateDirectory(WorkspaceDirectory);
+        if (folder.LinkTarget is null)
         {
-            File.WriteAllText(gitignore, "*" + Environment.NewLine);
+            TryCreateGitignore(Path.Combine(WorkspaceDirectory, GitignoreFileName));
+        }
+    }
+
+    /// <summary>One step, so a <c>.gitignore</c> the user made in between is never overwritten.</summary>
+    private static void TryCreateGitignore(string path)
+    {
+        try
+        {
+            using var writer = new StreamWriter(new FileStream(path, FileMode.CreateNew, FileAccess.Write));
+            writer.WriteLine(IgnoreEverything);
+        }
+        catch (IOException) when (File.Exists(path))
+        {
+            return;
         }
     }
 }

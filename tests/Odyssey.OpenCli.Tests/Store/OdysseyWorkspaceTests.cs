@@ -96,6 +96,19 @@ public sealed class OdysseyWorkspaceTests : IDisposable
     }
 
     [Test]
+    public async Task EnsureCreated_LinkedWorkspace_WritesNoGitignoreThroughTheLink()
+    {
+        var elsewhere = Directory.CreateDirectory(Path.Combine(_repoRoot, "elsewhere")).FullName;
+        var workspace = new OdysseyWorkspace(_repoRoot);
+        Directory.CreateSymbolicLink(workspace.WorkspaceDirectory, elsewhere);
+
+        workspace.EnsureCreated();
+
+        await Assert.That(File.Exists(Path.Combine(elsewhere, ".gitignore"))).IsFalse()
+            .Because("a cloned repository can point .ody at another checkout, which a '*' would hide from git");
+    }
+
+    [Test]
     public async Task EnsureCreated_IsIdempotent()
     {
         var workspace = new OdysseyWorkspace(_repoRoot);

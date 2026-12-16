@@ -25,9 +25,10 @@ Bare `ody` opens the interactive shell. See [the quickstart](quickstart.md#use-t
 | `-v`, `--verbose` | Log in more detail, and print the log on stderr too. |
 | `-h`, `-?`, `--help` | Show help. |
 
-Each run writes its log to `.ody/logs/<command>-<date>-<time>.log`, or to `~/.ody/logs/` outside a
-repository. ody keeps the last 10. When a run logs a warning or an error, its last line on stderr says how many
-and where the log is: `3 warnings → .ody/logs/scan-20261215-101500.log`.
+Each run writes its log to `.ody/logs/ody-<command>-<date>-<time>.log`, or to `~/.ody/logs/` outside a
+repository or when `.ody` or `.ody/logs` is a link. ody keeps the last 10, and only you can read them. When a run
+logs a warning or an error, its last line on stderr says how many and where the log is:
+`3 warnings → .ody/logs/ody-scan-20261215-101500.log`.
 
 ## Options for choosing integrations
 

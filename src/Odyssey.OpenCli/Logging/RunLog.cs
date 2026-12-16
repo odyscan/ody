@@ -16,6 +16,10 @@ internal sealed partial class RunLog(Func<string> directory, string command, boo
 
     private const string Extension = ".log";
 
+    private const string FilePrefix = "ody-";
+
+    private const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+
     private readonly Lock _gate = new();
     private readonly HashSet<string> _warned = new(StringComparer.Ordinal);
     private readonly TextWriter _echo = verbose ? stderr : TextWriter.Null;
@@ -129,12 +133,14 @@ internal sealed partial class RunLog(Func<string> directory, string command, boo
 
     private StreamWriter Open()
     {
-        var folder = Directory.CreateDirectory(directory()).FullName;
+        var folder = OperatingSystem.IsWindows()
+            ? Directory.CreateDirectory(directory())
+            : Directory.CreateDirectory(directory(), OwnerOnly | UnixFileMode.UserExecute);
         Prune(folder);
-        var stem = $"{command.Replace(' ', '-')}-{clock.GetLocalNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}";
+        var stem = $"{FilePrefix}{command.Replace(' ', '-')}-{clock.GetLocalNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}";
         for (var attempt = 1; ; attempt++)
         {
-            var path = Path.Combine(folder, attempt == 1 ? stem + Extension : $"{stem}-{attempt}{Extension}");
+            var path = Path.Combine(folder.FullName, attempt == 1 ? stem + Extension : $"{stem}-{attempt}{Extension}");
             if (TryCreateNew(path) is { } stream)
             {
                 FilePath = path;
@@ -143,12 +149,21 @@ internal sealed partial class RunLog(Func<string> directory, string command, boo
         }
     }
 
-    /// <summary>Null when another run took <paramref name="path"/> first, in the same second.</summary>
+    /// <summary>
+    /// Null when another run took <paramref name="path"/> first, in the same second. Only the owner may read the
+    /// file, since it keeps URLs and exception text.
+    /// </summary>
     private static FileStream? TryCreateNew(string path)
     {
         try
         {
-            return new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
+            var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.Read };
+            if (!OperatingSystem.IsWindows())
+            {
+                options.UnixCreateMode = OwnerOnly;
+            }
+
+            return new FileStream(path, options);
         }
         catch (IOException) when (File.Exists(path))
         {
@@ -157,12 +172,12 @@ internal sealed partial class RunLog(Func<string> directory, string command, boo
     }
 
     /// <summary>
-    /// Leaves room for this run's file among the <see cref="KeptFiles"/> newest. A cloned repository can point
-    /// <c>.ody/logs</c> anywhere, so only regular files named the way ody names its logs are deleted.
+    /// Leaves room for this run's file among the <see cref="KeptFiles"/> newest. Only regular files with ody's own
+    /// names are deleted, so another tool's logs in the same folder survive.
     /// </summary>
-    private static void Prune(string folder)
+    private void Prune(DirectoryInfo folder)
     {
-        var stale = new DirectoryInfo(folder).GetFiles("*" + Extension)
+        var stale = folder.GetFiles(FilePrefix + "*" + Extension)
             .Where(f => f.LinkTarget is null && OwnFileName().IsMatch(f.Name))
             .OrderByDescending(f => f.LastWriteTimeUtc)
             .Skip(KeptFiles - 1);
@@ -172,19 +187,15 @@ internal sealed partial class RunLog(Func<string> directory, string command, boo
         }
     }
 
-    private static void TryDelete(FileInfo file)
+    private void TryDelete(FileInfo file)
     {
         try
         {
             file.Delete();
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return;
+            _echo.WriteLine($"An old log file was kept: {ex.Message}");
         }
     }
 
@@ -194,7 +205,7 @@ internal sealed partial class RunLog(Func<string> directory, string command, boo
         return relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative) ? path : relative;
     }
 
-    [GeneratedRegex(@"^[a-z]+(-[a-z]+)*-\d{8}-\d{6}(-\d+)?\.log$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^ody-[a-z0-9]+(-[a-z0-9]+)*-\d{8}-\d{6}(-\d+)?\.log$", RegexOptions.CultureInvariant)]
     private static partial Regex OwnFileName();
 
     private static string Plural(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
