@@ -1,27 +1,103 @@
 using System.Globalization;
 using System.Text;
 using Odyssey.Abstractions.Discovery;
-using Odyssey.OpenCli.Reporting;
 using Odyssey.OpenCli.Store;
 using Odyssey.Reporting.Formatting;
 
 namespace Odyssey.OpenCli.Commands.Handoff;
 
-/// <summary>The Markdown <c>ody handoff</c> writes: a title, a short preamble, then one section per report.</summary>
-internal static class HandoffDocument
+/// <summary>
+/// The index <c>ody handoff</c> writes: a title, a short preamble, then one entry per report, most urgent first.
+/// Past <see cref="TokenLimit"/>, upgrades with no advisory and no breaking change shrink, from the last, to
+/// names in one closing line. Findings always keep their entries.
+/// </summary>
+internal sealed record HandoffDocument(string Text, IReadOnlyList<HandoffEntry> Entries, IReadOnlyList<HandoffEntry> Shrunk)
 {
     public const string NothingToHandOff = "Nothing to hand off.";
 
-    public static string Render(IReadOnlyList<ChangeReportRecord> reports, DiscoveryFilter scope, DateTime preparedAt)
+    /// <summary>The size the index keeps to, counted as four characters to a token, as the output checks count it.</summary>
+    public const int TokenLimit = 4000;
+
+    private const int MaxCharacters = TokenLimit * 4;
+
+    /// <summary>Room kept for the closing line once anything shrinks: its words, counts and at least one name.</summary>
+    private const int TailReserve = 200;
+
+    private const string ListCommand = "ody report list";
+
+    /// <summary>The index of <paramref name="reports"/>, which come most urgent first.</summary>
+    public static HandoffDocument Build(IReadOnlyList<ChangeReportRecord> reports, DiscoveryFilter scope, DateTime preparedAt)
     {
         ArgumentNullException.ThrowIfNull(reports);
         ArgumentNullException.ThrowIfNull(scope);
 
         if (reports.Count == 0)
         {
-            return NothingToHandOff + Environment.NewLine;
+            return new(NothingToHandOff + Environment.NewLine, [], []);
         }
 
+        var top = Top(reports, scope, preparedAt);
+        var entries = reports
+            .Select(r => new HandoffEntry(r))
+            .Select(e => (Entry: e, Markdown: Environment.NewLine + e.ToMarkdown()))
+            .ToList();
+
+        var length = top.Length + entries.Sum(e => e.Markdown.Length);
+        var shrunk = new List<HandoffEntry>();
+        bool Over() => length > MaxCharacters || (shrunk.Count > 0 && length + TailReserve > MaxCharacters);
+        for (var i = entries.Count - 1; i >= 0 && Over(); i--)
+        {
+            if (entries[i].Entry.CanShrink)
+            {
+                length -= entries[i].Markdown.Length;
+                shrunk.Insert(0, entries[i].Entry);
+                entries.RemoveAt(i);
+            }
+        }
+
+        var sb = new StringBuilder(top);
+        foreach (var (_, markdown) in entries)
+        {
+            sb.Append(markdown);
+        }
+
+        if (shrunk.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine(Tail(shrunk, room: MaxCharacters - sb.Length - Environment.NewLine.Length));
+        }
+
+        return new(sb.ToString(), [.. entries.Select(e => e.Entry)], shrunk);
+    }
+
+    /// <summary>The closing line that names the shrunk upgrades while <paramref name="room"/> characters last.</summary>
+    private static string Tail(IReadOnlyList<HandoffEntry> shrunk, int room)
+    {
+        var head = $"+{shrunk.Count} upgrades with no known breaking change: ";
+        string[] names = [.. shrunk.Select(e => e.Report.Identifier.EscapeMarkdownInline())];
+        var all = head + string.Join(", ", names) + ".";
+        if (all.Length <= room)
+        {
+            return all;
+        }
+
+        var shown = 0;
+        var used = head.Length + RestLength(names.Length);
+        while (shown < names.Length && used + names[shown].Length + 2 + RestLength(names.Length - shown - 1) <= room)
+        {
+            used += names[shown].Length + 2;
+            shown++;
+        }
+
+        return head + string.Concat(names.Take(shown).Select(n => n + ", ")) + Rest(names.Length - shown);
+    }
+
+    private static string Rest(int count) => $"… and {count} more ({ListCommand.ToMarkdownCodeSpan()}).";
+
+    private static int RestLength(int count) => Rest(count).Length;
+
+    private static string Top(IReadOnlyList<ChangeReportRecord> reports, DiscoveryFilter scope, DateTime preparedAt)
+    {
         var sb = new StringBuilder();
         sb.Append("# Handoff: ").AppendLine(Title(reports));
         sb.AppendLine();
@@ -29,14 +105,10 @@ internal static class HandoffDocument
           .Append(preparedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
           .Append(" UTC for ")
           .Append(Describe(scope))
-          .AppendLine(". Each section below is one open change report. Apply them as the `ody-apply` skill describes: one dependency per branch and pull request. This document changes nothing; the next `ody discover && ody scan` replaces it.");
-
-        foreach (var report in reports)
-        {
-            sb.AppendLine();
-            sb.Append(report.ToMarkdown(headingLevel: 2));
-        }
-
+          .AppendLine(". Each entry below is one open change report, most urgent first. When you take one on, run "
+              + "its `ody report show` command to read its digest. Apply them as the `ody-apply` skill describes: one "
+              + "dependency per branch and pull request. This document changes nothing; the next "
+              + "`ody discover && ody scan` replaces it.");
         return sb.ToString();
     }
 

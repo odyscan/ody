@@ -62,8 +62,8 @@ cd your-repo
 ody discover            # find the packages your manifests and lock files use
 ody scan                # check for new versions and write change reports
 ody report list         # see which upgrades have a report
-ody report show -i commander
-ody handoff             # put the open reports into one document for a coding agent
+ody report show npm:commander
+ody handoff             # list the open reports for a coding agent
 ```
 
 `ody skills install` writes guides that teach a coding agent to run `discover`, `scan` and act on the

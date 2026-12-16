@@ -1,5 +1,6 @@
 using System.CommandLine;
 using Microsoft.Extensions.DependencyInjection;
+using Odyssey.Abstractions.Discovery;
 using Odyssey.ConsoleUi.Discovery;
 
 namespace Odyssey.OpenCli.Commands.Report;
@@ -18,33 +19,68 @@ internal static class ReportShowCommand
 
         var filterOptions = DiscoveryFilterOptions.Create(
             ecosystemDescription: "Ecosystem of the integration to show (nuget, npm). Repeatable.",
-            identifierDescription: "Identifier or glob (any case) of the integration to show reports for. Required.");
+            identifierDescription: "Identifier or glob (any case) of the integration to show reports for, instead of naming the package.");
 
         var fullOption = new Option<bool>("--full")
         {
             Description = "Show every version and its notes, instead of the digest.",
         };
 
+        var packageArgument = new Argument<string?>("package")
+        {
+            Description = "The package as ecosystem:name (npm:aws-sdk), or a name in any ecosystem. The name may be a glob.",
+            Arity = ArgumentArity.ZeroOrOne,
+        };
+
         var command = new Command(Name, "Print the digest of the open change report(s) for one integration.")
         {
+            packageArgument,
             fullOption,
         };
         filterOptions.AddTo(command);
 
         host.SetInvocation(command, CommandLabel, workspace: true, async (invocation, parseResult, cancellationToken) =>
         {
-            if (invocation.Filter.IdentifierPatterns.Count == 0)
+            var package = parseResult.GetValue(packageArgument);
+            var filter = invocation.Filter;
+            if (package is not null)
+            {
+                if (!filter.IsUnrestricted)
+                {
+                    return invocation.Context.Fail(
+                        CommandLabel, ExitCodes.InvalidUsage, "name the package or use --ecosystem/--identifier, not both.");
+                }
+
+                if (!TryParsePackage(package, out filter))
+                {
+                    return invocation.Context.Fail(
+                        CommandLabel, ExitCodes.InvalidUsage, $"'{package}' names no package; give it as ecosystem:name, like npm:aws-sdk.");
+                }
+            }
+
+            if (filter.IdentifierPatterns.Count == 0)
             {
                 return invocation.Context.Fail(
-                    CommandLabel, ExitCodes.InvalidUsage, "--identifier is required; use 'ody report list' to see what is open.");
+                    CommandLabel, ExitCodes.InvalidUsage,
+                    "name a package: ody report show npm:aws-sdk, or -i <name>; 'ody report list' shows what is open.");
             }
 
             var handler = invocation.Services.GetRequiredService<ReportShowCommandHandler>();
             return await handler
-                .RunAsync(invocation.Filter, invocation.Context, parseResult.GetValue(fullOption), cancellationToken)
+                .RunAsync(filter, invocation.Context, parseResult.GetValue(fullOption), cancellationToken)
                 .ConfigureAwait(false);
         }, filterOptions);
 
         return command;
+    }
+
+    /// <summary>Reads <c>ecosystem:name</c> or a bare name, split on the first colon.</summary>
+    private static bool TryParsePackage(string package, out DiscoveryFilter filter)
+    {
+        var colon = package.IndexOf(':', StringComparison.Ordinal);
+        var ecosystem = colon < 0 ? string.Empty : package[..colon].Trim();
+        var name = (colon < 0 ? package : package[(colon + 1)..]).Trim();
+        filter = new DiscoveryFilter(ecosystem.Length == 0 ? [] : [ecosystem], name);
+        return name.Length > 0;
     }
 }

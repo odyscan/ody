@@ -8,7 +8,7 @@ description: Remediate the dependency upgrades surfaced by ody change reports (N
 `ody` is a local-first CLI that detects dependency changes for **NuGet** and **npm**. This skill
 drives **remediation**: turning the change reports produced by `ody scan` into merged upgrades.
 
-> **There is no `ody apply` command.** The CLI prepares the brief (`ody handoff`); the coding
+> **There is no `ody apply` command.** The CLI prepares the brief (`ody handoff`, then `ody report show`); the coding
 > agent applies it (edit, verify, open a PR). After the PR merges, the inventory **self-heals** —
 > see step 4.
 
@@ -23,22 +23,25 @@ ody scan            # record change reports (see ody-scan skill)
 
 ## Remediation workflow
 
-1. **Get the brief.**
+1. **Read the index, then each report as you take it on.**
    ```bash
-   ody handoff                                  # every open report, one Markdown document
+   ody handoff                                  # every open report, one short entry each
    ody handoff -e nuget                         # one ecosystem
    ody handoff -e nuget -i FluentValidation     # one integration (identifier is a case-insensitive glob)
    ody handoff --all                            # fold in reports suppressed because their integration is frozen
-   ody handoff --json                           # the same rows as `ody report list --json`, plus a `markdown` field per report
+   ody handoff --json                           # the same index as data
    ```
-   In `--json` the rows carry the same fields as `ody report list --json`, but in the handoff's own
-   order (most urgent first, not newest first), and each `markdown` field is a standalone report
-   starting at `#` — the text document demotes the same reports to `##` under its own title.
-   The document opens with a title and a short preamble, then one section per report, most urgent
-   first: reports carrying a **security advisory** lead (highest CVSS band first), then the rest by
-   change severity. Each section carries the **package**, the **from → to** transition, the
-   **severity**, the **Declared in** manifest paths, and whatever enrichment the scan captured
-   (release notes, breaking changes, migration steps). Work top-down.
+   The index lists the open reports most urgent first: reports carrying a **security advisory** lead
+   (highest CVSS band first), then the rest by change severity. Each entry gives the **package**, the
+   **from → to** transition, the **severity**, one line of why it matters (advisories, breaking changes and
+   the versions that brought them, deprecations), and the command that shows the report:
+   ```bash
+   ody report show npm:aws-sdk                  # the digest: advisories, breaking changes, deprecations
+   ody report show npm:aws-sdk --full           # every version and its release notes
+   ```
+   Run `report show` when you take a report on, not for every entry up front. Its **Declared in** paths
+   name the manifests to edit. A long index ends with one line naming the upgrades with no known breaking
+   change; `ody report show <name>` works for those too. Work top-down.
 
 2. **Adopt the target version** the way the manifest declares it.
    - NuGet: edit the `PackageReference Version` (or `Directory.Packages.props` central version).

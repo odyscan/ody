@@ -113,7 +113,9 @@ in CI:
 
 `severity` is `Critical`, `High`, `Medium` or `Low`; see [the quickstart](quickstart.md#read-the-reports).
 
-`ody handoff --json` adds `document`, the Markdown brief, next to the same `reports` and `summary`.
+`ody handoff --json` lists the reports the index keeps, each with `advisories`, `breakingChanges`,
+`deprecations`, `compatibilityNotes` and `show`, the command for its digest. `more` names the upgrades the
+index shrank, and `document` holds the index as Markdown.
 
 Field names are not yet a stable interface. Until 1.0, check the [changelog](https://github.com/odyscan/ody/blob/main/CHANGELOG.md)
 when you update ody.

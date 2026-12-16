@@ -113,6 +113,7 @@ integrations are tracked. Outside it, `manage` only prints the review.
 
 ```bash
 ody report list [-p <path>] [-a | --all]
+ody report show <ecosystem:name> [-p <path>] [--full]
 ody report show -i <glob> [-p <path>] [-e <ecosystem>] [--full]
 ```
 
@@ -122,7 +123,8 @@ integration is frozen (see [the quickstart](quickstart.md#why-is-the-list-empty)
 `report show` prints a digest of the open reports for the matching integrations: the advisories, then the
 breaking changes, deprecations and compatibility notes, each with the version that brought it, newest
 first. A digest stays near one screen, so it counts what it leaves out and gives the command for the rest.
-`--full` prints every version with its release notes instead. `-i` is required.
+`--full` prints every version with its release notes instead. Name the package as `npm:aws-sdk`, as a bare
+name for every ecosystem, or with `-i` and `-e`; the name may be a glob.
 
 ## handoff
 
@@ -130,8 +132,10 @@ first. A digest stays near one screen, so it counts what it leaves out and gives
 ody handoff [-p <path>] [-e <ecosystem>] [-i <glob>] [-a | --all]
 ```
 
-Puts the open reports into one Markdown document for a coding agent: the findings, the versions and the
-release notes. Without `-e` or `-i` it covers every integration. `--all` adds the reports hidden because
+Puts the open reports into one short Markdown index for a coding agent, most urgent first: per report, the
+versions, the severity, one line of why it matters and the `ody report show` command for its digest. It
+stays near 4k tokens; past that, upgrades with no advisory and no breaking change are named in one closing
+line. Without `-e` or `-i` it covers every integration. `--all` adds the reports hidden because
 their integration is frozen. See [use ody with coding agents](agents.md#hand-off-the-reports).
 
 ## search / details

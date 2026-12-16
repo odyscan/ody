@@ -76,7 +76,7 @@ version, and Medium when the registry delisted or deprecated it.
 To read the reports for one integration:
 
 ```bash
-ody report show -i commander
+ody report show npm:commander
 ```
 
 A report shows the advisories, license changes, breaking changes and deprecations ody found between your
@@ -98,8 +98,9 @@ out of the list. It still shows them when the pinned version has a security advi
 ody handoff
 ```
 
-`ody handoff` puts the open reports into one Markdown document that a coding agent can work from. ody
-itself never edits your repository.
+`ody handoff` lists the open reports, most urgent first, in a short Markdown index that a coding agent can
+work from. Each entry gives the `ody report show` command for that report. ody itself never edits your
+repository.
 
 After you upgrade, run `ody discover` and `ody scan` again. ody sees the new version and grades the next
 upgrade from there.

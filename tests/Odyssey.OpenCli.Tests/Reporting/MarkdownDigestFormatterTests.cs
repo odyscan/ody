@@ -70,7 +70,7 @@ public sealed class MarkdownDigestFormatterTests
 
         await Assert.That(markdown).Contains("200 versions, 3 with notes. Without notes: 197 no source configured.");
         await Assert.That(markdown).Contains("Left out: 73 breaking changes, 1 other change, 1 new feature, 1 migration step.");
-        await Assert.That(markdown).Contains("`ody report show --full -e npm -i big`");
+        await Assert.That(markdown).Contains("`ody report show --full npm:big`");
     }
 
     [Test]

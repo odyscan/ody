@@ -66,15 +66,15 @@ ody report list
 ody report list --all
 
 # One integration's report(s) as a digest: advisories, then breaking changes and deprecations, each with its version
-ody report show --ecosystem nuget --identifier FluentValidation
+ody report show nuget:FluentValidation
 
 # The same, as JSON: one entry per report with its row fields plus a `digest` field
-ody report show -e nuget -i FluentValidation --json
+ody report show nuget:FluentValidation --json
 
 # Every version and its release notes, only when the digest is not enough
-ody report show -e nuget -i FluentValidation --full
+ody report show nuget:FluentValidation --full
 
-# For an agent brief over a scope (one document, most urgent first), run `ody handoff` — see the `ody-apply` skill
+# For an agent brief over a scope (an index, most urgent first), run `ody handoff` — see the `ody-apply` skill
 ody handoff -e nuget
 ```
 
