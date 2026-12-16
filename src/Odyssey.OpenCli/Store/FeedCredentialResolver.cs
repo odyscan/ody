@@ -44,7 +44,8 @@ internal sealed class FeedCredentialResolver(
 
     /// <summary>
     /// Resolves each feed of <paramref name="entries"/> once, from the directories of every integration on it,
-    /// so the credential this run keeps for a feed does not depend on which integration asks first.
+    /// so the credential this run keeps for a feed does not depend on which integration asks first. A feed that
+    /// fails is skipped: its integrations resolve it one by one, each failing on its own.
     /// </summary>
     public async Task ResolveFeedsAsync(
         IEnumerable<InventoryEntry> entries,
@@ -56,18 +57,30 @@ internal sealed class FeedCredentialResolver(
             .GroupBy(e => (e.Ecosystem, FeedUrl: e.ResolvedFeedUrl));
         foreach (var feed in feeds.Where(f => !_cache.ContainsKey(f.Key)))
         {
-            var manifestDirectories = new List<string>();
-            foreach (var entry in feed)
+            try
             {
-                var occurrences = await listOccurrences(entry.Id, ct).ConfigureAwait(false);
-                manifestDirectories.AddRange(occurrences.Select(o => NormalizeManifestDirectory(o.ManifestPath)));
+                await ResolveFeedAsync(feed, listOccurrences, ct).ConfigureAwait(false);
             }
-
-            Resolve(
-                feed.Key.Ecosystem,
-                feed.Key.FeedUrl,
-                [.. manifestDirectories.Distinct(StringComparer.OrdinalIgnoreCase)]);
+            catch (Exception ex) when (ex.IsFailureNotCancellation(ct))
+            {
+                _cache.TryRemove(feed.Key, out _);
+            }
         }
+    }
+
+    private async Task ResolveFeedAsync(
+        IGrouping<(string Ecosystem, string FeedUrl), InventoryEntry> feed,
+        Func<Guid, CancellationToken, Task<IReadOnlyList<OccurrenceRecord>>> listOccurrences,
+        CancellationToken ct)
+    {
+        var manifestDirectories = new List<string>();
+        foreach (var entry in feed)
+        {
+            var occurrences = await listOccurrences(entry.Id, ct).ConfigureAwait(false);
+            manifestDirectories.AddRange(occurrences.Select(o => NormalizeManifestDirectory(o.ManifestPath)));
+        }
+
+        Resolve(feed.Key.Ecosystem, feed.Key.FeedUrl, [.. manifestDirectories.Distinct(StringComparer.OrdinalIgnoreCase)]);
     }
 
     /// <summary>

@@ -298,6 +298,27 @@ public sealed class FeedCredentialResolverTests : IDisposable
             .Because("the feed is cached once per run, so it must be resolved from every integration's directories, not the first one's");
     }
 
+    [Test]
+    public async Task ResolveFeedsAsync_OneFeedFails_StillResolvesTheOthers()
+    {
+        WriteNuGetConfig(relativeDirectory: "src/b", password: "nested-secret");
+        var broken = Entry("Acme.A") with { ResolvedFeedUrl = "https://broken.acme.internal/v3/index.json" };
+        var b = Entry("Acme.B");
+        Func<Guid, CancellationToken, Task<IReadOnlyList<OccurrenceRecord>>> listOccurrences = (id, _) => id == broken.Id
+            ? Task.FromException<IReadOnlyList<OccurrenceRecord>>(new IOException("database is locked"))
+            : Task.FromResult<IReadOnlyList<OccurrenceRecord>>(
+                [new OccurrenceRecord { IntegrationId = id, ManifestPath = "src/b/B.csproj", IsFrozen = false }]);
+        Func<Guid, CancellationToken, Task<IReadOnlyList<OccurrenceRecord>>> unreadable = (_, _) =>
+            Task.FromException<IReadOnlyList<OccurrenceRecord>>(new InvalidOperationException("read again"));
+        var resolver = CreateResolver();
+
+        await resolver.ResolveFeedsAsync([broken, b], listOccurrences, CancellationToken.None);
+        var forB = await resolver.ResolveForAsync(b, unreadable, CancellationToken.None);
+
+        await Assert.That(forB.Token).IsEqualTo("nested-secret")
+            .Because("one feed's failure is left to that feed's own packages, so the scan goes on");
+    }
+
     private static InventoryEntry Entry(string identifier) => new()
     {
         Id = Guid.CreateVersion7(),
