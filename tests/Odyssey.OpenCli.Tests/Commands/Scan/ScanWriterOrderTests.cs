@@ -7,7 +7,10 @@ using Odyssey.OpenCli.Store;
 
 namespace Odyssey.OpenCli.Tests.Commands.Scan;
 
-/// <summary>Both scan writers list integrations by ecosystem, then identifier, in ordinal order.</summary>
+/// <summary>
+/// Both scan writers list integrations by ecosystem, then identifier, in ordinal order. Each has an advisory, so the
+/// text table lists them all at the same rank.
+/// </summary>
 public sealed class ScanWriterOrderTests
 {
     /// <summary>
@@ -86,7 +89,7 @@ public sealed class ScanWriterOrderTests
             Suppressed: 0,
             Overrides: 0,
             NotChecked: 0,
-            Vulnerable: 0,
+            Vulnerable: 1,
             Status: ScanIntegrationStatus.Ok,
             Error: string.Empty);
 }

@@ -114,7 +114,7 @@ public sealed class ScanCommandHandlerRunTests : IDisposable
     }
 
     [Test]
-    public async Task Run_OneIntegrationFailsAsText_ShowsFailedAndOkInTheStatusColumn()
+    public async Task Run_OneIntegrationFailsAsText_ListsTheFailureAndCountsTheRest()
     {
         await _localStore.InitializeAsync(CancellationToken.None);
         var failing = await SeedAsync("nuget", "BrokenPackage", "1.0.0");
@@ -127,7 +127,8 @@ public sealed class ScanCommandHandlerRunTests : IDisposable
             .Select(line => line.Split('│', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
             .Where(cells => cells is ["nuget", ..])
             .Select(cells => $"{cells[1]}={cells[3]}");
-        await Assert.That(string.Join(", ", statuses)).IsEqualTo("BrokenPackage=failed, WorkingPackage=ok");
+        await Assert.That(string.Join(", ", statuses)).IsEqualTo("BrokenPackage=failed");
+        await Assert.That(stdout).Contains("1 up to date");
     }
 
     [Test]
