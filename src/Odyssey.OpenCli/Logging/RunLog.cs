@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
+using Odyssey.OpenCli.Output;
 
 namespace Odyssey.OpenCli.Logging;
 
@@ -43,11 +44,7 @@ internal sealed partial class RunLog(Func<string> directory, string command, boo
     /// <summary>The line that points to the file, or empty when the run logged no warning or error.</summary>
     public string ClosingLine()
     {
-        string[] counts =
-        [
-            .. Errors > 0 ? [Plural(Errors, "error")] : Array.Empty<string>(),
-            .. Warnings > 0 ? [Plural(Warnings, "warning")] : Array.Empty<string>(),
-        ];
+        string[] counts = [.. new[] { Counted.IfAny(Errors, "error"), Counted.IfAny(Warnings, "warning") }.OfType<string>()];
         var summary = string.Join(", ", counts);
         return (counts.Length, FilePath) switch
         {
@@ -208,5 +205,4 @@ internal sealed partial class RunLog(Func<string> directory, string command, boo
     [GeneratedRegex(@"^ody-[a-z0-9]+(-[a-z0-9]+)*-\d{8}-\d{6}(-\d+)?\.log$", RegexOptions.CultureInvariant)]
     private static partial Regex OwnFileName();
 
-    private static string Plural(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
 }
