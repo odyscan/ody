@@ -150,7 +150,48 @@ public sealed class ReportShowCommandTests : IDisposable
     }
 
     [Test]
-    public async Task Show_JsonMode_EmitsEnvelopeWithMarkdownAndRow()
+    public async Task Show_Default_PrintsTheDigest()
+    {
+        await ReportRows.SeedAsync(_repoRoot, "nuget", "FluentValidation", ("12.1.1", "12.3.0"));
+
+        var (exit, stdout, _) = await OdyCli.InvokeAsync("report", "show", "-n", "FluentValidation", "--path", _repoRoot);
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.Success);
+        await Assert.That(stdout).Contains("- 12.3.0: removed legacy API");
+    }
+
+    [Test]
+    public async Task Show_Full_PrintsTheWholeReport()
+    {
+        await ReportRows.SeedAsync(_repoRoot, "nuget", "FluentValidation", ("12.1.1", "12.3.0"));
+
+        var (exit, stdout, _) = await OdyCli.InvokeAsync(
+            "report", "show", "-n", "FluentValidation", "--full", "--path", _repoRoot);
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.Success);
+        await Assert.That(stdout).Contains("- removed legacy API");
+        await Assert.That(stdout).DoesNotContain("- 12.3.0: removed legacy API");
+    }
+
+    [Test]
+    public async Task Show_JsonMode_EmitsTheDigest()
+    {
+        await ReportRows.SeedAsync(_repoRoot, "nuget", "FluentValidation", ("12.1.1", "12.3.0"));
+
+        var (exit, stdout, _) = await OdyCli.InvokeAsync(
+            "report", "show", "-n", "FluentValidation", "--path", _repoRoot, "--json");
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.Success);
+        using var document = JsonDocument.Parse(stdout);
+        var report = document.RootElement.GetProperty("reports")[0];
+        await Assert.That(report.TryGetProperty("markdown", out _)).IsFalse();
+        var breaking = report.GetProperty("digest").GetProperty("breakingChanges")[0];
+        await Assert.That(breaking.GetProperty("version").GetString()).IsEqualTo("12.3.0");
+        await Assert.That(breaking.GetProperty("text").GetString()).IsEqualTo("removed legacy API");
+    }
+
+    [Test]
+    public async Task Show_JsonModeFull_EmitsEnvelopeWithMarkdownAndRow()
     {
         await ReportRows.SeedAsync(_repoRoot, "nuget", "FluentValidation", ("12.1.1", "12.3.0"), new()
         {
@@ -158,7 +199,7 @@ public sealed class ReportShowCommandTests : IDisposable
         });
 
         var (exit, stdout, _) = await OdyCli.InvokeAsync(
-            "report", "show", "-n", "FluentValidation", "--path", _repoRoot, "--json");
+            "report", "show", "-n", "FluentValidation", "--full", "--path", _repoRoot, "--json");
 
         await Assert.That(exit).IsEqualTo(ExitCodes.Success);
 

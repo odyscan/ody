@@ -26,7 +26,7 @@ internal sealed class ScanE2ETests
         await Assert.That(scanStderr).Contains(", 0 failed");
 
         var (showExit, markdown, _) = await OdyCli.InvokeAsync(
-            "report", "show", "--path", workspace.Root, "-n", sample.Package);
+            "report", "show", "--full", "--path", workspace.Root, "-n", sample.Package);
         await Assert.That(showExit).IsEqualTo(ExitCodes.Success);
         await Assert.That(markdown).Contains(sample.Package);
         await Assert.That(markdown).Contains(sample.FromVersion);

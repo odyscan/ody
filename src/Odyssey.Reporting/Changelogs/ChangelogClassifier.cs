@@ -25,6 +25,27 @@ internal static partial class ChangelogClassifier
         return accumulator.ToClassification();
     }
 
+    /// <summary>
+    /// The items of the first of one version's notes that has any. The rest repeat the same items in their own
+    /// spelling; a stub that only points at a changelog has none. The signals count every notes read, the
+    /// skipped stubs included, so a source that stops matching still shows in the telemetry.
+    /// </summary>
+    public static ChangelogClassification ClassifyVersion(IEnumerable<string> notes)
+    {
+        var signals = default(ChangelogSignalCounts);
+        foreach (var text in notes)
+        {
+            var classification = Classify([text]);
+            signals += classification.Signals;
+            if (classification.Signals.LinesClassified > 0)
+            {
+                return classification with { Signals = signals };
+            }
+        }
+
+        return ChangelogClassification.Empty with { Signals = signals };
+    }
+
     private static void ClassifyDocument(string document, Accumulator accumulator)
     {
         var sections = new SectionTracker();

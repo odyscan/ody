@@ -73,14 +73,15 @@ A security advisory raises a report to the advisory's own severity when that is 
 about the version you have now rather than an upgrade: it is Critical when the registry has removed that
 version, and Medium when the registry delisted or deprecated it.
 
-To read the reports for one integration in full:
+To read the reports for one integration:
 
 ```bash
 ody report show -i commander
 ```
 
-A report shows the versions between yours and the newest, the release notes for each, and the breaking
-changes, deprecations, license changes and advisories ody found.
+A report shows the advisories, license changes, breaking changes and deprecations ody found between your
+version and the newest, each with the version that brought it. Add `--full` for every version and its
+release notes.
 
 ![The commander report: severity, the 13.1.0 to 15.1.0 upgrade, release notes per version, and the breaking changes](assets/ody-report-show.png)
 

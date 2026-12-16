@@ -17,6 +17,7 @@ internal sealed class ReportShowCommandHandler(
     public async Task<int> RunAsync(
         DiscoveryFilter filter,
         OutputContext context,
+        bool full,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(filter);
@@ -45,7 +46,7 @@ internal sealed class ReportShowCommandHandler(
         {
             ReportEnvelopeJsonWriter.Write(
                 context.Out, ReportShowCommand.CommandLabel, workspace.RepositoryRoot, reports, context.Pretty,
-                includeMarkdown: true, includeSummary: false);
+                full ? ReportBody.Markdown : ReportBody.Digest, includeSummary: false);
         }
         else
         {
@@ -55,7 +56,7 @@ internal sealed class ReportShowCommandHandler(
                 {
                     context.Out.Write('\n');
                 }
-                context.Out.Write(reports[index].ToMarkdown());
+                context.Out.Write(full ? reports[index].ToMarkdown() : reports[index].ToDigestMarkdown());
             }
             context.Out.Flush();
         }

@@ -10,6 +10,10 @@ below, so add each change under Unreleased as it lands.
 
 - `ody discover --no-enrichment` is removed. `discover` no longer looks for release-note and changelog
   sources, so it returns as soon as it has printed its list; drop the flag from scripts.
+- `report show` prints a digest by default: the advisories, then the breaking changes, deprecations and
+  compatibility notes, each with the version that brought it, and counts for the rest. `--full` prints the
+  whole report as before. `report show --json` carries a `digest` instead of `markdown`; `--full --json`
+  keeps `markdown`.
 
 ### Changed
 

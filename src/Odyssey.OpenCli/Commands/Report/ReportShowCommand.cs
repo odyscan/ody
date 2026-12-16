@@ -4,7 +4,7 @@ using Odyssey.ConsoleUi.Discovery;
 
 namespace Odyssey.OpenCli.Commands.Report;
 
-/// <summary>The <c>ody report show</c> subcommand: prints the Markdown of the reports in scope.</summary>
+/// <summary>The <c>ody report show</c> subcommand: prints the digest, or with <c>--full</c> the whole report, in scope.</summary>
 internal static class ReportShowCommand
 {
     public const string Name = "show";
@@ -20,7 +20,15 @@ internal static class ReportShowCommand
             ecosystemDescription: "Ecosystem of the integration to show (nuget, npm). Repeatable.",
             identifierDescription: "Identifier or glob (any case) of the integration to show reports for. Required.");
 
-        var command = new Command(Name, "Print the Markdown of the open change report(s) for one integration.");
+        var fullOption = new Option<bool>("--full")
+        {
+            Description = "Show every version and its notes, instead of the digest.",
+        };
+
+        var command = new Command(Name, "Print the digest of the open change report(s) for one integration.")
+        {
+            fullOption,
+        };
         filterOptions.AddTo(command);
 
         host.SetInvocation(command, CommandLabel, workspace: true, async (invocation, parseResult, cancellationToken) =>
@@ -33,7 +41,7 @@ internal static class ReportShowCommand
 
             var handler = invocation.Services.GetRequiredService<ReportShowCommandHandler>();
             return await handler
-                .RunAsync(invocation.Filter, invocation.Context, cancellationToken)
+                .RunAsync(invocation.Filter, invocation.Context, parseResult.GetValue(fullOption), cancellationToken)
                 .ConfigureAwait(false);
         }, filterOptions);
 

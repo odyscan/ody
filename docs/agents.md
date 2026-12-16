@@ -79,6 +79,10 @@ ody report show -i commander --json
 - `notesGaps` counts the versions left without release notes, by reason, with the packages that have the
   most.
 
+`report show --json` gives each report a `digest`: the advisories, and the breaking changes, deprecations
+and compatibility notes with the `version` that brought each. The `more…` counts say what was left out;
+`report show --full --json` gives the whole report as `markdown`.
+
 ## After the upgrade
 
 Once the change is merged, run `ody discover` and `ody scan` again. ody sees the new version, retires the
