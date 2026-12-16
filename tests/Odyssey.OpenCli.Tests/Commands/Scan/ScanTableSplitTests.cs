@@ -86,6 +86,63 @@ public sealed class ScanTableSplitTests
     }
 
     [Test]
+    public async Task Write_CountsFrozenAndNoticedApartFromUpToDate()
+    {
+        var frozen = Result("frozen");
+        var noticed = Result("noticed");
+        var plain = Result("plain");
+        var other = Result("other");
+        var onCurrent = Report(noticed, Severity.Medium, to: "1.0.0");
+
+        var text = Write(
+            [frozen, noticed, plain, other],
+            [Report(frozen, Severity.High) with { IsSuppressed = true },
+             onCurrent with { Content = onCurrent.Content with { Standing = RegistryStanding.Delisted } },
+             Report(plain, Severity.High), Report(other, Severity.Medium)]);
+
+        await Assert.That(Rows(text)).IsEmpty();
+        await Assert.That(text).Contains("2 other upgrades with no known breaking change: ody report list");
+        await Assert.That(text).Contains("1 frozen with an upgrade held back: ody report list --all");
+        await Assert.That(text).Contains("1 with a notice on its current version: ody report list");
+        await Assert.That(text).DoesNotContain("up to date")
+            .Because("each of them has an open report, so none is up to date");
+    }
+
+    [Test]
+    public async Task Write_FailedScans_ComeFirst()
+    {
+        var critical = Result("aaa");
+        var failed = Result("zzz", failed: true);
+
+        var text = Write([critical, failed], [Report(critical, Severity.Critical, ["Gone"])]);
+
+        await Assert.That(Rows(text)[0]).Contains("zzz");
+    }
+
+    [Test]
+    [Arguments(ScanTextWriter.MaxRows, 0)]
+    [Arguments(ScanTextWriter.MaxRows + 1, 1)]
+    public async Task Write_AtTheRowLimit_CountsOnlyWhatDoesNotFit(int findings, int more)
+    {
+        var results = Enumerable.Range(0, findings).Select(n => Result($"pkg{n:000}")).ToArray();
+
+        var text = Write(results, [.. results.Select(r => Report(r, Severity.Critical, ["Gone"]))]);
+
+        await Assert.That(Rows(text).Length).IsEqualTo(Math.Min(findings, ScanTextWriter.MaxRows));
+        await Assert.That(text.Contains("more that need action", StringComparison.Ordinal)).IsEqualTo(more > 0);
+    }
+
+    [Test]
+    public async Task Write_FailedScansPastTheLimit_PointsToTheJson()
+    {
+        var results = Enumerable.Range(0, ScanTextWriter.MaxRows + 2).Select(n => Result($"pkg{n:000}", failed: true)).ToArray();
+
+        var text = Write(results, []);
+
+        await Assert.That(text).Contains("and 2 more that need action: ody report list; 2 failed scans: ody scan --json");
+    }
+
+    [Test]
     public async Task Write_OpenReportsUnknown_ListsEveryIntegration()
     {
         var sw = new StringWriter();

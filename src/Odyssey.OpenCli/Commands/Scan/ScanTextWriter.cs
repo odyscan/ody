@@ -1,7 +1,5 @@
-using Odyssey.Abstractions.Advisories;
 using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.OpenCli.Output;
-using Odyssey.OpenCli.Store;
 using Spectre.Console;
 using Odyssey.NuGet;
 
@@ -12,48 +10,29 @@ internal static class ScanTextWriter
 {
     private const int MaxListedIdentifiers = 3;
 
-    /// <summary>Rows in the table, so the summary stays under 40 lines whatever the number of packages.</summary>
-    public const int MaxRows = 15;
+    public const int MaxRows = ScanTable.MaxRows;
 
-    /// <summary>
-    /// Lists the integrations that need action, worst first: a failed scan, an advisory, a known breaking change or a
-    /// removed version. The rest are counted, since a major bump alone grades High and would fill the table.
-    /// </summary>
     private static void WriteTable(OutputContext context, IAnsiConsole console, ScanOutcome outcome)
     {
-        if (outcome.OpenReports is null)
+        var table = ScanTable.From(outcome);
+        WriteRows(context, console, table.Rows);
+        if (table.MoreRows > 0)
         {
-            WriteRows(context, console, [.. outcome.OrderedResults]);
-            return;
+            var failed = table.MoreFailed > 0 ? $"; {Counted.Of(table.MoreFailed, "failed scan")}: ody scan --json" : string.Empty;
+            console.WriteLine($"and {table.MoreRows} more that need action: ody report list{failed}");
         }
 
-        var reports = outcome.OpenReports
-            .Where(r => r.IntegrationId is not null && !r.IsSuppressed)
-            .ToLookup(r => r.IntegrationId!.Value);
-        var actionable = outcome.OrderedResults
-            .Where(result => NeedsAction(result, reports[result.Entry.Id]))
-            .OrderByDescending(result => result.IsFailed)
-            .ThenByDescending(result => reports[result.Entry.Id].Select(r => r.Content.Report.Severity).DefaultIfEmpty().Max())
-            .ToList();
-
-        WriteRows(context, console, [.. actionable.Take(MaxRows)]);
-
-        if (actionable.Count > MaxRows)
+        string?[] rest =
+        [
+            Counted.IfAny(table.Upgrades, "other upgrade") is { } upgrades
+                ? $"{upgrades} with no known breaking change: ody report list" : null,
+            table.Frozen > 0 ? $"{table.Frozen} frozen with an upgrade held back: ody report list --all" : null,
+            table.Notices > 0 ? $"{table.Notices} with a notice on its current version: ody report list" : null,
+            table.UpToDate > 0 ? $"{table.UpToDate} up to date" : null,
+        ];
+        foreach (var line in rest.OfType<string>())
         {
-            console.WriteLine($"and {actionable.Count - MaxRows} more that need action: ody report list");
-        }
-
-        var rest = outcome.Results.Except(actionable).ToList();
-        var upgrades = rest.Count(result => reports[result.Entry.Id].Any(r => !r.IsCurrentVersionReport));
-        if (upgrades > 0)
-        {
-            console.WriteLine(
-                $"{upgrades} other {(upgrades == 1 ? "upgrade" : "upgrades")} with no known breaking change: ody report list");
-        }
-
-        if (rest.Count > upgrades)
-        {
-            console.WriteLine($"{rest.Count - upgrades} up to date");
+            console.WriteLine(line);
         }
     }
 
@@ -78,13 +57,6 @@ internal static class ScanTextWriter
 
         console.Write(table);
     }
-
-    private static bool NeedsAction(ScanIntegrationResult result, IEnumerable<ChangeReportRecord> reports) =>
-        result.IsFailed
-        || result.Vulnerable > 0
-        || reports.Any(r => r.CarriesAdvisory
-            || r.Content.Report.Metadata.BreakingChanges.Length > 0
-            || RegistryStandingGrade.Band(r.Content.Standing) == ReportBand.Critical);
 
     public static void Write(OutputContext context, ScanOutcome outcome)
     {
