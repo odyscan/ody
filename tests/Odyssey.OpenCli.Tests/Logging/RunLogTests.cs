@@ -90,6 +90,21 @@ public sealed class RunLogTests : IDisposable
     }
 
     [Test]
+    public async Task Log_SameErrorTwice_CountsAndKeepsBoth()
+    {
+        var log = Create();
+        var logger = log.CreateLogger("Odyssey.Probe");
+
+        logger.LogWarning("broke");
+        logger.LogError("broke");
+        logger.LogError("broke");
+
+        var text = ReadLog(log);
+        await Assert.That(log.Errors).IsEqualTo(2).Because("only a repeated warning is noise; each error is its own failure");
+        await Assert.That(text.Split("Error Odyssey.Probe: broke").Length - 1).IsEqualTo(2);
+    }
+
+    [Test]
     public async Task ClosingLine_NoWarnings_IsEmpty()
     {
         var log = Create();

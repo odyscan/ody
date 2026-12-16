@@ -65,7 +65,7 @@ internal sealed partial class RunLog(Func<string> directory, string command, boo
     {
         lock (_gate)
         {
-            var shown = level >= LogLevel.Warning && !_warned.Add(message) ? LogLevel.Debug : level;
+            var shown = level == LogLevel.Warning && !_warned.Add(message) ? LogLevel.Debug : level;
             if (shown < MinimumLevel)
             {
                 return;
