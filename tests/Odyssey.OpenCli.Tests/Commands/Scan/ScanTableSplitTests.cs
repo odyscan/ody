@@ -86,6 +86,20 @@ public sealed class ScanTableSplitTests
     }
 
     [Test]
+    public async Task Write_OpenReportsUnknown_ListsEveryIntegration()
+    {
+        var sw = new StringWriter();
+
+        ScanTextWriter.Write(
+            OutputContext.Text(sw),
+            new ScanOutcome("/repo", [Result("plain"), Result("current")], [], PrunedReports: 0, TransitiveScanSummary.None));
+
+        await Assert.That(Rows(sw.ToString()).Length).IsEqualTo(2)
+            .Because("without the reports the summary cannot tell what needs action, so it hides nothing");
+        await Assert.That(sw.ToString()).DoesNotContain("up to date");
+    }
+
+    [Test]
     public async Task Write_OrdersRowsBySeverity()
     {
         var high = Result("aaa", vulnerable: 1);

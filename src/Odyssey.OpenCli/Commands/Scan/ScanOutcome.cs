@@ -15,8 +15,11 @@ internal sealed record ScanOutcome(
 
     public IReadOnlyList<NotesGap> NotesGaps => NotesGap.From(Results);
 
-    /// <summary>The open reports after the scan, so the summary can tell what needs action.</summary>
-    public IReadOnlyList<ChangeReportRecord> OpenReports { get; init; } = [];
+    /// <summary>
+    /// The open reports after the scan, so the summary can tell what needs action; null when they could not be
+    /// read, and the summary then lists every integration.
+    /// </summary>
+    public IReadOnlyList<ChangeReportRecord>? OpenReports { get; init; }
 
     /// <summary>The results by ecosystem, then identifier, in ordinal order.</summary>
     public IEnumerable<ScanIntegrationResult> OrderedResults =>

@@ -21,6 +21,12 @@ internal static class ScanTextWriter
     /// </summary>
     private static void WriteTable(OutputContext context, IAnsiConsole console, ScanOutcome outcome)
     {
+        if (outcome.OpenReports is null)
+        {
+            WriteRows(context, console, [.. outcome.OrderedResults]);
+            return;
+        }
+
         var reports = outcome.OpenReports
             .Where(r => r.IntegrationId is not null && !r.IsSuppressed)
             .ToLookup(r => r.IntegrationId!.Value);
@@ -30,22 +36,7 @@ internal static class ScanTextWriter
             .ThenByDescending(result => reports[result.Entry.Id].Select(r => r.Content.Report.Severity).DefaultIfEmpty().Max())
             .ToList();
 
-        if (actionable.Count > 0)
-        {
-            var table = context.NewTable("Ecosystem", "Name", "Current", "Status", "Versions", "Reports");
-            foreach (var result in actionable.Take(MaxRows))
-            {
-                table.AddEscapedRow(
-                    result.Entry.Ecosystem,
-                    result.Entry.Identifier,
-                    string.IsNullOrEmpty(result.Entry.ResolvedVersion) ? "-" : result.Entry.ResolvedVersion,
-                    result.StatusWord,
-                    result.VersionsFound.ToString(),
-                    result.ReportsCreated.ToString());
-            }
-
-            console.Write(table);
-        }
+        WriteRows(context, console, [.. actionable.Take(MaxRows)]);
 
         if (actionable.Count > MaxRows)
         {
@@ -64,6 +55,28 @@ internal static class ScanTextWriter
         {
             console.WriteLine($"{rest.Count - upgrades} up to date");
         }
+    }
+
+    private static void WriteRows(OutputContext context, IAnsiConsole console, IReadOnlyList<ScanIntegrationResult> results)
+    {
+        if (results.Count == 0)
+        {
+            return;
+        }
+
+        var table = context.NewTable("Ecosystem", "Name", "Current", "Status", "Versions", "Reports");
+        foreach (var result in results)
+        {
+            table.AddEscapedRow(
+                result.Entry.Ecosystem,
+                result.Entry.Identifier,
+                string.IsNullOrEmpty(result.Entry.ResolvedVersion) ? "-" : result.Entry.ResolvedVersion,
+                result.StatusWord,
+                result.VersionsFound.ToString(),
+                result.ReportsCreated.ToString());
+        }
+
+        console.Write(table);
     }
 
     private static bool NeedsAction(ScanIntegrationResult result, IEnumerable<ChangeReportRecord> reports) =>
