@@ -26,6 +26,9 @@ public sealed record ReportDigest(
     /// <summary>Advisories and changes shown, so a digest stays near 60 lines. Advisories are never cut.</summary>
     public const int MaxEntries = 30;
 
+    /// <summary>The reason given for versions whose scan recorded none.</summary>
+    public const string NoReasonRecorded = "no reason recorded";
+
     /// <summary>The total of the changes left out for room.</summary>
     public int MoreChanges => MoreBreakingChanges + MoreDeprecations + MoreCompatibilityNotes;
 
@@ -43,23 +46,12 @@ public sealed record ReportDigest(
         ArgumentNullException.ThrowIfNull(versions);
         ArgumentNullException.ThrowIfNull(advisories);
 
-        var broughtBy = BroughtBy(versions);
-        var position = versions.Select((v, index) => (v.Version, index))
-            .DistinctBy(v => v.Version, StringComparer.Ordinal)
-            .ToDictionary(v => v.Version, v => v.index, StringComparer.Ordinal);
-        DigestEntry[] Entries(IEnumerable<string> texts, Func<string, string> version) =>
-        [
-            .. texts
-                .Select(text => new DigestEntry(version(text), text))
-                .OrderByDescending(entry => position.GetValueOrDefault(entry.Version, int.MaxValue)),
-        ];
-
+        var (breakingBy, deprecatedBy) = BroughtBy(versions);
+        var ranked = new Ranking(versions, toVersion);
         var room = Math.Max(0, MaxEntries - advisories.Count);
-        var (breaking, moreBreaking) = Fit(
-            Entries(metadata.BreakingChanges, text => broughtBy.GetValueOrDefault(text, toVersion)), ref room);
-        var (deprecations, moreDeprecations) = Fit(
-            Entries(metadata.Deprecations, text => broughtBy.GetValueOrDefault(text, toVersion)), ref room);
-        var (compatibility, moreCompatibility) = Fit(Entries(metadata.CompatibilityNotes, _ => toVersion), ref room);
+        var (breaking, moreBreaking) = Fit(ranked.Entries(metadata.BreakingChanges, breakingBy), ref room);
+        var (deprecations, moreDeprecations) = Fit(ranked.Entries(metadata.Deprecations, deprecatedBy), ref room);
+        var (compatibility, moreCompatibility) = Fit(ranked.Entries(metadata.CompatibilityNotes, []), ref room);
 
         var withoutNotes = versions.Where(v => v.Notes.All(string.IsNullOrWhiteSpace)).ToList();
         return new ReportDigest(
@@ -74,34 +66,62 @@ public sealed record ReportDigest(
             metadata.MigrationSteps.Length,
             versions.Count,
             versions.Count - withoutNotes.Count,
-            [
-                .. withoutNotes
-                    .GroupBy(v => v.NoNotesReason, StringComparer.Ordinal)
-                    .Select(g => new NotesGapCount(g.Key, g.Count()))
-                    .OrderByDescending(g => g.Versions),
-            ]);
+            GapsByReason(withoutNotes));
     }
 
-    /// <summary>The oldest version whose notes state each breaking change or deprecation.</summary>
-    private static Dictionary<string, string> BroughtBy(IReadOnlyList<DigestVersion> versions)
+    /// <summary>
+    /// The oldest version whose notes state each breaking change, and each deprecation, apart: one text can be
+    /// deprecated in one release and removed in a later one.
+    /// </summary>
+    private static (Dictionary<string, string> Breaking, Dictionary<string, string> Deprecated) BroughtBy(
+        IReadOnlyList<DigestVersion> versions)
     {
-        var broughtBy = new Dictionary<string, string>(StringComparer.Ordinal);
+        var breaking = new Dictionary<string, string>(StringComparer.Ordinal);
+        var deprecated = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var version in versions)
         {
             var classification = ChangelogClassifier.ClassifyVersion(version.Notes);
-            foreach (var text in classification.BreakingChanges.Concat(classification.Deprecations))
+            foreach (var text in classification.BreakingChanges)
             {
-                broughtBy.TryAdd(text, version.Version);
+                breaking.TryAdd(text, version.Version);
+            }
+
+            foreach (var text in classification.Deprecations)
+            {
+                deprecated.TryAdd(text, version.Version);
             }
         }
 
-        return broughtBy;
+        return (breaking, deprecated);
     }
+
+    private static NotesGapCount[] GapsByReason(IEnumerable<DigestVersion> withoutNotes) =>
+    [
+        .. withoutNotes
+            .GroupBy(v => v.NoNotesReason.Length > 0 ? v.NoNotesReason : NoReasonRecorded, StringComparer.Ordinal)
+            .Select(g => new NotesGapCount(g.Key, g.Count()))
+            .OrderByDescending(g => g.Versions),
+    ];
 
     private static (DigestEntry[] Shown, int More) Fit(DigestEntry[] entries, ref int room)
     {
         var shown = entries.Take(room).ToArray();
         room -= shown.Length;
         return (shown, entries.Length - shown.Length);
+    }
+
+    /// <summary>Puts each change on its version, the target when none states it, newest first.</summary>
+    private sealed class Ranking(IReadOnlyList<DigestVersion> versions, string toVersion)
+    {
+        private readonly Dictionary<string, int> _position = versions.Select((v, index) => (v.Version, index))
+            .DistinctBy(v => v.Version, StringComparer.Ordinal)
+            .ToDictionary(v => v.Version, v => v.index, StringComparer.Ordinal);
+
+        public DigestEntry[] Entries(IEnumerable<string> texts, Dictionary<string, string> broughtBy) =>
+        [
+            .. texts
+                .Select(text => new DigestEntry(broughtBy.GetValueOrDefault(text, toVersion), text))
+                .OrderByDescending(entry => _position.GetValueOrDefault(entry.Version, int.MaxValue)),
+        ];
     }
 }
