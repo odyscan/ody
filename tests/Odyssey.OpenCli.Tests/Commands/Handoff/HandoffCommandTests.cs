@@ -52,7 +52,7 @@ public sealed class HandoffCommandTests : IDisposable
     }
 
     [Test]
-    public async Task Handoff_RendersOneDocumentWithPreambleAndDemotedReports()
+    public async Task Handoff_RendersAnIndexWithOneEntryPerReport()
     {
         await ReportRows.SeedAsync(_repoRoot, "nuget", "FluentValidation", ("12.1.1", "12.3.0"), new()
         {
@@ -66,9 +66,12 @@ public sealed class HandoffCommandTests : IDisposable
         await Assert.That(stdout).Contains("Prepared by `ody handoff` on ");
         await Assert.That(stdout).Contains(" UTC for every integration.");
         await Assert.That(stdout).Contains("`ody-apply`");
-        await Assert.That(stdout).Contains("\n## nuget · FluentValidation 12.1.1 → 12.3.0\n");
-        await Assert.That(stdout).Contains("\n### Breaking changes\n");
-        await Assert.That(stdout).DoesNotContain("\n# nuget");
+        await Assert.That(stdout).Contains(
+            "\n## nuget FluentValidation 12.1.1 → 12.3.0 · Medium\n"
+            + "1 breaking change (12.3.0)\n"
+            + "→ `ody report show nuget:FluentValidation`\n");
+        await Assert.That(stdout).DoesNotContain("removed legacy API")
+            .Because("the index names how many changes break, and the digest says which");
     }
 
     [Test]
@@ -80,9 +83,9 @@ public sealed class HandoffCommandTests : IDisposable
 
         var (_, stdout, _) = await InvokeAsync("handoff", "--path", _repoRoot);
 
-        var alpha = stdout.IndexOf("## nuget · Alpha", StringComparison.Ordinal);
-        var beta = stdout.IndexOf("## npm · beta", StringComparison.Ordinal);
-        var zeta = stdout.IndexOf("## nuget · Zeta", StringComparison.Ordinal);
+        var alpha = stdout.IndexOf("## nuget Alpha ", StringComparison.Ordinal);
+        var beta = stdout.IndexOf("## npm beta ", StringComparison.Ordinal);
+        var zeta = stdout.IndexOf("## nuget Zeta ", StringComparison.Ordinal);
         await Assert.That(alpha).IsLessThan(beta);
         await Assert.That(beta).IsLessThan(zeta);
     }
@@ -106,9 +109,9 @@ public sealed class HandoffCommandTests : IDisposable
 
         var (_, stdout, _) = await InvokeAsync("handoff", "--path", _repoRoot);
 
-        var high = stdout.IndexOf("## nuget · HighCve", StringComparison.Ordinal);
-        var low = stdout.IndexOf("## nuget · LowCve", StringComparison.Ordinal);
-        var breaking = stdout.IndexOf("## nuget · Breaking", StringComparison.Ordinal);
+        var high = stdout.IndexOf("## nuget HighCve ", StringComparison.Ordinal);
+        var low = stdout.IndexOf("## nuget LowCve ", StringComparison.Ordinal);
+        var breaking = stdout.IndexOf("## nuget Breaking ", StringComparison.Ordinal);
         await Assert.That(high).IsLessThan(low);
         await Assert.That(low).IsLessThan(breaking);
     }
@@ -121,8 +124,8 @@ public sealed class HandoffCommandTests : IDisposable
 
         var (_, stdout, _) = await InvokeAsync("handoff", "-e", "npm", "-i", "pol*", "--path", _repoRoot);
 
-        await Assert.That(stdout).Contains("## npm · Polly");
-        await Assert.That(stdout).DoesNotContain("## nuget · Polly");
+        await Assert.That(stdout).Contains("## npm Polly ");
+        await Assert.That(stdout).DoesNotContain("## nuget Polly ");
         await Assert.That(stdout).Contains(@"for ecosystem npm, identifier pol\*")
             .Because("the glob is inline-escaped like every other value that lands in prose");
     }
@@ -137,21 +140,19 @@ public sealed class HandoffCommandTests : IDisposable
         var (_, withAll, _) = await InvokeAsync("handoff", "--all", "--path", _repoRoot);
 
         await Assert.That(withoutAll).StartsWith("# Handoff: 1 open report\n");
-        await Assert.That(withoutAll).DoesNotContain("## nuget · Exact");
+        await Assert.That(withoutAll).DoesNotContain("## nuget Exact ");
         await Assert.That(withAll).StartsWith("# Handoff: 2 open reports (1 suppressed)\n");
-        await Assert.That(withAll).Contains("## nuget · Exact 2.0.0 → 2.1.0\n\n**Severity:** Low\nReleased: 2026-01-01\n**Declared in:** src/App.csproj\n**Frozen:** no security advisory")
-            .Because("the freeze note under the section heading is what marks a suppressed report");
-        await Assert.That(withAll).Contains("## nuget · Floating 1.0.0 → 1.1.0\n\n**Severity:** Low\nReleased: 2026-01-01\n**Declared in:** src/App.csproj\n\n")
-            .Because("a report that was not suppressed has no freeze note, "
-                + "so its header block ends at \"Declared in\"");
+        await Assert.That(withAll).Contains("\n## nuget Exact 2.0.0 → 2.1.0 · Low (suppressed)\n");
+        await Assert.That(withAll).Contains("\n## nuget Floating 1.0.0 → 1.1.0 · Low\n");
     }
 
     [Test]
-    public async Task Handoff_JsonMode_EmitsListRowsPlusMarkdown()
+    public async Task Handoff_JsonMode_EmitsListRowsPlusWhyAndTheDrillDown()
     {
         await ReportRows.SeedAsync(_repoRoot, "nuget", "FluentValidation", ("12.1.1", "12.3.0"), new()
         {
             Severity = "Medium",
+            Advisories = [new SecurityAdvisory("GHSA-high", "9.8", 9.8, "", "", "")],
         });
         await ReportRows.SeedAsync(_repoRoot, "nuget", "Frozen", ("2.0.0", "2.1.0"), new() { Suppressed = true });
 
@@ -164,11 +165,18 @@ public sealed class HandoffCommandTests : IDisposable
         await Assert.That(root.GetProperty("path").GetString()).IsEqualTo(Path.GetFullPath(_repoRoot));
         await Assert.That(root.GetProperty("summary").GetProperty("total").GetInt32()).IsEqualTo(2);
         await Assert.That(root.GetProperty("summary").GetProperty("suppressed").GetInt32()).IsEqualTo(1);
+        await Assert.That(root.GetProperty("more").GetProperty("count").GetInt32()).IsEqualTo(0);
         var report = root.GetProperty("reports")[0];
         await Assert.That(report.GetProperty("package").GetString()).IsEqualTo("FluentValidation");
         await Assert.That(report.GetProperty("severity").GetString()).IsEqualTo("Medium");
         await Assert.That(report.GetProperty("status").GetString()).IsEqualTo("active");
-        await Assert.That(report.GetProperty("markdown").GetString()!).StartsWith("# nuget · FluentValidation");
+        await Assert.That(report.GetProperty("advisories")[0].GetProperty("id").GetString()).IsEqualTo("GHSA-high");
+        await Assert.That(report.GetProperty("advisories")[0].GetProperty("severity").GetString()).IsEqualTo("Critical");
+        await Assert.That(report.GetProperty("breakingChanges").GetProperty("count").GetInt32()).IsEqualTo(1);
+        await Assert.That(report.GetProperty("breakingChanges").GetProperty("versions")[0].GetString()).IsEqualTo("12.3.0");
+        await Assert.That(report.GetProperty("show").GetString()).IsEqualTo("ody report show nuget:FluentValidation");
+        await Assert.That(report.TryGetProperty("markdown", out _)).IsFalse()
+            .Because("the index leaves each report's text to report show");
     }
 
     [Test]

@@ -43,19 +43,15 @@ internal sealed class HandoffCommandHandler(
             .ThenBy(r => r.Identifier, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        var document = HandoffDocument.Render(reports, filter, DateTime.UtcNow);
+        var document = HandoffDocument.Build(reports, filter, DateTime.UtcNow);
 
         if (context.Format == OutputFormat.Json)
         {
-            var envelope = ReportEnvelopeJsonWriter.Build(
-                HandoffCommand.CommandLabel, workspace.RepositoryRoot, reports,
-                ReportBody.Markdown, includeSummary: true);
-            envelope["document"] = document;
-            ReportEnvelopeJsonWriter.Write(context.Out, envelope, context.Pretty);
+            ReportEnvelopeJsonWriter.Write(context.Out, HandoffJson.Build(workspace.RepositoryRoot, reports, document), context.Pretty);
         }
         else
         {
-            context.Out.Write(document);
+            context.Out.Write(document.Text);
             context.Out.Flush();
         }
 

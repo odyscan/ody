@@ -1,3 +1,4 @@
+using Odyssey.Abstractions.Advisories;
 using Odyssey.Abstractions.Discovery;
 using Odyssey.OpenCli.Commands.Handoff;
 using Odyssey.OpenCli.Store;
@@ -11,79 +12,186 @@ public sealed class HandoffDocumentTests
     private static readonly DateTime PreparedAt = new(2026, 9, 8, 14, 30, 0, DateTimeKind.Utc);
 
     [Test]
-    public async Task Render_NoReports_SaysNothingToHandOff()
+    public async Task Build_NoReports_SaysNothingToHandOff()
     {
-        var document = HandoffDocument.Render([], DiscoveryFilter.None, PreparedAt);
+        var document = Build([]);
 
-        await Assert.That(document.Trim()).IsEqualTo(HandoffDocument.NothingToHandOff);
+        await Assert.That(document.Text.Trim()).IsEqualTo(HandoffDocument.NothingToHandOff);
     }
 
     [Test]
-    public async Task Render_PreambleNamesTheDateInUtcAndTheUnrestrictedScope()
+    public async Task Build_PreambleNamesTheDateInUtcTheUnrestrictedScopeAndTheDrillDown()
     {
-        var document = HandoffDocument.Render([Report("nuget", "Polly")], DiscoveryFilter.None, PreparedAt);
+        var document = Build([Report("nuget", "Polly")]);
 
-        await Assert.That(document).StartsWith("# Handoff: 1 open report");
-        await Assert.That(document).Contains("Prepared by `ody handoff` on 2026-09-08 UTC for every integration.");
+        await Assert.That(document.Text).StartsWith("# Handoff: 1 open report");
+        await Assert.That(document.Text).Contains("Prepared by `ody handoff` on 2026-09-08 UTC for every integration.");
+        await Assert.That(document.Text).Contains("`ody report show`");
     }
 
     [Test]
-    public async Task Render_NarrowedScope_NamesBothAxesEscaped()
+    public async Task Build_NarrowedScope_NamesBothAxesEscaped()
     {
-        var scope = new DiscoveryFilter(["npm"], "pol*");
+        var document = HandoffDocument.Build([Report("npm", "polly")], new DiscoveryFilter(["npm"], "pol*"), PreparedAt);
 
-        var document = HandoffDocument.Render([Report("npm", "polly")], scope, PreparedAt);
-
-        await Assert.That(document).Contains(@"for ecosystem npm, identifier pol\*.");
+        await Assert.That(document.Text).Contains(@"for ecosystem npm, identifier pol\*.");
     }
 
     [Test]
-    public async Task Render_SeveralPatterns_NamesEveryPatternEscaped()
+    public async Task Build_SeveralPatterns_NamesEveryPatternEscaped()
     {
-        var scope = new DiscoveryFilter([], "pol*", "serilog");
+        var document = HandoffDocument.Build([Report("nuget", "Polly")], new DiscoveryFilter([], "pol*", "serilog"), PreparedAt);
 
-        var document = HandoffDocument.Render([Report("nuget", "Polly")], scope, PreparedAt);
-
-        await Assert.That(document).Contains(@"for identifier pol\* or serilog.");
+        await Assert.That(document.Text).Contains(@"for identifier pol\* or serilog.");
     }
 
     [Test]
-    public async Task Render_SuppressedReport_CountsInTheTitleAndKeepsTheFreezeNote()
+    public async Task Build_SuppressedReport_CountsInTheTitleAndMarksItsEntry()
     {
-        var reports = new[] { Report("nuget", "Floating"), Report("nuget", "Exact", freezeNote: "frozen, no advisory") };
+        var document = Build([Report("nuget", "Floating"), Report("nuget", "Exact", suppressed: true)]);
 
-        var document = HandoffDocument.Render(reports, DiscoveryFilter.None, PreparedAt).ReplaceLineEndings("\n");
-
-        await Assert.That(document).StartsWith("# Handoff: 2 open reports (1 suppressed)");
-        await Assert.That(document).Contains("\n**Frozen:** frozen, no advisory\n");
+        await Assert.That(document.Text).StartsWith("# Handoff: 2 open reports (1 suppressed)");
+        await Assert.That(document.Text).Contains("\n## nuget Exact 1.0.0 → 2.0.0 · Low (suppressed)\n");
     }
 
     [Test]
-    public async Task Render_DemotesEveryReportToASectionOfTheDocument()
+    public async Task Build_Entry_SaysWhyInOneLineThenHowToDrillIn()
     {
-        var document = HandoffDocument.Render([Report("nuget", "Polly")], DiscoveryFilter.None, PreparedAt)
-            .ReplaceLineEndings("\n");
+        var report = Report("npm", "aws-sdk", advisories: [new SecurityAdvisory("GHSA-abcd", "7.5", 7.5, "", "", "")], transitive: true);
+        report = report with
+        {
+            Content = report.Content with
+            {
+                Report = new ChangeReportResult("Summary.", Severity.Critical,
+                    new ChangeReportMetadata(["drops v2 clients", "renames S3"], ["old auth"], [], [])
+                    {
+                        CompatibilityNotes = ["Install size grows from 1 MB to 2 MB (+100%)."],
+                    }),
+            },
+        };
 
-        await Assert.That(document).Contains("\n## nuget · Polly 1.0.0 → 2.0.0\n");
-        await Assert.That(document.Split('\n').Count(line => line.StartsWith("# ", StringComparison.Ordinal))).IsEqualTo(1)
-            .Because("only the document's own title is an H1; nothing a report renders may claim that level");
+        var document = Build([report]);
+
+        await Assert.That(document.Text).Contains(
+            "\n## npm aws-sdk 1.0.0 → 2.0.0 · Critical\n"
+            + "advisory GHSA-abcd (High), 2 breaking changes (2.0.0), 1 deprecation, 1 compatibility note, transitive\n"
+            + "→ `ody report show npm:aws-sdk`\n");
     }
 
-    private static ChangeReportRecord Report(string ecosystem, string identifier, string freezeNote = "") => new()
+    [Test]
+    public async Task Build_ManyBreakingVersions_NamesTheNewestFive()
     {
-        IntegrationId = Guid.NewGuid(),
-        Ecosystem = ecosystem,
-        Identifier = identifier,
-        FromVersion = "1.0.0",
-        ToVersion = "2.0.0",
-        IsSuppressed = freezeNote.Length > 0,
-        FreezeNote = freezeNote,
-        GeneratedAt = PreparedAt,
-        Content = new ChangeReportContent(
-            DateTime.MinValue,
-            new ChangeReportResult("Summary.", Severity.Low, new ChangeReportMetadata([], [], [], [])),
-            [],
-            [],
-            []),
-    };
+        string[] versions = ["1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "2.0.0"];
+        var report = Report("npm", "chalk", Severity.Critical, breaking: [.. versions.Select(v => $"Breaks in {v}")]);
+        report = report with
+        {
+            Content = report.Content with
+            {
+                IntermediateVersions = [.. versions.Select(v => new ChangeReportContent.IntermediateVersion(v, DateTime.MinValue, [$"### Breaking Changes\n- Breaks in {v}"]))],
+            },
+        };
+
+        var document = Build([report]);
+
+        await Assert.That(document.Text).Contains("7 breaking changes (2.0.0, 1.6.0, 1.5.0, 1.4.0, 1.3.0, …)\n");
+        await Assert.That(document.Entries[0].BreakingVersions.Count).IsEqualTo(7);
+    }
+
+    [Test]
+    public async Task Build_EntryWithNothingToFlag_SaysSo()
+    {
+        var document = Build([Report("nuget", "Polly")]);
+
+        await Assert.That(document.Text).Contains("\n## nuget Polly 1.0.0 → 2.0.0 · Low\nno known breaking change\n");
+    }
+
+    [Test]
+    public async Task Build_CurrentVersionReport_HeadsWithTheOneVersion()
+    {
+        var report = Report("nuget", "Polly") with { ToVersion = "1.0.0" };
+
+        var document = Build([report]);
+
+        await Assert.That(document.Text).Contains("\n## nuget Polly 1.0.0 · Low\n");
+    }
+
+    [Test]
+    public async Task Build_FewReports_KeepsEveryEntryAndNoTail()
+    {
+        var document = Build([Report("nuget", "Polly"), Report("npm", "zod")]);
+
+        await Assert.That(document.Entries.Count).IsEqualTo(2);
+        await Assert.That(document.Shrunk).IsEmpty();
+        await Assert.That(document.Text).DoesNotContain("with no known breaking change:");
+    }
+
+    [Test]
+    public async Task Build_OneHundredFiftyReports_StaysUnderTheLimitAndKeepsEveryFinding()
+    {
+        var findings = Enumerable.Range(0, 20)
+            .Select(i => i % 2 == 0
+                ? Report("npm", $"breaking-{i:D3}", Severity.Critical, breaking: ["removed an API"])
+                : Report("npm", $"advisory-{i:D3}", advisories: [new SecurityAdvisory($"GHSA-{i:D3}", "High", null, "", "", "")]));
+        var upgrades = Enumerable.Range(0, 130).Select(i => Report("npm", $"upgrade-{i:D3}", Severity.Medium));
+
+        var document = Build([.. findings, .. upgrades]);
+
+        await Assert.That(Tokens(document.Text)).IsLessThanOrEqualTo(HandoffDocument.TokenLimit);
+        await Assert.That(document.Entries.Count(e => !e.CanShrink)).IsEqualTo(20);
+        await Assert.That(document.Shrunk).IsNotEmpty();
+        await Assert.That(document.Text).Contains($"\n+{document.Shrunk.Count} upgrades with no known breaking change: upgrade-");
+    }
+
+    [Test]
+    public async Task Build_TooManyNamesForTheTail_CountsTheRest()
+    {
+        var upgrades = Enumerable.Range(0, 2000).Select(i => Report("npm", $"upgrade-with-a-long-name-{i:D4}"));
+
+        var document = Build([.. upgrades]);
+
+        await Assert.That(Tokens(document.Text)).IsLessThanOrEqualTo(HandoffDocument.TokenLimit);
+        await Assert.That(document.Text).Contains(" more (`ody report list`).");
+    }
+
+    [Test]
+    public async Task Build_FindingsAloneOverTheLimit_KeepsThemAll()
+    {
+        var findings = Enumerable.Range(0, 200)
+            .Select(i => Report("npm", $"breaking-{i:D3}", Severity.Critical, breaking: ["removed an API"]));
+
+        var document = Build([.. findings]);
+
+        await Assert.That(document.Entries.Count).IsEqualTo(200);
+        await Assert.That(document.Shrunk).IsEmpty();
+    }
+
+    private static int Tokens(string text) => (text.Length + 3) / 4;
+
+    private static HandoffDocument Build(IReadOnlyList<ChangeReportRecord> reports) =>
+        HandoffDocument.Build(reports, DiscoveryFilter.None, PreparedAt);
+
+    private static ChangeReportRecord Report(
+        string ecosystem,
+        string identifier,
+        Severity severity = Severity.Low,
+        string[]? breaking = null,
+        SecurityAdvisory[]? advisories = null,
+        bool suppressed = false,
+        bool transitive = false) => new()
+        {
+            IntegrationId = transitive ? null : Guid.NewGuid(),
+            Ecosystem = ecosystem,
+            Identifier = identifier,
+            FromVersion = "1.0.0",
+            ToVersion = "2.0.0",
+            IsSuppressed = suppressed,
+            FreezeNote = suppressed ? "frozen, no advisory" : "",
+            GeneratedAt = PreparedAt,
+            Content = new ChangeReportContent(
+                DateTime.MinValue,
+                new ChangeReportResult("Summary.", severity, new ChangeReportMetadata(breaking ?? [], [], [], [])),
+                [],
+                [],
+                advisories ?? []),
+        };
 }

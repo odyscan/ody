@@ -18,7 +18,7 @@ loads when a task matches it.
 |---|---|
 | `ody-discover` | Run `ody discover` to find the dependencies, and run it again after a manifest changes. |
 | `ody-scan` | Run `ody scan`, read the reports, and spot a scan that looks clean but is not, such as missing release notes or a withheld credential. |
-| `ody-apply` | Get the brief from `ody handoff`, upgrade one dependency per pull request, check the build and tests, and run `discover` and `scan` again after the merge. |
+| `ody-apply` | Read the index from `ody handoff`, read each report with `ody report show` when taking it on, upgrade one dependency per pull request, check the build and tests, and run `discover` and `scan` again after the merge. |
 
 ![ody skills install writes ody-discover, ody-scan and ody-apply into .agents/skills](assets/ody-skills-install.png)
 
@@ -38,21 +38,24 @@ With the skills installed, ask the agent in your own words: "check our dependenc
 ody handoff
 ```
 
-`ody handoff` puts the open reports into one Markdown document, most urgent first: reports with a
-security advisory lead, then the rest by severity. Give the document to any agent, or paste it into a
-chat. It works without the skills.
+`ody handoff` lists the open reports in one short Markdown index, most urgent first: reports with a
+security advisory lead, then the rest by severity. Each entry says in one line why the report matters and
+gives the `ody report show` command that prints its digest, so the agent reads a report only when it takes
+it on. The index stays near 4k tokens. Give it to any agent, or paste it into a chat. It works without the
+skills.
 
 ![ody handoff prints one Markdown document that starts with the number of open reports](assets/ody-handoff.png)
 
-The handoff can hold internal package names, manifest paths and release notes from private feeds. Read
-it first, and give it only to an agent your team allows for this repository.
+The handoff and the reports it points to can hold internal package names, manifest paths and release
+notes from private feeds. Read them first, and give them only to an agent your team allows for this
+repository.
 
 Narrow it to what you want done now:
 
 ```bash
 ody handoff -i commander        # one integration
 ody handoff -e nuget            # one ecosystem
-ody handoff --json              # reports and summary, plus the whole brief in document
+ody handoff --json              # the same index as data, plus the Markdown in document
 ```
 
 `handoff` changes nothing, so run it as often as you like.
@@ -66,7 +69,7 @@ the result:
 ody discover --json
 ody scan --json
 ody report list --json
-ody report show -i commander --json
+ody report show npm:commander --json
 ```
 
 [Use ody in CI](ci.md#read-the-json) describes the JSON. Two fields matter most for an agent:

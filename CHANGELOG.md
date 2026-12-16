@@ -14,6 +14,16 @@ below, so add each change under Unreleased as it lands.
   compatibility notes, each with the version that brought it, and counts for the rest. `--full` prints the
   whole report as before. `report show --json` carries a `digest` instead of `markdown`; `--full --json`
   keeps `markdown`.
+- `ody handoff` prints an index instead of every report: one short entry per report, most urgent first, each
+  with one line of why it matters and the `ody report show` command for its digest. It stays near 4k tokens;
+  past that, upgrades with no advisory and no breaking change are named in one closing line. `handoff --json`
+  drops each report's `markdown`; each row carries `advisories`, `breakingChanges`, `deprecations`,
+  `compatibilityNotes` and `show`, `more` names the shrunk upgrades, and `document` holds the index.
+
+### Added
+
+- `report show` takes the package as an argument: `ody report show npm:aws-sdk`, or a bare name for every
+  ecosystem.
 
 ### Changed
 

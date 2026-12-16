@@ -32,7 +32,54 @@ public sealed class ReportShowCommandTests : IDisposable
         var (exit, _, stderr) = await OdyCli.InvokeAsync("report", "show", "--path", _repoRoot);
 
         await Assert.That(exit).IsEqualTo(ExitCodes.InvalidUsage);
-        await Assert.That(stderr).Contains("--identifier");
+        await Assert.That(stderr).Contains("ody report show npm:aws-sdk");
+    }
+
+    [Test]
+    public async Task Show_EcosystemColonName_ShowsThatPackageOnly()
+    {
+        await ReportRows.SeedAsync(_repoRoot, "nuget", "Polly", ("8.4.0", "8.5.0"));
+        await ReportRows.SeedAsync(_repoRoot, "npm", "Polly", ("1.0.0", "1.1.0"));
+
+        var (exit, stdout, _) = await OdyCli.InvokeAsync("report", "show", "npm:polly", "--path", _repoRoot);
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.Success);
+        await Assert.That(stdout).Contains("# npm · Polly 1.0.0 → 1.1.0");
+        await Assert.That(stdout).DoesNotContain("nuget");
+    }
+
+    [Test]
+    public async Task Show_BareName_ShowsItInEveryEcosystem()
+    {
+        await ReportRows.SeedAsync(_repoRoot, "nuget", "Polly", ("8.4.0", "8.5.0"));
+        await ReportRows.SeedAsync(_repoRoot, "npm", "Polly", ("1.0.0", "1.1.0"));
+
+        var (exit, stdout, _) = await OdyCli.InvokeAsync("report", "show", "Polly", "--path", _repoRoot);
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.Success);
+        await Assert.That(stdout).Contains("# npm · Polly");
+        await Assert.That(stdout).Contains("# nuget · Polly");
+    }
+
+    [Test]
+    [Arguments("-i", "Polly")]
+    [Arguments("-e", "npm")]
+    public async Task Show_PackageAndFilterOption_ReturnsInvalidUsage(string option, string value)
+    {
+        var (exit, _, stderr) = await OdyCli.InvokeAsync("report", "show", "npm:Polly", option, value, "--path", _repoRoot);
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.InvalidUsage);
+        await Assert.That(stderr).Contains("not both");
+    }
+
+    [Test]
+    [Arguments("npm:")]
+    [Arguments(" ")]
+    public async Task Show_BlankName_ReturnsInvalidUsage(string package)
+    {
+        var (exit, _, _) = await OdyCli.InvokeAsync("report", "show", package, "--path", _repoRoot);
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.InvalidUsage);
     }
 
     [Test]
