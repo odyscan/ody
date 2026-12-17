@@ -96,6 +96,24 @@ public sealed class ScanCommandHandlerProgressTests
         await Assert.That(Lines(stderr.ToString())).IsEqualTo("ody scan: [1/2] nuget SlowPackage");
     }
 
+    [Test]
+    public async Task Run_OnATerminal_ErasesTheStatusBeforeTheSummary()
+    {
+        using var fixture = new ScanCommandHandlerFixture();
+        await fixture.LocalStore.InitializeAsync(CancellationToken.None);
+        await fixture.SeedAsync("nuget", "WorkingPackage", "2.0.0");
+        var terminal = new StringWriter { NewLine = "\n" };
+        using var error = new StatusLineWriter(terminal, () => 80, Timeout.InfiniteTimeSpan);
+
+        await fixture.Handler.RunAsync(
+            true, DiscoveryFilter.None, OutputContext.Text(terminal, error), CancellationToken.None);
+
+        var screen = terminal.ToString();
+        await Assert.That(screen[..screen.IndexOf("Scanned", StringComparison.Ordinal)])
+            .IsEqualTo("\r- ody scan: [1/1] nuget WorkingPackage\u001b[K\r\u001b[2K")
+            .Because("stdout and stderr share the screen, so a status left up would run into the summary");
+    }
+
     private static Task SeedTransitiveAsync(ScanCommandHandlerFixture fixture) =>
         fixture.TransitivePackages.ReplaceAsync(DiscoveryFilter.None, [Minimist], ["npm"], [], CancellationToken.None);
 
