@@ -22,6 +22,7 @@ Bare `ody` opens the interactive shell. See [the quickstart](quickstart.md#use-t
 |---|---|
 | `--json` | Print one line of JSON on stdout instead of text. |
 | `--json-pretty` | Print indented JSON. Implies `--json`. |
+| `--no-color` | Print without color. Setting `NO_COLOR` does the same. |
 | `-v`, `--verbose` | Log in more detail, and print the log on stderr too. |
 | `-h`, `-?`, `--help` | Show help. |
 
@@ -29,6 +30,11 @@ Each run writes its log to `.ody/logs/ody-<command>-<date>-<time>.log`, or to `~
 repository or when `.ody` or `.ody/logs` is a link. ody keeps the last 10, and only you can read them. When a run
 logs a warning or an error, its last line on stderr says how many and where the log is:
 `3 warnings → .ody/logs/ody-scan-20261215-101500.log`.
+
+On a terminal, text output colors the words that matter, such as a severity or a warning, with the terminal's
+own 16 colors. Each stream decides alone: `ody scan > out.txt` keeps color on the progress and writes plain
+text to the file. Piped output, `--json`, Markdown from `report show` and `handoff`, `--no-color` and
+`NO_COLOR` are never colored.
 
 ## Options for choosing integrations
 

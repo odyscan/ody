@@ -25,14 +25,14 @@ internal static class ScanTextWriter
         string?[] rest =
         [
             Counted.IfAny(table.Upgrades, "other upgrade") is { } upgrades
-                ? $"{upgrades} with no known breaking change: ody report list" : null,
-            table.Frozen > 0 ? $"{table.Frozen} frozen with an upgrade held back: ody report list --all" : null,
-            table.Notices > 0 ? $"{table.Notices} with a notice on its current version: ody report list" : null,
-            table.UpToDate > 0 ? $"{table.UpToDate} up to date" : null,
+                ? context.Mark(Ink.Dim, $"{upgrades} with no known breaking change: ody report list") : null,
+            table.Frozen > 0 ? context.Mark(Ink.Dim, $"{table.Frozen} frozen with an upgrade held back: ody report list --all") : null,
+            table.Notices > 0 ? context.Mark(Ink.Dim, $"{table.Notices} with a notice on its current version: ody report list") : null,
+            table.UpToDate > 0 ? $"{table.UpToDate} {context.Mark(Ink.Good, "up to date")}" : null,
         ];
         foreach (var line in rest.OfType<string>())
         {
-            console.WriteLine(line);
+            console.MarkupLine(line);
         }
     }
 
@@ -46,11 +46,11 @@ internal static class ScanTextWriter
         var table = context.NewTable("Ecosystem", "Name", "Current", "Status", "Versions", "Reports");
         foreach (var result in results)
         {
-            table.AddEscapedRow(
-                result.Entry.Ecosystem,
-                result.Entry.Identifier,
-                string.IsNullOrEmpty(result.Entry.ResolvedVersion) ? "-" : result.Entry.ResolvedVersion,
-                result.StatusWord,
+            table.AddRow(
+                Markup.Escape(result.Entry.Ecosystem),
+                Markup.Escape(result.Entry.Identifier),
+                Markup.Escape(string.IsNullOrEmpty(result.Entry.ResolvedVersion) ? "-" : result.Entry.ResolvedVersion),
+                context.Mark(result.IsFailed ? Ink.Warning : null, result.StatusWord),
                 result.VersionsFound.ToString(),
                 result.ReportsCreated.ToString());
         }
@@ -69,12 +69,12 @@ internal static class ScanTextWriter
 
         var console = context.CreateConsole();
 
-        console.WriteLine($"Scanned {outcome.Results.Count} integration(s) in {outcome.RepositoryPath}");
+        console.MarkupLine(context.Mark(Ink.Dim, $"Scanned {outcome.Results.Count} integration(s) in {outcome.RepositoryPath}"));
 
         if (outcome.Results.Count == 0)
         {
             console.WriteLine("No integrations found. Run 'ody discover' first.");
-            WriteTransitive(console, outcome.Transitive);
+            WriteTransitive(context, console, outcome.Transitive);
             context.Out.Flush();
             return;
         }
@@ -82,11 +82,11 @@ internal static class ScanTextWriter
         WriteTable(context, console, outcome);
 
         var counts = ScanSummaryCounts.From(outcome.Results);
-        console.WriteLine($"Total: {counts.Scanned} scanned, {counts.WithNewVersions} with new versions, {counts.TotalReports} report(s), {outcome.PrunedReports} pruned, {counts.Failed} failed");
+        console.MarkupLine(context.Mark(Ink.Dim, $"Total: {counts.Scanned} scanned, {counts.WithNewVersions} with new versions, {counts.TotalReports} report(s), {outcome.PrunedReports} pruned, {counts.Failed} failed"));
 
         if (counts.Suppressed > 0 || counts.Overrides > 0)
         {
-            console.WriteLine($"Frozen: {counts.Suppressed} suppressed (frozen), {counts.Overrides} security override(s)");
+            console.MarkupLine(context.Mark(Ink.Dim, $"Frozen: {counts.Suppressed} suppressed (frozen), {counts.Overrides} security override(s)"));
         }
 
         if (counts.Vulnerable > 0)
@@ -99,39 +99,42 @@ internal static class ScanTextWriter
 
         if (counts.NotChecked > 0)
         {
-            console.WriteLine($"⚠ advisory check unavailable — {counts.NotChecked} integration(s) not checked");
+            Warn(context, console, "⚠ advisory check unavailable", $" — {counts.NotChecked} integration(s) not checked");
         }
 
-        WriteTransitive(console, outcome.Transitive);
-        WriteCredentialDenials(console, outcome.CredentialDenials, counts.CredentialDenied);
-        WriteParkedSources(console, outcome.ParkedSources);
+        WriteTransitive(context, console, outcome.Transitive);
+        WriteCredentialDenials(context, console, outcome.CredentialDenials, counts.CredentialDenied);
+        WriteParkedSources(context, console, outcome.ParkedSources);
         WriteNotesGaps(console, outcome.NotesGaps);
 
         var notesRecovered = outcome.Results.Sum(r => r.NotesRecovered);
         if (notesRecovered > 0)
         {
-            console.WriteLine($"Release notes found for {notesRecovered} stored version(s) that had none");
+            console.MarkupLine(context.Mark(Ink.Dim, $"Release notes found for {notesRecovered} stored version(s) that had none"));
         }
 
         var notesUpgraded = outcome.Results.Sum(r => r.NotesUpgraded);
         if (notesUpgraded > 0)
         {
-            console.WriteLine($"Release notes improved for {notesUpgraded} stored version(s)");
+            console.MarkupLine(context.Mark(Ink.Dim, $"Release notes improved for {notesUpgraded} stored version(s)"));
         }
 
         context.Out.Flush();
     }
 
-    private static void WriteParkedSources(IAnsiConsole console, IReadOnlyList<ParkedSourceSummary> parked)
+    private static void WriteParkedSources(OutputContext context, IAnsiConsole console, IReadOnlyList<ParkedSourceSummary> parked)
     {
         foreach (var source in parked)
         {
-            console.WriteLine(
-                $"⚠ {source.SourceType} parked ({source.Reason.ReportText}) in {source.Integrations} integration(s)");
+            Warn(
+                context,
+                console,
+                $"⚠ {source.SourceType} parked",
+                $" ({source.Reason.ReportText}) in {source.Integrations} integration(s)");
             console.WriteLine($"    {source.VersionsWithoutNotes} version(s) have no release notes");
             if (source.Remedy.Length > 0)
             {
-                console.WriteLine($"    fix: {source.Remedy}");
+                Fix(context, console, source.Remedy);
             }
         }
     }
@@ -150,45 +153,44 @@ internal static class ScanTextWriter
         }
     }
 
-    private static void WriteTransitive(IAnsiConsole console, TransitiveScanSummary transitive)
+    private static void WriteTransitive(OutputContext context, IAnsiConsole console, TransitiveScanSummary transitive)
     {
         var result = transitive.Result;
         if (result.Checked > 0)
         {
-            console.WriteLine($"Transitive: {result.Checked} checked, {result.Vulnerable} with a security advisory");
+            console.MarkupLine(context.Mark(Ink.Dim, $"Transitive: {result.Checked} checked, {result.Vulnerable} with a security advisory"));
         }
 
         if (result.PrivateFeed > 0)
         {
-            console.WriteLine($"⚠ {result.PrivateFeed} transitive package(s) on a private feed not checked for advisories");
+            Warn(context, console, $"⚠ {result.PrivateFeed} transitive package(s) on a private feed", " not checked for advisories");
         }
 
         var unavailable = result.NotChecked - result.PrivateFeed;
         if (unavailable > 0)
         {
-            console.WriteLine($"⚠ advisory check unavailable — {unavailable} transitive package(s) not checked");
+            Warn(context, console, "⚠ advisory check unavailable", $" — {unavailable} transitive package(s) not checked");
         }
 
         if (transitive.NoLockFile.Count > 0)
         {
             var hint = transitive.NoLockFile.Contains(NuGetEcosystem.Key, StringComparer.OrdinalIgnoreCase)
-                ? " (for NuGet, set RestorePackagesWithLockFile to write packages.lock.json)"
+                ? context.Mark(Ink.Dim, " (for NuGet, set RestorePackagesWithLockFile to write packages.lock.json)")
                 : string.Empty;
-            console.WriteLine(
-                $"⚠ no lock file for {string.Join(", ", transitive.NoLockFile)}: transitive packages not checked for advisories{hint}");
+            console.MarkupLine(
+                $"{context.Mark(Ink.Warning, $"⚠ no lock file for {string.Join(", ", transitive.NoLockFile)}")}{Markup.Escape(": transitive packages not checked for advisories")}{hint}");
         }
     }
 
     private static void WriteCredentialDenials(
-        IAnsiConsole console, IReadOnlyList<CredentialDenialReport> denials, int affectedIntegrations)
+        OutputContext context, IAnsiConsole console, IReadOnlyList<CredentialDenialReport> denials, int affectedIntegrations)
     {
         if (denials.Count == 0)
         {
             return;
         }
 
-        console.WriteLine(
-            $"⚠ credential not sent — {affectedIntegrations} integration(s) scanned without it");
+        Warn(context, console, "⚠ credential not sent", $" — {affectedIntegrations} integration(s) scanned without it");
 
         foreach (var report in denials)
         {
@@ -200,9 +202,16 @@ internal static class ScanTextWriter
                 WritePlain(console, $"    affected: {FormatAffected(report.Identifiers)}");
             }
 
-            WritePlain(console, $"    fix: {report.Remedy}");
+            Fix(context, console, report.Remedy.WithoutControlCharacters());
         }
     }
+
+    /// <summary>A warning: its <paramref name="head"/> in the warning ink, the <paramref name="rest"/> plain.</summary>
+    private static void Warn(OutputContext context, IAnsiConsole console, string head, string rest) =>
+        console.MarkupLine($"{context.Mark(Ink.Warning, head)}{Markup.Escape(rest)}");
+
+    private static void Fix(OutputContext context, IAnsiConsole console, string remedy) =>
+        console.MarkupLine(context.Mark(Ink.Dim, $"    fix: {remedy}"));
 
     private static string FormatAffected(IReadOnlyList<string> identifiers) =>
         identifiers.Count <= MaxListedIdentifiers

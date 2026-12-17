@@ -23,6 +23,13 @@ internal sealed class GlobalOptions
         Recursive = true,
     };
 
+    /// <summary>Plain text on a terminal, as <c>NO_COLOR</c> does.</summary>
+    public Option<bool> NoColor { get; } = new("--no-color")
+    {
+        Description = "Print without color.",
+        Recursive = true,
+    };
+
     /// <summary>Lowers the engine log level to <c>Information</c>. Off by default, so routine runs are quiet.</summary>
     public Option<bool> Verbose { get; } = new("--verbose", "-v")
     {

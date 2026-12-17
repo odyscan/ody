@@ -91,6 +91,47 @@ public sealed class CommandHostTests : IDisposable
     }
 
     [Test]
+    public async Task SetInvocation_StdoutIsATerminal_WritesColourButMayNotPrompt()
+    {
+        CommandInvocation? seen = null;
+
+        await InvokeAsync(new CommandHost(TestLogFolder.Path, stdoutIsTerminal: true), workspace: false, invocation => seen = invocation, "group", "run");
+
+        await Assert.That(seen!.Context.Color).IsTrue();
+        await Assert.That(seen.Context.Interactive).IsFalse();
+    }
+
+    [Test]
+    [Arguments("--no-color")]
+    [Arguments("--json")]
+    public async Task SetInvocation_NoColorOrJson_WritesNoColourEvenInTheRepl(string flag)
+    {
+        CommandInvocation? seen = null;
+
+        await InvokeAsync(new CommandHost(TestLogFolder.Path, interactive: true), workspace: false, invocation => seen = invocation, "group", "run", flag);
+
+        await Assert.That(seen!.Context.Color).IsFalse();
+    }
+
+    [Test]
+    [Arguments(new string[0], true)]
+    [Arguments(new[] { "--no-color" }, false)]
+    public async Task SetInvocation_StatusLineStderr_IsColoredUnlessTurnedOff(string[] flags, bool expected)
+    {
+        var host = new CommandHost(TestLogFolder.Path);
+        var command = new Command("run");
+        host.SetInvocation(command, Label, workspace: false, (_, _, _) => Task.FromResult(ExitCodes.Success));
+        var root = new RootCommand { command };
+        host.AddGlobalOptions(root);
+        using var stderr = new StatusLineWriter(TextWriter.Null, () => 80, Timeout.InfiniteTimeSpan);
+
+        await root.Parse(["run", .. flags], ReplParser.CreateConfiguration())
+            .InvokeAsync(new InvocationConfiguration { Output = TextWriter.Null, Error = stderr });
+
+        await Assert.That(stderr.Colored).IsEqualTo(expected);
+    }
+
+    [Test]
     public async Task SetInvocation_WorkspaceCommand_ResolvesThePathToAnAbsoluteRoot()
     {
         CommandInvocation? seen = null;

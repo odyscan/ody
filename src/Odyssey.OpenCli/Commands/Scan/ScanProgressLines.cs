@@ -16,7 +16,7 @@ internal static class ScanProgressLines
         Passing(error, $"finding changelog sources [{ended}/{total}]");
 
     public static void SourceLookupsFailed(TextWriter error, int failed) =>
-        Write(error, $"could not look up changelog sources for {failed} {(failed == 1 ? "package" : "packages")}; the next scan tries again");
+        Write(error, $"{error.Inked($"could not look up changelog sources for {failed} {(failed == 1 ? "package" : "packages")}", Ink.Warning)}; the next scan tries again");
 
     public static void CheckingAdvisories(TextWriter error) => Passing(error, "checking advisories");
 
@@ -33,7 +33,7 @@ internal static class ScanProgressLines
     public static void ClearStatus(TextWriter error) => (error as StatusLineWriter)?.Clear();
 
     public static void Done(TextWriter error, int integrations, int reports, int failed) =>
-        Write(error, $"done, {integrations} integrations, {reports} reports, {failed} failed");
+        Write(error, $"{error.Inked("done", Ink.Good)}, {integrations} integrations, {reports} reports, {failed} failed");
 
     private static void Passing(TextWriter error, string line)
     {

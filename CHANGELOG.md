@@ -22,6 +22,10 @@ below, so add each change under Unreleased as it lands.
 
 ### Added
 
+- On a terminal, text output is colored: severities in `report list`, warnings, failures, `done` and "up to
+  date" in `scan`, and errors on stderr, with counts, paths and progress dimmed. Only the 16 standard colors
+  are used, so the terminal theme picks the shade. `--no-color` or `NO_COLOR` turns it off; piped output and
+  `--json` are never colored.
 - `report show` takes the package as an argument: `ody report show npm:aws-sdk`, or a bare name for every
   ecosystem.
 

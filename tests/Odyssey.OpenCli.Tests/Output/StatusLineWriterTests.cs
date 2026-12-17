@@ -26,6 +26,17 @@ public sealed class StatusLineWriterTests
     }
 
     [Test]
+    public async Task Status_WhenColored_IsDrawnDim()
+    {
+        using var writer = new StatusLineWriter(_terminal, () => 80, Timeout.InfiniteTimeSpan) { Colored = true };
+
+        writer.Status("ody scan: checking advisories");
+
+        await Assert.That(_terminal.ToString())
+            .IsEqualTo($"\r\u001b[2m- ody scan: checking advisories\u001b[0m{EraseToEnd}");
+    }
+
+    [Test]
     public async Task Tick_TurnsTheSpinnerOnTheSameLine()
     {
         using var writer = Writer();
