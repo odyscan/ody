@@ -19,7 +19,8 @@ internal static class ReportListTextWriter
 
         var console = context.CreateConsole();
 
-        console.MarkupLine($"Reports in {context.Mark(Ink.Dim, repositoryPath)}");
+        console.Write("Reports in ");
+        console.WriteLine(repositoryPath, context.StyleFor(Ink.Dim));
 
         if (reports.Count == 0)
         {
@@ -32,18 +33,20 @@ internal static class ReportListTextWriter
 
         foreach (var report in reports)
         {
+            var severity = report.Content.Report.Severity;
+            var generated = report.GeneratedAt.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture);
             table.AddRow(
-                Markup.Escape(report.Ecosystem),
-                Markup.Escape(report.IsTransitive ? $"{report.Identifier} (transitive)" : report.Identifier),
-                Markup.Escape(report.FromVersion),
-                Markup.Escape(report.ToVersion),
-                context.Mark(Ink.For(report.Content.Report.Severity), report.Severity),
-                Markup.Escape(report.Status),
-                context.Mark(Ink.Dim, report.GeneratedAt.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture)));
+                context.Inked(report.Ecosystem),
+                context.Inked(report.IsTransitive ? $"{report.Identifier} (transitive)" : report.Identifier),
+                context.Inked(report.FromVersion),
+                context.Inked(report.ToVersion),
+                context.Inked(severity.ToString(), Ink.For(severity)),
+                context.Inked(report.Status),
+                context.Inked(generated, Ink.Dim));
         }
 
         console.Write(table);
-        console.MarkupLine(context.Mark(Ink.Dim, $"Total: {reports.Count} report(s)"));
+        console.WriteLine($"Total: {reports.Count} report(s)", context.StyleFor(Ink.Dim));
         context.Out.Flush();
     }
 }

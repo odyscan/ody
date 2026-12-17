@@ -115,15 +115,13 @@ internal sealed record OutputContext(
     }
 
     /// <summary>
-    /// <paramref name="text"/> escaped for Spectre markup, in <paramref name="ink"/> under <see cref="Color"/>. With
-    /// color off it carries no style at all, since Spectre's plain console resets the terminal's colors for any style.
+    /// <paramref name="ink"/>'s style under <see cref="Color"/>, else plain: Spectre's plain console resets the
+    /// terminal's colors for any other style.
     /// </summary>
-    public string Mark(Ink? ink, string text)
-    {
-        ArgumentNullException.ThrowIfNull(text);
+    public Style StyleFor(Ink? ink) => Color && ink is not null ? ink.Style : Style.Plain;
 
-        return Color && ink is not null ? ink.Mark(text) : Markup.Escape(text);
-    }
+    /// <summary><paramref name="text"/> as it is, in <paramref name="ink"/> under <see cref="Color"/>.</summary>
+    public Text Inked(string text, Ink? ink = null) => new(text, StyleFor(ink));
 
     /// <summary>A column header or grid label, escaped for Spectre markup, bold under <see cref="Color"/>.</summary>
     public string Heading(string text)

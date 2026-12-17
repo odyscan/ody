@@ -34,7 +34,7 @@ internal static class SearchNuGetTextWriter
 
         foreach (var result in results)
         {
-            table.AddEscapedRow(
+            table.AddTextRow(
                 result.PackageId,
                 result.Version ?? "-",
                 result.TotalDownloads.ToString("N0", CultureInfo.InvariantCulture),

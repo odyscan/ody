@@ -220,7 +220,8 @@ internal sealed class TrackedIntegrationScan(
             entry.Identifier,
             entry.Id);
         var message = string.IsNullOrWhiteSpace(ex.Message) ? $"{ex.GetType().Name} with no message" : ex.Message;
-        error.WriteLine($"ody {ScanCommand.Name}: {error.Inked($"{entry.Ecosystem}/{entry.Identifier}", Ink.Warning)}: {message}");
+        var package = $"{entry.Ecosystem}/{entry.Identifier}".WithoutControlCharacters();
+        error.WriteLine($"ody {ScanCommand.Name}: {error.Inked(package, Ink.Warning)}: {message}");
         return new ScanIntegrationResult(
             entry,
             progress.VersionsFound,

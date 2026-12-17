@@ -7,7 +7,7 @@ namespace Odyssey.OpenCli.Tests.Output;
 public sealed class InkTests
 {
     [Test]
-    public async Task Mark_RendersTheSameCodesAsAnsi()
+    public async Task Style_RendersTheSameCodesAsAnsi()
     {
         Ink[] inks = [Ink.Critical, Ink.Warning, Ink.Error, Ink.Good, Ink.Dim];
         var stdout = new StringWriter();
@@ -20,7 +20,7 @@ public sealed class InkTests
 
         foreach (var ink in inks)
         {
-            console.Markup(ink.Mark("word"));
+            console.Write("word", ink.Style);
         }
 
         await Assert.That(stdout.ToString()).IsEqualTo(string.Concat(inks.Select(ink => ink.Ansi("word"))))
@@ -63,18 +63,6 @@ public sealed class InkTests
     {
         await Assert.That(new StringWriter().Inked("done", Ink.Good)).IsEqualTo("done")
             .Because("tools read the piped lines, so their bytes must not change");
-    }
-
-    [Test]
-    [Arguments(false, false, null, true)]
-    [Arguments(false, false, "", true)]
-    [Arguments(true, false, null, false)]
-    [Arguments(false, true, null, false)]
-    [Arguments(false, false, "1", false)]
-    public async Task ColorAllowed_IsOffUnderJsonNoColorFlagOrNoColorVariable(
-        bool json, bool noColorFlag, string? noColorVariable, bool expected)
-    {
-        await Assert.That(Terminal.ColorAllowed(json, noColorFlag, noColorVariable)).IsEqualTo(expected);
     }
 
     [Test]

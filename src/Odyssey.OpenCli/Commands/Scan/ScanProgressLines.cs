@@ -15,8 +15,11 @@ internal static class ScanProgressLines
     public static void FindingSources(TextWriter error, int ended, int total) =>
         Passing(error, $"finding changelog sources [{ended}/{total}]");
 
-    public static void SourceLookupsFailed(TextWriter error, int failed) =>
-        Write(error, $"{error.Inked($"could not look up changelog sources for {failed} {(failed == 1 ? "package" : "packages")}", Ink.Warning)}; the next scan tries again");
+    public static void SourceLookupsFailed(TextWriter error, int failed)
+    {
+        var head = $"could not look up changelog sources for {failed} {(failed == 1 ? "package" : "packages")}";
+        Write(error, $"{error.Inked(head, Ink.Warning)}; the next scan tries again");
+    }
 
     public static void CheckingAdvisories(TextWriter error) => Passing(error, "checking advisories");
 

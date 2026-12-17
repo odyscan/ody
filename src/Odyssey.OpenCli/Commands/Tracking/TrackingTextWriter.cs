@@ -38,7 +38,7 @@ internal static class TrackingTextWriter
         var table = context.NewTable("Ecosystem", "Name");
         foreach (var integration in outcome.Changed)
         {
-            table.AddEscapedRow(integration.Ecosystem, integration.Identifier);
+            table.AddTextRow(integration.Ecosystem, integration.Identifier);
         }
 
         console.Write(table);
