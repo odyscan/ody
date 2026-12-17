@@ -24,9 +24,12 @@ internal sealed class StatusLineWriter(TextWriter inner, Func<int> width, TimeSp
 
     /// <summary>Wraps stderr when it is a terminal that takes ANSI codes. Otherwise returns stderr as is.</summary>
     public static TextWriter ForConsole() =>
-        !Console.IsErrorRedirected && TakesAnsi(Console.Error)
+        Terminal.StderrTakesAnsi
             ? new StatusLineWriter(Console.Error, () => Console.WindowWidth, TimeSpan.FromMilliseconds(100))
             : Console.Error;
+
+    /// <summary>Whether stderr lines may be colored; set once the command line is read.</summary>
+    public bool Colored { get; set; }
 
     public override Encoding Encoding => _inner.Encoding;
 
@@ -91,9 +94,6 @@ internal sealed class StatusLineWriter(TextWriter inner, Func<int> width, TimeSp
         base.Dispose(disposing);
     }
 
-    private static bool TakesAnsi(TextWriter error) =>
-        AnsiConsole.Create(new AnsiConsoleSettings { Out = new AnsiConsoleOutput(error) }).Profile.Capabilities.Ansi;
-
     private void Forward(Action write)
     {
         lock (_gate)
@@ -109,7 +109,8 @@ internal sealed class StatusLineWriter(TextWriter inner, Func<int> width, TimeSp
         {
             var line = $"{Frames[_frame++ % Frames.Count]} {_status}";
             var room = Width() - 1;
-            _inner.Write($"\r{(room <= 0 || line.Length <= room ? line : line[..room])}{EraseToEndOfLine}");
+            var shown = room <= 0 || line.Length <= room ? line : line[..room];
+            _inner.Write($"\r{(Colored ? Ink.Dim.Ansi(shown) : shown)}{EraseToEndOfLine}");
             _inner.Flush();
             _drawn = true;
         }

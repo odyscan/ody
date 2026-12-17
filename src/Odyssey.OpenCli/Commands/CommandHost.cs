@@ -15,15 +15,18 @@ internal sealed class CommandHost
 {
     private readonly GlobalOptions _globalOptions = new();
     private readonly bool _interactive;
+    private readonly bool _stdoutIsTerminal;
     private readonly string _userLogDirectory;
 
     /// <param name="userLogDirectory">Where a run outside a workspace writes its log.</param>
     /// <param name="verbose">Makes <c>--verbose</c> the default: <c>ody --verbose</c> reaches each REPL line.</param>
     /// <param name="interactive">The REPL's tree: every command may use colour and prompt.</param>
-    public CommandHost(string userLogDirectory, bool verbose = false, bool interactive = false)
+    /// <param name="stdoutIsTerminal">Stdout is a terminal that takes ANSI codes, so text output may be colored.</param>
+    public CommandHost(string userLogDirectory, bool verbose = false, bool interactive = false, bool stdoutIsTerminal = false)
     {
         _userLogDirectory = userLogDirectory;
         _interactive = interactive;
+        _stdoutIsTerminal = stdoutIsTerminal;
         if (verbose)
         {
             _globalOptions.Verbose.DefaultValueFactory = _ => true;
@@ -44,6 +47,7 @@ internal sealed class CommandHost
 
         root.Options.Add(_globalOptions.Json);
         root.Options.Add(_globalOptions.JsonPretty);
+        root.Options.Add(_globalOptions.NoColor);
         root.Options.Add(_globalOptions.Verbose);
     }
 
@@ -152,14 +156,28 @@ internal sealed class CommandHost
         }
     }
 
-    private OutputContext CreateContext(ParseResult parseResult) =>
-        new(
+    /// <summary>Each stream is colored on its own: stdout when it is a terminal, stderr when it is a status line.</summary>
+    private OutputContext CreateContext(ParseResult parseResult)
+    {
+        var format = Format(parseResult);
+        var colorAllowed = Terminal.ColorAllowed(
+            format == OutputFormat.Json,
+            parseResult.GetValue(_globalOptions.NoColor),
+            Environment.GetEnvironmentVariable("NO_COLOR"));
+        var error = parseResult.InvocationConfiguration.Error;
+        if (error is StatusLineWriter terminal)
+        {
+            terminal.Colored = colorAllowed;
+        }
+
+        return new(
             Out: parseResult.InvocationConfiguration.Output,
-            Error: parseResult.InvocationConfiguration.Error,
-            Format: Format(parseResult),
+            Error: error,
+            Format: format,
             Pretty: Pretty(parseResult),
-            Color: _interactive,
+            Color: colorAllowed && (_interactive || _stdoutIsTerminal),
             Interactive: _interactive);
+    }
 
     /// <summary>The option that takes the REPL's <c>cd</c> workspace, or <c>null</c> if the command has none.</summary>
     public static Option? WorkspaceOptionFor(Command command)

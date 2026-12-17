@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions.Advisories;
 using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.OpenCli.Advisories;
+using Odyssey.OpenCli.Output;
 using Odyssey.OpenCli.Store;
 using Odyssey.Orchestration.Scanning;
 using Odyssey.Orchestration.Scanning.GitHubTokens;
@@ -219,7 +220,7 @@ internal sealed class TrackedIntegrationScan(
             entry.Identifier,
             entry.Id);
         var message = string.IsNullOrWhiteSpace(ex.Message) ? $"{ex.GetType().Name} with no message" : ex.Message;
-        error.WriteLine($"ody {ScanCommand.Name}: {entry.Ecosystem}/{entry.Identifier}: {message}");
+        error.WriteLine($"ody {ScanCommand.Name}: {error.Inked($"{entry.Ecosystem}/{entry.Identifier}", Ink.Warning)}: {message}");
         return new ScanIntegrationResult(
             entry,
             progress.VersionsFound,

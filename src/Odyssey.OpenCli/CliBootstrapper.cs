@@ -43,12 +43,16 @@ internal static class CliBootstrapper
     /// Builds the root command. With a launcher, a bare <c>ody</c> in text mode starts the REPL; otherwise it
     /// prints tool status. <paramref name="verbose"/> makes <c>--verbose</c> the default for every command, so
     /// <c>ody --verbose</c> reaches each line typed in the REPL. <paramref name="interactive"/> marks the REPL's
-    /// tree, whose commands may use colour and prompt.
+    /// tree, whose commands may use colour and prompt. <paramref name="stdoutIsTerminal"/> lets text output use color.
     /// </summary>
     internal static RootCommand BuildRootCommand(
-        IReplLauncher? replLauncher, string userLogDirectory, bool verbose = false, bool interactive = false)
+        IReplLauncher? replLauncher,
+        string userLogDirectory,
+        bool verbose = false,
+        bool interactive = false,
+        bool stdoutIsTerminal = false)
     {
-        var host = new CommandHost(userLogDirectory, verbose, interactive);
+        var host = new CommandHost(userLogDirectory, verbose, interactive, stdoutIsTerminal);
 
         var rootCommand = new RootCommand(Description);
         host.AddGlobalOptions(rootCommand);

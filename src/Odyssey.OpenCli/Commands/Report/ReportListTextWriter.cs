@@ -19,7 +19,7 @@ internal static class ReportListTextWriter
 
         var console = context.CreateConsole();
 
-        console.WriteLine($"Reports in {repositoryPath}");
+        console.MarkupLine($"Reports in {context.Mark(Ink.Dim, repositoryPath)}");
 
         if (reports.Count == 0)
         {
@@ -32,18 +32,18 @@ internal static class ReportListTextWriter
 
         foreach (var report in reports)
         {
-            table.AddEscapedRow(
-                report.Ecosystem,
-                report.IsTransitive ? $"{report.Identifier} (transitive)" : report.Identifier,
-                report.FromVersion,
-                report.ToVersion,
-                report.Severity,
-                report.Status,
-                report.GeneratedAt.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture));
+            table.AddRow(
+                Markup.Escape(report.Ecosystem),
+                Markup.Escape(report.IsTransitive ? $"{report.Identifier} (transitive)" : report.Identifier),
+                Markup.Escape(report.FromVersion),
+                Markup.Escape(report.ToVersion),
+                context.Mark(Ink.For(report.Content.Report.Severity), report.Severity),
+                Markup.Escape(report.Status),
+                context.Mark(Ink.Dim, report.GeneratedAt.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture)));
         }
 
         console.Write(table);
-        console.WriteLine($"Total: {reports.Count} report(s)");
+        console.MarkupLine(context.Mark(Ink.Dim, $"Total: {reports.Count} report(s)"));
         context.Out.Flush();
     }
 }

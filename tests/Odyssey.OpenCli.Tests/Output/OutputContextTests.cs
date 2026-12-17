@@ -22,6 +22,23 @@ public sealed class OutputContextTests
     }
 
     [Test]
+    public async Task Mark_ColorOff_CarriesNoStyle()
+    {
+        var marked = OutputContext.Text(TextWriter.Null).Mark(Ink.Dim, "a[b]");
+
+        await Assert.That(marked).IsEqualTo("a[[b]]")
+            .Because("Spectre's plain console resets the terminal's colors for any style, even dim");
+    }
+
+    [Test]
+    public async Task Mark_ColorOn_IsInTheInk()
+    {
+        var marked = (OutputContext.Text(TextWriter.Null) with { Color = true }).Mark(Ink.Dim, "a[b]");
+
+        await Assert.That(marked).IsEqualTo("[dim]a[[b]][/]");
+    }
+
+    [Test]
     public async Task NewTable_ColorOff_HasTheDefaultBorder()
     {
         var table = OutputContext.Text(TextWriter.Null).NewTable("Name");

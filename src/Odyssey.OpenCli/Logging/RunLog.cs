@@ -44,13 +44,20 @@ internal sealed partial class RunLog(Func<string> directory, string command, boo
     /// <summary>The line that points to the file, or empty when the run logged no warning or error.</summary>
     public string ClosingLine()
     {
-        string[] counts = [.. new[] { Counted.IfAny(Errors, "error"), Counted.IfAny(Warnings, "warning") }.OfType<string>()];
+        string[] counts =
+        [
+            .. new[]
+            {
+                Counted.IfAny(Errors, "error") is { } errors ? stderr.Inked(errors, Ink.Error) : null,
+                Counted.IfAny(Warnings, "warning") is { } warnings ? stderr.Inked(warnings, Ink.Warning) : null,
+            }.OfType<string>(),
+        ];
         var summary = string.Join(", ", counts);
         return (counts.Length, FilePath) switch
         {
             (0, _) => string.Empty,
             (_, null) => summary,
-            _ => $"{summary} → {DisplayPath}",
+            _ => $"{summary} → {stderr.Inked(DisplayPath, Ink.Dim)}",
         };
     }
 

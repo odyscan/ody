@@ -1,13 +1,11 @@
 using System.Text.Json.Nodes;
-using Odyssey.OpenCli.Repl;
 using Spectre.Console;
-using SpectreColor = Spectre.Console.Color;
 
 namespace Odyssey.OpenCli.Output;
 
 /// <summary>
-/// Where and how one <c>ody</c> command writes. Only the REPL turns on <paramref name="Color"/> (output may use ANSI
-/// colour) and <paramref name="Interactive"/> (the command may prompt).
+/// Where and how one <c>ody</c> command writes. <paramref name="Color"/>: stdout may use ANSI color, on a terminal
+/// or in the REPL. <paramref name="Interactive"/>: the command may prompt, in the REPL only.
 /// </summary>
 internal sealed record OutputContext(
     TextWriter Out,
@@ -69,7 +67,7 @@ internal sealed record OutputContext(
 
     private int WriteFailure(string command, int exitCode, string sentence, string? objectMessage)
     {
-        Error.WriteLine($"{(command == RootCommand ? RootCommand : $"ody {command}")}: {sentence}");
+        Error.WriteLine($"{(command == RootCommand ? RootCommand : $"ody {command}")}: {Error.Inked(sentence, Ink.Error)}");
         Error.Flush();
         if (objectMessage is not null)
         {
@@ -105,7 +103,7 @@ internal sealed record OutputContext(
         var table = new Table();
         if (Color)
         {
-            table.Border(TableBorder.Rounded).BorderColor(SpectreColor.FromHex(ReplPalette.Theme.PanelLineColor));
+            table.Border(TableBorder.Rounded).BorderStyle(new Style(decoration: Decoration.Dim));
         }
 
         foreach (var header in headers)
@@ -114,6 +112,17 @@ internal sealed record OutputContext(
         }
 
         return table;
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> escaped for Spectre markup, in <paramref name="ink"/> under <see cref="Color"/>. With
+    /// color off it carries no style at all, since Spectre's plain console resets the terminal's colors for any style.
+    /// </summary>
+    public string Mark(Ink? ink, string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        return Color && ink is not null ? ink.Mark(text) : Markup.Escape(text);
     }
 
     /// <summary>A column header or grid label, escaped for Spectre markup, bold under <see cref="Color"/>.</summary>
