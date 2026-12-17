@@ -63,16 +63,35 @@ public sealed class ReplLauncherTests
         await Assert.That(launcher.Verbose).IsTrue();
     }
 
+    [Test]
+    [Arguments(new[] { "--no-color" }, false, true)]
+    [Arguments(new string[0], true, true)]
+    [Arguments(new string[0], false, false)]
+    public async Task BareInvocation_WithNoColorFlagOrVariable_ForwardsNoColorToRepl(
+        string[] args, bool noColorVariable, bool expected)
+    {
+        var launcher = new FakeReplLauncher();
+
+        await CliBootstrapper.BuildRootCommand(launcher, TestLogFolder.Path, noColor: noColorVariable)
+            .Parse(args)
+            .InvokeAsync(new InvocationConfiguration { Output = new StringWriter(), Error = new StringWriter() });
+
+        await Assert.That(launcher.NoColor).IsEqualTo(expected);
+    }
+
     private sealed class FakeReplLauncher : IReplLauncher
     {
         public bool Launched { get; private set; }
 
         public bool Verbose { get; private set; }
 
-        public Task<int> LaunchAsync(bool verbose, CancellationToken cancellationToken)
+        public bool NoColor { get; private set; }
+
+        public Task<int> LaunchAsync(bool verbose, bool noColor, CancellationToken cancellationToken)
         {
             Launched = true;
             Verbose = verbose;
+            NoColor = noColor;
             return Task.FromResult(ExitCodes.Success);
         }
     }

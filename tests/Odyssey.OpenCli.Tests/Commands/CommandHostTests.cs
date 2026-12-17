@@ -114,6 +114,18 @@ public sealed class CommandHostTests : IDisposable
     }
 
     [Test]
+    public async Task SetInvocation_HostWithNoColor_WritesNoColourOnATerminal()
+    {
+        CommandInvocation? seen = null;
+        var host = new CommandHost(TestLogFolder.Path, interactive: true, stdoutIsTerminal: true, noColor: true);
+
+        await InvokeAsync(host, workspace: false, invocation => seen = invocation, "group", "run");
+
+        await Assert.That(seen!.Context.Color).IsFalse()
+            .Because("NO_COLOR and a bare ody --no-color reach every command this way");
+    }
+
+    [Test]
     [Arguments(new string[0], true)]
     [Arguments(new[] { "--no-color" }, false)]
     public async Task SetInvocation_StatusLineStderr_IsColoredUnlessTurnedOff(string[] flags, bool expected)

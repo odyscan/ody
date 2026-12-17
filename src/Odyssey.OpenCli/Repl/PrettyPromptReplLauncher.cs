@@ -11,7 +11,7 @@ namespace Odyssey.OpenCli.Repl;
 /// </summary>
 internal sealed class PrettyPromptReplLauncher : IReplLauncher
 {
-    public async Task<int> LaunchAsync(bool verbose, CancellationToken cancellationToken)
+    public async Task<int> LaunchAsync(bool verbose, bool noColor, CancellationToken cancellationToken)
     {
         var console = AnsiConsole.Console;
         var state = new ReplSessionState(Environment.CurrentDirectory);
@@ -25,7 +25,8 @@ internal sealed class PrettyPromptReplLauncher : IReplLauncher
             var options = new ReplRunOptions
             {
                 Console = console,
-                Root = CliBootstrapper.BuildRootCommand(replLauncher: null, RunLogFolder.UserDirectory, verbose, interactive: true),
+                Root = CliBootstrapper.BuildRootCommand(
+                    replLauncher: null, RunLogFolder.UserDirectory, verbose, interactive: true, noColor: noColor),
                 Theme = ReplPalette.Theme,
                 IncludeWorkspaceCommands = true,
                 Hints = "help: ?  ·  exit: Ctrl-D",

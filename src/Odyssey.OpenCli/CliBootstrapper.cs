@@ -41,18 +41,17 @@ internal static class CliBootstrapper
 
     /// <summary>
     /// Builds the root command. With a launcher, a bare <c>ody</c> in text mode starts the REPL; otherwise it
-    /// prints tool status. <paramref name="verbose"/> makes <c>--verbose</c> the default for every command, so
-    /// <c>ody --verbose</c> reaches each line typed in the REPL. <paramref name="interactive"/> marks the REPL's
-    /// tree, whose commands may use colour and prompt. <paramref name="stdoutIsTerminal"/> lets text output use color.
+    /// prints tool status. The other parameters are <see cref="CommandHost"/>'s.
     /// </summary>
     internal static RootCommand BuildRootCommand(
         IReplLauncher? replLauncher,
         string userLogDirectory,
         bool verbose = false,
         bool interactive = false,
-        bool stdoutIsTerminal = false)
+        bool stdoutIsTerminal = false,
+        bool noColor = false)
     {
-        var host = new CommandHost(userLogDirectory, verbose, interactive, stdoutIsTerminal);
+        var host = new CommandHost(userLogDirectory, verbose, interactive, stdoutIsTerminal, noColor);
 
         var rootCommand = new RootCommand(Description);
         host.AddGlobalOptions(rootCommand);
@@ -77,7 +76,7 @@ internal static class CliBootstrapper
             {
                 if (host.Format(parseResult) == OutputFormat.Text)
                 {
-                    return replLauncher.LaunchAsync(host.Verbose(parseResult), cancellationToken);
+                    return replLauncher.LaunchAsync(host.Verbose(parseResult), host.NoColor(parseResult), cancellationToken);
                 }
 
                 WriteStatus(parseResult, host, rootCommand);

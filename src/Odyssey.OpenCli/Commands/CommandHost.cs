@@ -15,6 +15,7 @@ internal sealed class CommandHost
 {
     private readonly GlobalOptions _globalOptions = new();
     private readonly bool _interactive;
+    private readonly bool _noColor;
     private readonly bool _stdoutIsTerminal;
     private readonly string _userLogDirectory;
 
@@ -22,11 +23,19 @@ internal sealed class CommandHost
     /// <param name="verbose">Makes <c>--verbose</c> the default: <c>ody --verbose</c> reaches each REPL line.</param>
     /// <param name="interactive">The REPL's tree: every command may use colour and prompt.</param>
     /// <param name="stdoutIsTerminal">Stdout is a terminal that takes ANSI codes, so text output may be colored.</param>
-    public CommandHost(string userLogDirectory, bool verbose = false, bool interactive = false, bool stdoutIsTerminal = false)
+    /// <param name="noColor">Turns color off for every command, as <c>--no-color</c> does: from <c>NO_COLOR</c>, or
+    /// a bare <c>ody --no-color</c> that starts the REPL.</param>
+    public CommandHost(
+        string userLogDirectory,
+        bool verbose = false,
+        bool interactive = false,
+        bool stdoutIsTerminal = false,
+        bool noColor = false)
     {
         _userLogDirectory = userLogDirectory;
         _interactive = interactive;
         _stdoutIsTerminal = stdoutIsTerminal;
+        _noColor = noColor;
         if (verbose)
         {
             _globalOptions.Verbose.DefaultValueFactory = _ => true;
@@ -65,6 +74,13 @@ internal sealed class CommandHost
         ArgumentNullException.ThrowIfNull(parseResult);
 
         return parseResult.GetValue(_globalOptions.JsonPretty);
+    }
+
+    public bool NoColor(ParseResult parseResult)
+    {
+        ArgumentNullException.ThrowIfNull(parseResult);
+
+        return _noColor || parseResult.GetValue(_globalOptions.NoColor);
     }
 
     public bool Verbose(ParseResult parseResult)
@@ -160,10 +176,7 @@ internal sealed class CommandHost
     private OutputContext CreateContext(ParseResult parseResult)
     {
         var format = Format(parseResult);
-        var colorAllowed = Terminal.ColorAllowed(
-            format == OutputFormat.Json,
-            parseResult.GetValue(_globalOptions.NoColor),
-            Environment.GetEnvironmentVariable("NO_COLOR"));
+        var colorAllowed = format == OutputFormat.Text && !NoColor(parseResult);
         var error = parseResult.InvocationConfiguration.Error;
         if (error is StatusLineWriter terminal)
         {
