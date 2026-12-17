@@ -54,7 +54,14 @@ internal sealed class ScanCommandHandler(
         }
 
         var scope = new ScanScope(filter, Online: !noEnrichment);
-        return await ScanAsync(read.Value, scope, steps, context, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await ScanAsync(read.Value, scope, steps, context, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            ScanProgressLines.ClearStatus(context.Error);
+        }
     }
 
     private sealed record StoredInventory(
@@ -117,6 +124,7 @@ internal sealed class ScanCommandHandler(
 
         var (reportsFailure, openReports) = await steps.TryStoreBeforeResultAsync(
             workspace, "read open reports", changeReports.ListAsync, cancellationToken).ConfigureAwait(false);
+        ScanProgressLines.ClearStatus(context.Error);
         WriteResult(context, ToScanOutcome(scanned, transitiveSummary) with { OpenReports = openReports });
         var counts = ScanSummaryCounts.From(scanned.Results);
         ScanProgressLines.Done(

@@ -27,6 +27,8 @@ below, so add each change under Unreleased as it lands.
 
 ### Changed
 
+- On a terminal, `ody scan` shows its progress on one line with a spinner that rewrites itself, and erases it
+  before the summary. When stderr is piped, the progress lines stay as they were.
 - `ody scan` looks up the release-note and changelog sources of every package before it checks for new
   versions, several at once and with no 30-second limit, and shows its progress. A package's lookup that fails
   is counted in one line, and the next scan tries it again.
