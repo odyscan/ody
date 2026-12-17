@@ -12,7 +12,9 @@ try
         ? new PrettyPromptReplLauncher()
         : null;
     using var traceExport = CliTraceExport.Start(OpenCliTelemetry.ServiceName);
-    return await CliBootstrapper.InvokeAsync(CliBootstrapper.BuildRootCommand(launcher, RunLogFolder.UserDirectory, stdoutIsTerminal: Terminal.StdoutTakesAnsi), args, Console.Out, error);
+    var root = CliBootstrapper.BuildRootCommand(
+        launcher, RunLogFolder.UserDirectory, stdoutIsTerminal: Terminal.StdoutTakesAnsi, noColor: Terminal.NoColorSet);
+    return await CliBootstrapper.InvokeAsync(root, args, Console.Out, error);
 }
 catch (Exception ex)
 {
