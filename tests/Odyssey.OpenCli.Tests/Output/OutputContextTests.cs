@@ -22,20 +22,20 @@ public sealed class OutputContextTests
     }
 
     [Test]
-    public async Task Mark_ColorOff_CarriesNoStyle()
+    public async Task StyleFor_ColorOff_IsPlain()
     {
-        var marked = OutputContext.Text(TextWriter.Null).Mark(Ink.Dim, "a[b]");
+        var style = OutputContext.Text(TextWriter.Null).StyleFor(Ink.Dim);
 
-        await Assert.That(marked).IsEqualTo("a[[b]]")
+        await Assert.That(style).IsEqualTo(Style.Plain)
             .Because("Spectre's plain console resets the terminal's colors for any style, even dim");
     }
 
     [Test]
-    public async Task Mark_ColorOn_IsInTheInk()
+    public async Task StyleFor_ColorOn_IsTheInks()
     {
-        var marked = (OutputContext.Text(TextWriter.Null) with { Color = true }).Mark(Ink.Dim, "a[b]");
+        var style = (OutputContext.Text(TextWriter.Null) with { Color = true }).StyleFor(Ink.Dim);
 
-        await Assert.That(marked).IsEqualTo("[dim]a[[b]][/]");
+        await Assert.That(style).IsEqualTo(Ink.Dim.Style);
     }
 
     [Test]

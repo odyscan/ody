@@ -33,7 +33,7 @@ internal static class SearchNpmTextWriter
 
         foreach (var result in results)
         {
-            table.AddEscapedRow(
+            table.AddTextRow(
                 result.PackageId,
                 result.Version ?? "-",
                 result.Author ?? "-",

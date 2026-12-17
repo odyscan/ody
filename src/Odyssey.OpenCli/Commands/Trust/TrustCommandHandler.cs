@@ -120,7 +120,7 @@ internal sealed class TrustCommandHandler(
         var table = context.NewTable("Host", "Source", "Status");
         foreach (var (entry, source, honoured) in entries)
         {
-            table.AddEscapedRow(entry, source, honoured ? "trusted" : "ignored");
+            table.AddTextRow(entry, source, honoured ? "trusted" : "ignored");
         }
 
         console.Write(table);

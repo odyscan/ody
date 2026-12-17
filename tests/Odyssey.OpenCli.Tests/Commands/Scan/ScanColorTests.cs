@@ -8,7 +8,28 @@ namespace Odyssey.OpenCli.Tests.Commands.Scan;
 
 public sealed partial class ScanColorTests
 {
-    private const string Remedy = "set GITHUB_TOKEN";
+    private const string Remedy = "set GITHUB_TOKEN :rocket:";
+
+    [Test]
+    public async Task Summary_ColorOff_KeepsItsBytes()
+    {
+        const string Expected = """
+            Scanned 2 integration(s) in /repo
+            ┌───────────┬────────┬─────────┬────────┬──────────┬─────────┐
+            │ Ecosystem │ Name   │ Current │ Status │ Versions │ Reports │
+            ├───────────┼────────┼─────────┼────────┼──────────┼─────────┤
+            │ npm       │ broken │ 1.0.0   │ failed │ 0        │ 0       │
+            └───────────┴────────┴─────────┴────────┴──────────┴─────────┘
+            1 up to date
+            Total: 2 scanned, 0 with new versions, 0 report(s), 0 pruned, 1 failed
+            ⚠ github-releases parked (rate-limited) in 1 integration(s)
+                3 version(s) have no release notes
+                fix: set GITHUB_TOKEN :rocket:
+            """;
+
+        await Assert.That(Render(color: false)).IsEqualTo(Expected.ReplaceLineEndings() + Environment.NewLine)
+            .Because("tools read piped output, and Spectre markup would turn :rocket: into an emoji");
+    }
 
     [Test]
     public async Task Summary_ColorOn_InksOnlyTheWordsThatCarryTheMeaning()
