@@ -44,14 +44,7 @@ internal sealed partial class RunLog(Func<string> directory, string command, boo
     /// <summary>The line that points to the file, or empty when the run logged no warning or error.</summary>
     public string ClosingLine()
     {
-        string[] counts =
-        [
-            .. new[]
-            {
-                Counted.IfAny(Errors, "error") is { } errors ? stderr.Inked(errors, Ink.Error) : null,
-                Counted.IfAny(Warnings, "warning") is { } warnings ? stderr.Inked(warnings, Ink.Warning) : null,
-            }.OfType<string>(),
-        ];
+        string[] counts = [.. Count(Errors, "error", Ink.Error), .. Count(Warnings, "warning", Ink.Warning)];
         var summary = string.Join(", ", counts);
         return (counts.Length, FilePath) switch
         {
@@ -60,6 +53,9 @@ internal sealed partial class RunLog(Func<string> directory, string command, boo
             _ => $"{summary} → {stderr.Inked(DisplayPath, Ink.Dim)}",
         };
     }
+
+    private string[] Count(int count, string noun, Ink ink) =>
+        Counted.IfAny(count, noun) is { } counted ? [stderr.Inked(counted, ink)] : [];
 
     public void Dispose()
     {
