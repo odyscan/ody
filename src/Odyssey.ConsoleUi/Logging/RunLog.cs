@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
@@ -7,14 +6,12 @@ using Odyssey.ConsoleUi.Output;
 namespace Odyssey.ConsoleUi.Logging;
 
 /// <summary>
-/// One command's log, <c>&lt;tool&gt;-&lt;command&gt;-&lt;time&gt;.log</c>: a file opened at the first line it keeps,
-/// plus a copy on stderr under <c>--verbose</c>. It counts warnings and errors for the closing line. A warning
-/// already logged in this run drops to Debug. The folder is read at the first line, as a command may create it.
+/// The log of <paramref name="command"/>, as typed with the tool first (<c>ody report list</c>), in
+/// <c>ody-report-list-&lt;time&gt;.log</c>: opened at the first line it keeps, copied to stderr under
+/// <c>--verbose</c>. It counts warnings and errors for the closing line; a repeated warning drops to Debug.
 /// </summary>
-[SuppressMessage("Major Code Smell", "S107", Justification =
-    "Each parameter is a separate fact about one run; grouping them would only add a pass-through type.")]
 public sealed partial class RunLog(
-    string tool, Func<string> directory, string command, bool verbose, TextWriter stderr, TimeProvider clock)
+    Func<string> directory, string command, bool verbose, TextWriter stderr, TimeProvider clock)
     : ILoggerProvider
 {
     public const int KeptFiles = 10;
@@ -23,7 +20,7 @@ public sealed partial class RunLog(
 
     private const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite;
 
-    private readonly string _filePrefix = PrefixFor(tool);
+    private readonly string _filePrefix = PrefixFor(command);
     private readonly Lock _gate = new();
     private readonly HashSet<string> _warned = new(StringComparer.Ordinal);
     private readonly TextWriter _echo = verbose ? stderr : TextWriter.Null;
@@ -141,7 +138,7 @@ public sealed partial class RunLog(
             : Directory.CreateDirectory(directory(), OwnerOnly | UnixFileMode.UserExecute);
         Prune(folder);
         var time = clock.GetLocalNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
-        var stem = $"{_filePrefix}{command.Replace(' ', '-')}-{time}";
+        var stem = $"{command.Replace(' ', '-')}-{time}";
         for (var attempt = 1; ; attempt++)
         {
             var path = Path.Combine(folder.FullName, attempt == 1 ? stem + Extension : $"{stem}-{attempt}{Extension}");
@@ -215,15 +212,16 @@ public sealed partial class RunLog(
     }
 
     /// <summary>
-    /// A hyphen in <paramref name="tool"/> would let one tool's prune take another's files: <c>ody</c> would read
+    /// A hyphen in the tool name would let one tool's prune take another's files: <c>ody</c> would read
     /// <c>ody-admin-scan-….log</c> as its own <c>admin scan</c> log.
     /// </summary>
-    private static string PrefixFor(string tool) =>
-        ToolName().IsMatch(tool)
-            ? tool + "-"
-            : throw new ArgumentException("A tool name is lowercase letters and digits only.", nameof(tool));
+    private static string PrefixFor(string command) =>
+        ToolName().Match(command) is { Success: true } tool
+            ? tool.Groups[1].Value + "-"
+            : throw new ArgumentException(
+                "The command starts with the tool name, lowercase letters and digits only.", nameof(command));
 
-    [GeneratedRegex("^[a-z0-9]+$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^([a-z0-9]+) ", RegexOptions.CultureInvariant)]
     private static partial Regex ToolName();
 
     [GeneratedRegex(@"^[a-z0-9]+(-[a-z0-9]+)*-\d{8}-\d{6}(-\d+)?\.log$", RegexOptions.CultureInvariant)]

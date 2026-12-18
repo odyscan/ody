@@ -13,7 +13,7 @@ public sealed class OpenCliLoggingTests
         OpenCliHostFactory.HostConfigurationHook = services => services.AddLogging(b => b.AddProvider(recorded));
         try
         {
-            using var log = new RunLog("ody", () => TestLogFolder.Path, "probe", verbose: false, TextWriter.Null, TimeProvider.System);
+            using var log = new RunLog(() => TestLogFolder.Path, "ody probe", verbose: false, TextWriter.Null, TimeProvider.System);
             await using var provider = OpenCliHostFactory.BuildEngines(log);
 
             provider.GetRequiredService<ILoggerFactory>().CreateLogger("probe").LogInformation("hello");

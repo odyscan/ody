@@ -122,9 +122,8 @@ internal sealed class CommandHost
             var context = CreateContext(parseResult);
             var repositoryRoot = string.Empty;
             var log = new RunLog(
-                OutputContext.RootCommand,
                 () => RunLogFolder.For(repositoryRoot, _userLogDirectory),
-                label,
+                $"{OutputContext.RootCommand} {label}",
                 Verbose(parseResult),
                 context.Error,
                 TimeProvider.System);
