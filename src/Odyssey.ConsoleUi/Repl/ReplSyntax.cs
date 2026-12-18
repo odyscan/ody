@@ -3,7 +3,6 @@ using Odyssey.ConsoleUi.Commands;
 using Odyssey.ConsoleUi.Parsing;
 using Odyssey.ConsoleUi.Theming;
 using PrettyPrompt.Highlighting;
-using Spectre.Console;
 
 namespace Odyssey.ConsoleUi.Repl;
 
@@ -13,6 +12,26 @@ namespace Odyssey.ConsoleUi.Repl;
 /// </summary>
 internal static class ReplSyntax
 {
+    private static readonly Dictionary<string, AnsiColor> StandardByName = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["black"] = AnsiColor.Black,
+        ["maroon"] = AnsiColor.Red,
+        ["green"] = AnsiColor.Green,
+        ["olive"] = AnsiColor.Yellow,
+        ["navy"] = AnsiColor.Blue,
+        ["purple"] = AnsiColor.Magenta,
+        ["teal"] = AnsiColor.Cyan,
+        ["silver"] = AnsiColor.White,
+        ["grey"] = AnsiColor.BrightBlack,
+        ["red"] = AnsiColor.BrightRed,
+        ["lime"] = AnsiColor.BrightGreen,
+        ["yellow"] = AnsiColor.BrightYellow,
+        ["blue"] = AnsiColor.BrightBlue,
+        ["fuchsia"] = AnsiColor.BrightMagenta,
+        ["aqua"] = AnsiColor.BrightCyan,
+        ["white"] = AnsiColor.BrightWhite,
+    };
+
     public static IReadOnlyList<FormatSpan> Highlight(string text, CommandRegistry registry, ConsoleTheme theme)
     {
         var command = ToColor(theme.CommandColor);
@@ -27,18 +46,7 @@ internal static class ReplSyntax
         }))];
     }
 
-    private static readonly AnsiColor[] StandardInAnsiOrder =
-    [
-        AnsiColor.Black, AnsiColor.Red, AnsiColor.Green, AnsiColor.Yellow,
-        AnsiColor.Blue, AnsiColor.Magenta, AnsiColor.Cyan, AnsiColor.White,
-        AnsiColor.BrightBlack, AnsiColor.BrightRed, AnsiColor.BrightGreen, AnsiColor.BrightYellow,
-        AnsiColor.BrightBlue, AnsiColor.BrightMagenta, AnsiColor.BrightCyan, AnsiColor.BrightWhite,
-    ];
-
-    /// <summary>
-    /// Parses a <c>#rrggbb</c> colour, or a Spectre name of one of the 16 standard colors such as <c>teal</c>,
-    /// which the terminal theme shades. Anything else becomes white.
-    /// </summary>
+    /// <summary>Parses <c>#rrggbb</c> or a Spectre name of one of the 16 standard colors. Anything else is white.</summary>
     public static AnsiColor ToColor(string color)
     {
         var span = color.AsSpan().TrimStart('#');
@@ -47,9 +55,6 @@ internal static class ReplSyntax
             return AnsiColor.Rgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
         }
 
-        var number = Style.TryParse(color, out var style)
-            ? Enumerable.Range(0, StandardInAnsiOrder.Length).FirstOrDefault(i => Color.FromInt32(i) == style!.Foreground, -1)
-            : -1;
-        return number >= 0 ? StandardInAnsiOrder[number] : AnsiColor.White;
+        return StandardByName.GetValueOrDefault(color, AnsiColor.White);
     }
 }

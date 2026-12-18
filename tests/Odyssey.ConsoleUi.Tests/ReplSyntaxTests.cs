@@ -126,11 +126,42 @@ public sealed class ReplSyntaxTests
         await Assert.That(ReplSyntax.ToColor("#00d4ff")).IsEqualTo(AnsiColor.Rgb(0x00, 0xd4, 0xff));
     }
 
-    [Test]
-    public async Task ToColor_StandardColorName_UsesTheTerminalsColor()
+    public static IEnumerable<Func<(string, AnsiColor)>> StandardNames()
     {
-        await Assert.That(ReplSyntax.ToColor("teal")).IsEqualTo(AnsiColor.Cyan);
-        await Assert.That(ReplSyntax.ToColor("maroon")).IsEqualTo(AnsiColor.Red);
-        await Assert.That(ReplSyntax.ToColor("aqua")).IsEqualTo(AnsiColor.BrightCyan);
+        yield return () => ("black", AnsiColor.Black);
+        yield return () => ("maroon", AnsiColor.Red);
+        yield return () => ("green", AnsiColor.Green);
+        yield return () => ("olive", AnsiColor.Yellow);
+        yield return () => ("navy", AnsiColor.Blue);
+        yield return () => ("purple", AnsiColor.Magenta);
+        yield return () => ("teal", AnsiColor.Cyan);
+        yield return () => ("silver", AnsiColor.White);
+        yield return () => ("grey", AnsiColor.BrightBlack);
+        yield return () => ("red", AnsiColor.BrightRed);
+        yield return () => ("lime", AnsiColor.BrightGreen);
+        yield return () => ("yellow", AnsiColor.BrightYellow);
+        yield return () => ("blue", AnsiColor.BrightBlue);
+        yield return () => ("fuchsia", AnsiColor.BrightMagenta);
+        yield return () => ("aqua", AnsiColor.BrightCyan);
+        yield return () => ("white", AnsiColor.BrightWhite);
+    }
+
+    [Test]
+    [MethodDataSource(nameof(StandardNames))]
+    public async Task ToColor_StandardColorName_UsesTheTerminalsColor(string name, AnsiColor expected)
+    {
+        await Assert.That(ReplSyntax.ToColor(name)).IsEqualTo(expected);
+    }
+
+    [Test]
+    [Arguments("nonsense")]
+    [Arguments("")]
+    [Arguments("bold")]
+    [Arguments("bold teal")]
+    [Arguments("red1")]
+    [Arguments("6")]
+    public async Task ToColor_NotABareStandardName_IsWhite(string color)
+    {
+        await Assert.That(ReplSyntax.ToColor(color)).IsEqualTo(AnsiColor.White);
     }
 }
