@@ -13,7 +13,7 @@ public sealed class OpenCliServiceCollectionExtensionsTests
         new ServiceCollection().AddOpenCliEngines(log).BuildServiceProvider();
 
     private static RunLog Log(bool verbose) =>
-        new("ody", () => TestLogFolder.Path, "probe", verbose, TextWriter.Null, TimeProvider.System);
+        new(() => TestLogFolder.Path, "ody probe", verbose, TextWriter.Null, TimeProvider.System);
 
     [Test]
     public async Task AddOpenCliEngines_RegistersIntegrationScanner()

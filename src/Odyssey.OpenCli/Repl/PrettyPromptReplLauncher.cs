@@ -23,7 +23,7 @@ internal sealed class PrettyPromptReplLauncher : IReplLauncher
         try
         {
             using var log = new RunLog(
-                OutputContext.RootCommand, () => RunLogFolder.UserDirectory, "repl", verbose, stderr, TimeProvider.System);
+                () => RunLogFolder.UserDirectory, $"{OutputContext.RootCommand} repl", verbose, stderr, TimeProvider.System);
             using var loggerFactory = LoggerFactory.Create(logging => logging.AddOpenCliLog(log));
             var options = new ReplRunOptions
             {

@@ -16,7 +16,7 @@ public sealed class RunLogTests : IDisposable
     public void Dispose() => _temp.Dispose();
 
     private RunLog Create(bool verbose = false, DateTimeOffset? now = null) =>
-        new("ody", () => LogDirectory, "report list", verbose, _stderr, new FakeTimeProvider(now ?? Now));
+        new(() => LogDirectory, "ody report list", verbose, _stderr, new FakeTimeProvider(now ?? Now));
 
     private static string ReadLog(RunLog log)
     {
@@ -187,7 +187,7 @@ public sealed class RunLogTests : IDisposable
         for (var run = 0; run < RunLog.KeptFiles + 1; run++)
         {
             var log = new RunLog(
-                "ody", () => LogDirectory, "v2 check", verbose: false, _stderr, new FakeTimeProvider(Now.AddMinutes(run)));
+                () => LogDirectory, "ody v2 check", verbose: false, _stderr, new FakeTimeProvider(Now.AddMinutes(run)));
             log.CreateLogger("Odyssey.Probe").LogInformation("run {Run}", run);
             log.Dispose();
             File.SetLastWriteTimeUtc(log.FilePath!, Now.AddMinutes(run).UtcDateTime);
@@ -208,7 +208,7 @@ public sealed class RunLogTests : IDisposable
         for (var run = 0; run < RunLog.KeptFiles + 1; run++)
         {
             var log = new RunLog(
-                "odyssey", () => LogDirectory, "scan", verbose: false, _stderr, new FakeTimeProvider(Now.AddMinutes(run)));
+                () => LogDirectory, "odyssey scan", verbose: false, _stderr, new FakeTimeProvider(Now.AddMinutes(run)));
             log.CreateLogger("Odyssey.Probe").LogInformation("run {Run}", run);
             log.Dispose();
             last = log.FilePath;
@@ -221,13 +221,13 @@ public sealed class RunLogTests : IDisposable
     }
 
     [Test]
-    [Arguments("ody-admin")]
-    [Arguments("")]
-    [Arguments("Ody")]
-    [Arguments("../ody")]
-    public async Task New_ToolNameNotLowercaseLettersAndDigits_Throws(string tool)
+    [Arguments("ody-admin scan")]
+    [Arguments("scan")]
+    [Arguments("Ody scan")]
+    [Arguments("../ody scan")]
+    public async Task New_ToolNameNotLowercaseLettersAndDigits_Throws(string command)
     {
-        await Assert.That(() => new RunLog(tool, () => LogDirectory, "scan", verbose: false, _stderr, TimeProvider.System))
+        await Assert.That(() => new RunLog(() => LogDirectory, command, verbose: false, _stderr, TimeProvider.System))
             .Throws<ArgumentException>()
             .Because("with a hyphen, 'ody' would prune 'ody-admin' logs as its own");
     }
@@ -270,7 +270,7 @@ public sealed class RunLogTests : IDisposable
         var blocker = Path.Combine(_temp.Root, "blocker");
         File.WriteAllText(blocker, "a file where the folder should be");
         var log = new RunLog(
-            "ody", () => Path.Combine(blocker, "logs"), "scan", verbose: false, _stderr, new FakeTimeProvider(Now));
+            () => Path.Combine(blocker, "logs"), "ody scan", verbose: false, _stderr, new FakeTimeProvider(Now));
         var logger = log.CreateLogger("Odyssey.Probe");
 
         logger.LogWarning("first");
