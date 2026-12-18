@@ -27,6 +27,20 @@ public sealed class InkTests
     }
 
     [Test]
+    public async Task StyleFor_ColorOff_IsPlain()
+    {
+        await Assert.That(Ink.StyleFor(Ink.Dim, color: false)).IsEqualTo(Style.Plain)
+            .Because("Spectre's plain console resets the terminal's colors for any style, even dim");
+    }
+
+    [Test]
+    public async Task StyleFor_ColorOn_IsTheInks()
+    {
+        await Assert.That(Ink.StyleFor(Ink.Dim, color: true)).IsEqualTo(Ink.Dim.Style);
+        await Assert.That(Ink.StyleFor(null, color: true)).IsEqualTo(Style.Plain);
+    }
+
+    [Test]
     public async Task Inked_OnAColoredStatusLine_WrapsTheText()
     {
         using var error = new StatusLineWriter(TextWriter.Null, () => 80, Timeout.InfiniteTimeSpan) { Colored = true };
