@@ -214,9 +214,22 @@ public sealed class RunLogTests : IDisposable
             last = log.FilePath;
         }
 
-        await Assert.That(Path.GetFileName(last)).IsEqualTo($"odyssey-scan-{Now.AddMinutes(10).ToLocalTime():yyyyMMdd-HHmmss}.log");
+        var lastTime = Now.AddMinutes(RunLog.KeptFiles).ToLocalTime();
+        await Assert.That(Path.GetFileName(last)).IsEqualTo($"odyssey-scan-{lastTime:yyyyMMdd-HHmmss}.log");
         await Assert.That(File.Exists(odyRun.FilePath)).IsTrue();
         await Assert.That(Directory.GetFiles(LogDirectory, "odyssey-*").Length).IsEqualTo(RunLog.KeptFiles);
+    }
+
+    [Test]
+    [Arguments("ody-admin")]
+    [Arguments("")]
+    [Arguments("Ody")]
+    [Arguments("../ody")]
+    public async Task New_ToolNameNotLowercaseLettersAndDigits_Throws(string tool)
+    {
+        await Assert.That(() => new RunLog(tool, () => LogDirectory, "scan", verbose: false, _stderr, TimeProvider.System))
+            .Throws<ArgumentException>()
+            .Because("with a hyphen, 'ody' would prune 'ody-admin' logs as its own");
     }
 
     [Test]
