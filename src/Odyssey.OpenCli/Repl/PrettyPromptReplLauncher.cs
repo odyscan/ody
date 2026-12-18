@@ -1,7 +1,9 @@
 using Microsoft.Extensions.Logging;
+using Odyssey.ConsoleUi.Logging;
 using Odyssey.ConsoleUi.Repl;
 using Odyssey.OpenCli.Commands;
 using Odyssey.OpenCli.Logging;
+using Odyssey.OpenCli.Output;
 using Spectre.Console;
 
 namespace Odyssey.OpenCli.Repl;
@@ -20,7 +22,8 @@ internal sealed class PrettyPromptReplLauncher : IReplLauncher
         Console.SetError(ReplActivity.WrapWriter(stderr));
         try
         {
-            using var log = new RunLog(() => RunLogFolder.UserDirectory, "repl", verbose, stderr, TimeProvider.System);
+            using var log = new RunLog(
+                OutputContext.RootCommand, () => RunLogFolder.UserDirectory, "repl", verbose, stderr, TimeProvider.System);
             using var loggerFactory = LoggerFactory.Create(logging => logging.AddOpenCliLog(log));
             var options = new ReplRunOptions
             {

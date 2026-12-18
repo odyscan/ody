@@ -1,4 +1,4 @@
-using Odyssey.OpenCli.Output;
+using Odyssey.ConsoleUi.Output;
 using Odyssey.OpenCli.Store;
 
 namespace Odyssey.OpenCli.Commands.Scan;

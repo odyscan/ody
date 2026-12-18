@@ -1,9 +1,11 @@
 using System.CommandLine;
 using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions.Discovery;
-using Odyssey.OpenCli.Output;
 using Odyssey.ConsoleUi.Discovery;
+using Odyssey.ConsoleUi.Logging;
+using Odyssey.ConsoleUi.Output;
 using Odyssey.OpenCli.Logging;
+using Odyssey.OpenCli.Output;
 
 namespace Odyssey.OpenCli.Commands;
 
@@ -120,7 +122,12 @@ internal sealed class CommandHost
             var context = CreateContext(parseResult);
             var repositoryRoot = string.Empty;
             var log = new RunLog(
-                () => RunLogFolder.For(repositoryRoot, _userLogDirectory), label, Verbose(parseResult), context.Error, TimeProvider.System);
+                OutputContext.RootCommand,
+                () => RunLogFolder.For(repositoryRoot, _userLogDirectory),
+                label,
+                Verbose(parseResult),
+                context.Error,
+                TimeProvider.System);
             try
             {
                 var filter = DiscoveryFilter.None;

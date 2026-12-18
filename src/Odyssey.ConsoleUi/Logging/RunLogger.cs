@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 
-namespace Odyssey.OpenCli.Logging;
+namespace Odyssey.ConsoleUi.Logging;
 
 internal sealed class RunLogger(RunLog log, string category) : ILogger
 {

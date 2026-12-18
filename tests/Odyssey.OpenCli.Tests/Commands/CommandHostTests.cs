@@ -2,11 +2,12 @@ using System.CommandLine;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions.Security.CredentialTrust;
+using Odyssey.ConsoleUi.Discovery;
+using Odyssey.ConsoleUi.Output;
 using Odyssey.ConsoleUi.Repl;
 using Odyssey.OpenCli.Commands;
 using Odyssey.OpenCli.Commands.Scan;
 using Odyssey.OpenCli.Output;
-using Odyssey.ConsoleUi.Discovery;
 using TUnit.Assertions.Enums;
 
 namespace Odyssey.OpenCli.Tests.Commands;

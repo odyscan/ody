@@ -1,7 +1,8 @@
 using Odyssey.Abstractions.Security.CredentialTrust;
+using Odyssey.ConsoleUi.Output;
+using Odyssey.NuGet;
 using Odyssey.OpenCli.Output;
 using Spectre.Console;
-using Odyssey.NuGet;
 
 namespace Odyssey.OpenCli.Commands.Scan;
 

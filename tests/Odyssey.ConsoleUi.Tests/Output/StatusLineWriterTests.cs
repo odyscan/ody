@@ -1,7 +1,7 @@
 using System.Text;
-using Odyssey.OpenCli.Output;
+using Odyssey.ConsoleUi.Output;
 
-namespace Odyssey.OpenCli.Tests.Output;
+namespace Odyssey.ConsoleUi.Tests.Output;
 
 public sealed class StatusLineWriterTests
 {

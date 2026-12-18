@@ -1,13 +1,13 @@
 using System.Text;
 using Spectre.Console;
 
-namespace Odyssey.OpenCli.Output;
+namespace Odyssey.ConsoleUi.Output;
 
 /// <summary>
 /// Stderr on a terminal: <see cref="Status"/> keeps one line with a spinner that rewrites itself, and any other
 /// write erases that line first and stops the spinner until the next status.
 /// </summary>
-internal sealed class StatusLineWriter(TextWriter inner, Func<int> width, TimeSpan frameInterval) : TextWriter
+public sealed class StatusLineWriter(TextWriter inner, Func<int> width, TimeSpan frameInterval) : TextWriter
 {
     private const char Escape = (char)27;
     private static readonly IReadOnlyList<string> Frames = Spinner.Known.Line.Frames;

@@ -1,7 +1,7 @@
 using System.Text;
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Advisories;
-using Odyssey.OpenCli.Output;
+using Odyssey.ConsoleUi.Output;
 using Odyssey.OpenCli.Reporting;
 using Odyssey.OpenCli.Store;
 using Odyssey.Reporting.Digest;

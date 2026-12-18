@@ -1,26 +1,28 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
-using Odyssey.OpenCli.Output;
+using Odyssey.ConsoleUi.Output;
 
-namespace Odyssey.OpenCli.Logging;
+namespace Odyssey.ConsoleUi.Logging;
 
 /// <summary>
-/// One command's log: a file opened at the first line it keeps, plus a copy on stderr under <c>--verbose</c>.
-/// It counts warnings and errors for the closing line. A warning already logged in this run drops to Debug.
-/// The folder is read at the first line, since <c>discover</c> creates the workspace mid-run.
+/// One command's log, <c>&lt;tool&gt;-&lt;command&gt;-&lt;time&gt;.log</c>: a file opened at the first line it keeps,
+/// plus a copy on stderr under <c>--verbose</c>. It counts warnings and errors for the closing line. A warning
+/// already logged in this run drops to Debug. The folder is read at the first line, as a command may create it.
 /// </summary>
-internal sealed partial class RunLog(Func<string> directory, string command, bool verbose, TextWriter stderr, TimeProvider clock)
+public sealed class RunLog(
+    string tool, Func<string> directory, string command, bool verbose, TextWriter stderr, TimeProvider clock)
     : ILoggerProvider
 {
     public const int KeptFiles = 10;
 
     private const string Extension = ".log";
 
-    private const string FilePrefix = "ody-";
-
     private const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite;
 
+    private readonly string _filePrefix = tool + "-";
+    private readonly Regex _ownFileName = new(
+        $@"^{Regex.Escape(tool)}-[a-z0-9]+(-[a-z0-9]+)*-\d{{8}}-\d{{6}}(-\d+)?\.log$", RegexOptions.CultureInvariant);
     private readonly Lock _gate = new();
     private readonly HashSet<string> _warned = new(StringComparer.Ordinal);
     private readonly TextWriter _echo = verbose ? stderr : TextWriter.Null;
@@ -137,7 +139,7 @@ internal sealed partial class RunLog(Func<string> directory, string command, boo
             ? Directory.CreateDirectory(directory())
             : Directory.CreateDirectory(directory(), OwnerOnly | UnixFileMode.UserExecute);
         Prune(folder);
-        var stem = $"{FilePrefix}{command.Replace(' ', '-')}-{clock.GetLocalNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}";
+        var stem = $"{_filePrefix}{command.Replace(' ', '-')}-{clock.GetLocalNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)}";
         for (var attempt = 1; ; attempt++)
         {
             var path = Path.Combine(folder.FullName, attempt == 1 ? stem + Extension : $"{stem}-{attempt}{Extension}");
@@ -172,13 +174,13 @@ internal sealed partial class RunLog(Func<string> directory, string command, boo
     }
 
     /// <summary>
-    /// Leaves room for this run's file among the <see cref="KeptFiles"/> newest. Only regular files with ody's own
-    /// names are deleted, so another tool's logs in the same folder survive.
+    /// Leaves room for this run's file among the <see cref="KeptFiles"/> newest. Only regular files with this tool's
+    /// own names are deleted, so another tool's logs in the same folder survive.
     /// </summary>
     private void Prune(DirectoryInfo folder)
     {
-        var stale = folder.GetFiles(FilePrefix + "*" + Extension)
-            .Where(f => f.LinkTarget is null && OwnFileName().IsMatch(f.Name))
+        var stale = folder.GetFiles(_filePrefix + "*" + Extension)
+            .Where(f => f.LinkTarget is null && _ownFileName.IsMatch(f.Name))
             .OrderByDescending(f => f.LastWriteTimeUtc)
             .Skip(KeptFiles - 1);
         foreach (var file in stale)
@@ -204,8 +206,4 @@ internal sealed partial class RunLog(Func<string> directory, string command, boo
         var relative = Path.GetRelativePath(Environment.CurrentDirectory, path);
         return relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative) ? path : relative;
     }
-
-    [GeneratedRegex(@"^ody-[a-z0-9]+(-[a-z0-9]+)*-\d{8}-\d{6}(-\d+)?\.log$", RegexOptions.CultureInvariant)]
-    private static partial Regex OwnFileName();
-
 }

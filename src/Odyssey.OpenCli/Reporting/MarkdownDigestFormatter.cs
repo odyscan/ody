@@ -1,5 +1,5 @@
 using System.Text;
-using Odyssey.OpenCli.Output;
+using Odyssey.ConsoleUi.Output;
 using Odyssey.OpenCli.Store;
 using Odyssey.Reporting.Digest;
 using Odyssey.Reporting.Formatting;

@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
+using Odyssey.ConsoleUi.Logging;
 using Odyssey.ConsoleUi.Telemetry;
-using Odyssey.OpenCli.Logging;
 
 namespace Odyssey.OpenCli;
 

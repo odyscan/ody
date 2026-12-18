@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Odyssey.ConsoleUi.Output;
 using Spectre.Console;
 
 namespace Odyssey.OpenCli.Output;

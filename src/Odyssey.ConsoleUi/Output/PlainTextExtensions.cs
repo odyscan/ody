@@ -1,6 +1,6 @@
-namespace Odyssey.OpenCli.Output;
+namespace Odyssey.ConsoleUi.Output;
 
-internal static class PlainTextExtensions
+public static class PlainTextExtensions
 {
     extension(string text)
     {
