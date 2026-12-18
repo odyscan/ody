@@ -17,6 +17,12 @@ public sealed record Ink(Style Style, string AnsiCode)
     public static readonly Ink Good = new(new Style(Color.Green), "32");
     public static readonly Ink Dim = new(new Style(decoration: Decoration.Dim), "2");
 
+    /// <summary>
+    /// <paramref name="ink"/>'s style when <paramref name="color"/> is on, else plain: Spectre's plain console
+    /// resets the terminal's colors for any other style.
+    /// </summary>
+    public static Style StyleFor(Ink? ink, bool color) => color && ink is not null ? ink.Style : Style.Plain;
+
     /// <summary><paramref name="text"/> wrapped in this ink's ANSI codes.</summary>
     public string Ansi(string text) => $"{Escape}[{AnsiCode}m{text}{Escape}[0m";
 }

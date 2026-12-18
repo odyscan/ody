@@ -115,11 +115,7 @@ internal sealed record OutputContext(
         return table;
     }
 
-    /// <summary>
-    /// <paramref name="ink"/>'s style under <see cref="Color"/>, else plain: Spectre's plain console resets the
-    /// terminal's colors for any other style.
-    /// </summary>
-    public Style StyleFor(Ink? ink) => Color && ink is not null ? ink.Style : Style.Plain;
+    public Style StyleFor(Ink? ink) => Ink.StyleFor(ink, Color);
 
     /// <summary><paramref name="text"/> as it is, in <paramref name="ink"/> under <see cref="Color"/>.</summary>
     public Text Inked(string text, Ink? ink = null) => new(text, StyleFor(ink));
