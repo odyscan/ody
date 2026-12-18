@@ -1,8 +1,8 @@
+using Odyssey.ConsoleUi.Output;
 using Odyssey.ConsoleUi.Repl;
 using Odyssey.ConsoleUi.Telemetry;
 using Odyssey.OpenCli;
 using Odyssey.OpenCli.Logging;
-using Odyssey.OpenCli.Output;
 using Odyssey.OpenCli.Repl;
 
 var error = StatusLineWriter.ForConsole();

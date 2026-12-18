@@ -1,3 +1,4 @@
+using Odyssey.ConsoleUi.Output;
 using Odyssey.OpenCli.Commands.Report;
 using Odyssey.OpenCli.Output;
 using Odyssey.OpenCli.Store;

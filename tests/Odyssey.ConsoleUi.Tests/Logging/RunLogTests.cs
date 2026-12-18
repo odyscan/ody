@@ -1,8 +1,8 @@
 using Microsoft.Extensions.Logging;
-using Odyssey.OpenCli.Logging;
+using Odyssey.ConsoleUi.Logging;
 using Odyssey.Tests.Common;
 
-namespace Odyssey.OpenCli.Tests.Logging;
+namespace Odyssey.ConsoleUi.Tests.Logging;
 
 public sealed class RunLogTests : IDisposable
 {
@@ -16,7 +16,7 @@ public sealed class RunLogTests : IDisposable
     public void Dispose() => _temp.Dispose();
 
     private RunLog Create(bool verbose = false, DateTimeOffset? now = null) =>
-        new(() => LogDirectory, "report list", verbose, _stderr, new FakeTimeProvider(now ?? Now));
+        new("ody", () => LogDirectory, "report list", verbose, _stderr, new FakeTimeProvider(now ?? Now));
 
     private static string ReadLog(RunLog log)
     {
@@ -187,13 +187,36 @@ public sealed class RunLogTests : IDisposable
         for (var run = 0; run < RunLog.KeptFiles + 1; run++)
         {
             var log = new RunLog(
-                () => LogDirectory, "v2 check", verbose: false, _stderr, new FakeTimeProvider(Now.AddMinutes(run)));
+                "ody", () => LogDirectory, "v2 check", verbose: false, _stderr, new FakeTimeProvider(Now.AddMinutes(run)));
             log.CreateLogger("Odyssey.Probe").LogInformation("run {Run}", run);
             log.Dispose();
             File.SetLastWriteTimeUtc(log.FilePath!, Now.AddMinutes(run).UtcDateTime);
         }
 
         await Assert.That(Directory.GetFiles(LogDirectory).Length).IsEqualTo(RunLog.KeptFiles);
+    }
+
+    [Test]
+    public async Task Log_AnotherTool_NamesAndPrunesOnlyItsOwnFiles()
+    {
+        var odyRun = Create();
+        odyRun.CreateLogger("Odyssey.Probe").LogInformation("ody's run");
+        odyRun.Dispose();
+        File.SetLastWriteTimeUtc(odyRun.FilePath!, Now.AddDays(-1).UtcDateTime);
+
+        string? last = null;
+        for (var run = 0; run < RunLog.KeptFiles + 1; run++)
+        {
+            var log = new RunLog(
+                "odyssey", () => LogDirectory, "scan", verbose: false, _stderr, new FakeTimeProvider(Now.AddMinutes(run)));
+            log.CreateLogger("Odyssey.Probe").LogInformation("run {Run}", run);
+            log.Dispose();
+            last = log.FilePath;
+        }
+
+        await Assert.That(Path.GetFileName(last)).IsEqualTo($"odyssey-scan-{Now.AddMinutes(10).ToLocalTime():yyyyMMdd-HHmmss}.log");
+        await Assert.That(File.Exists(odyRun.FilePath)).IsTrue();
+        await Assert.That(Directory.GetFiles(LogDirectory, "odyssey-*").Length).IsEqualTo(RunLog.KeptFiles);
     }
 
     [Test]
@@ -234,7 +257,7 @@ public sealed class RunLogTests : IDisposable
         var blocker = Path.Combine(_temp.Root, "blocker");
         File.WriteAllText(blocker, "a file where the folder should be");
         var log = new RunLog(
-            () => Path.Combine(blocker, "logs"), "scan", verbose: false, _stderr, new FakeTimeProvider(Now));
+            "ody", () => Path.Combine(blocker, "logs"), "scan", verbose: false, _stderr, new FakeTimeProvider(Now));
         var logger = log.CreateLogger("Odyssey.Probe");
 
         logger.LogWarning("first");

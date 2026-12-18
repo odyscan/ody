@@ -1,6 +1,6 @@
-namespace Odyssey.OpenCli.Output;
+namespace Odyssey.ConsoleUi.Output;
 
-internal static class InkExtensions
+public static class InkExtensions
 {
     extension(TextWriter error)
     {

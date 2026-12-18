@@ -1,3 +1,4 @@
+using Odyssey.ConsoleUi.Output;
 using Odyssey.OpenCli.Output;
 using Spectre.Console;
 

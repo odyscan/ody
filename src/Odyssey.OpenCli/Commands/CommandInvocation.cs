@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Odyssey.OpenCli.Logging;
 using Odyssey.Abstractions.Discovery;
+using Odyssey.ConsoleUi.Logging;
 using Odyssey.OpenCli.Output;
 
 namespace Odyssey.OpenCli.Commands;

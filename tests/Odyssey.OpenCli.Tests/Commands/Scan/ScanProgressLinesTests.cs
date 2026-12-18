@@ -1,5 +1,5 @@
+using Odyssey.ConsoleUi.Output;
 using Odyssey.OpenCli.Commands.Scan;
-using Odyssey.OpenCli.Output;
 using Odyssey.OpenCli.Store;
 
 namespace Odyssey.OpenCli.Tests.Commands.Scan;

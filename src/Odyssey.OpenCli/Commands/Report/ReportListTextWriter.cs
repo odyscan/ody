@@ -1,4 +1,5 @@
 using System.Globalization;
+using Odyssey.ConsoleUi.Output;
 using Odyssey.OpenCli.Output;
 using Odyssey.OpenCli.Store;
 using Spectre.Console;

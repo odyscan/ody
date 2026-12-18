@@ -1,5 +1,6 @@
 using Odyssey.Abstractions.Advisories;
 using Odyssey.Abstractions.Discovery;
+using Odyssey.ConsoleUi.Output;
 using Odyssey.OpenCli.Output;
 using Odyssey.OpenCli.Store;
 

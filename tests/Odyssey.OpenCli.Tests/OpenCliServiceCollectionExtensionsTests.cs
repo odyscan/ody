@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Odyssey.OpenCli.Logging;
+using Odyssey.ConsoleUi.Logging;
 using Odyssey.Orchestration.Discovery.Services;
 using Odyssey.Orchestration.Scanning;
 using Odyssey.Reporting.Generators;
@@ -13,7 +13,7 @@ public sealed class OpenCliServiceCollectionExtensionsTests
         new ServiceCollection().AddOpenCliEngines(log).BuildServiceProvider();
 
     private static RunLog Log(bool verbose) =>
-        new(() => TestLogFolder.Path, "probe", verbose, TextWriter.Null, TimeProvider.System);
+        new("ody", () => TestLogFolder.Path, "probe", verbose, TextWriter.Null, TimeProvider.System);
 
     [Test]
     public async Task AddOpenCliEngines_RegistersIntegrationScanner()

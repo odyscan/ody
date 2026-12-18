@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Odyssey.Abstractions.Discovery;
-using Odyssey.OpenCli.Output;
+using Odyssey.ConsoleUi.Output;
 using Odyssey.OpenCli.Store;
 using Odyssey.Reporting.Formatting;
 

@@ -1,14 +1,14 @@
 using Microsoft.Extensions.DependencyInjection;
-using Odyssey.OpenCli.Logging;
-using Odyssey.Abstractions.Security.NetworkTrust;
 using Odyssey.Abstractions.Advisories;
+using Odyssey.Abstractions.Security.NetworkTrust;
+using Odyssey.ConsoleUi.Logging;
+using Odyssey.ConsoleUi.Telemetry;
 using Odyssey.OpenCli.Advisories;
 using Odyssey.OpenCli.Reporting;
 using Odyssey.Orchestration.Advisories;
 using Odyssey.Orchestration.Discovery;
 using Odyssey.Orchestration.Scanning;
 using Odyssey.Reporting.Generators;
-using Odyssey.ConsoleUi.Telemetry;
 
 namespace Odyssey.OpenCli;
 

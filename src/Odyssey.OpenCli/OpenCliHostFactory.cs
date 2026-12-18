@@ -1,8 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions.Security.CredentialTrust;
+using Odyssey.ConsoleUi.Logging;
 using Odyssey.OpenCli.Commands;
-using Odyssey.OpenCli.Logging;
 using Odyssey.OpenCli.Store;
 
 namespace Odyssey.OpenCli;

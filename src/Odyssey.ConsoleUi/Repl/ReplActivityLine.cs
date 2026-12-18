@@ -1,4 +1,5 @@
 using System.Globalization;
+using Odyssey.ConsoleUi.Output;
 using Spectre.Console;
 
 namespace Odyssey.ConsoleUi.Repl;
@@ -17,11 +18,8 @@ internal static class ReplActivityLine
 
         var frames = spinner.Frames;
         var seconds = ((int)elapsed.TotalSeconds).ToString(CultureInfo.InvariantCulture);
-        var line = $"{frames[tick % frames.Count]} {WithoutControlCharacters(label)}… {seconds}s";
+        var line = $"{frames[tick % frames.Count]} {label.WithoutControlCharacters()}… {seconds}s";
 
         return line.Length <= width ? line : line[..Math.Max(width, 0)];
     }
-
-    private static string WithoutControlCharacters(string label) =>
-        label.Any(char.IsControl) ? new string([.. label.Where(c => !char.IsControl(c))]) : label;
 }

@@ -1,7 +1,7 @@
-namespace Odyssey.OpenCli.Output;
+namespace Odyssey.ConsoleUi.Output;
 
 /// <summary>A count with its noun, as summary lines print it: "1 warning", "3 warnings".</summary>
-internal static class Counted
+public static class Counted
 {
     public static string Of(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
 

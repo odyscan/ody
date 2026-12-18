@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Odyssey.ConsoleUi.Output;
 using Odyssey.OpenCli.Commands.Scan;
 using Odyssey.OpenCli.Output;
 using Odyssey.OpenCli.Store;
