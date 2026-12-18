@@ -2,7 +2,7 @@ using Spectre.Console;
 
 namespace Odyssey.ConsoleUi.Output;
 
-/// <summary>Whether the standard streams are terminals that take ANSI codes, and whether the user turned color off.</summary>
+/// <summary>Whether stdout and stderr are terminals that take ANSI codes, and whether color is turned off.</summary>
 public static class Terminal
 {
     public static bool StdoutTakesAnsi => !Console.IsOutputRedirected && TakesAnsi(Console.Out);
