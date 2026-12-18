@@ -1,8 +1,8 @@
 namespace Odyssey.ConsoleUi.Theming;
 
 /// <summary>
-/// The colours of the console UI, supplied by the host as Spectre names of the 16 standard colors such as
-/// <c>teal</c>, which the terminal theme shades, or as hex strings such as <c>#00d4ff</c>.
+/// The colours of the console UI: a Spectre name of one of the 16 standard colors such as <c>teal</c>, whose shade
+/// the terminal's palette picks, or a hex string such as <c>#00d4ff</c>.
 /// </summary>
 public sealed record ConsoleTheme
 {
