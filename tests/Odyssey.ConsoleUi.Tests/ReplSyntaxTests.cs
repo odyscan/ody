@@ -125,4 +125,12 @@ public sealed class ReplSyntaxTests
     {
         await Assert.That(ReplSyntax.ToColor("#00d4ff")).IsEqualTo(AnsiColor.Rgb(0x00, 0xd4, 0xff));
     }
+
+    [Test]
+    public async Task ToColor_StandardColorName_UsesTheTerminalsColor()
+    {
+        await Assert.That(ReplSyntax.ToColor("teal")).IsEqualTo(AnsiColor.Cyan);
+        await Assert.That(ReplSyntax.ToColor("maroon")).IsEqualTo(AnsiColor.Red);
+        await Assert.That(ReplSyntax.ToColor("aqua")).IsEqualTo(AnsiColor.BrightCyan);
+    }
 }

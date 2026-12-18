@@ -3,6 +3,7 @@ using Odyssey.ConsoleUi.Commands;
 using Odyssey.ConsoleUi.Parsing;
 using Odyssey.ConsoleUi.Theming;
 using PrettyPrompt.Highlighting;
+using Spectre.Console;
 
 namespace Odyssey.ConsoleUi.Repl;
 
@@ -26,15 +27,29 @@ internal static class ReplSyntax
         }))];
     }
 
-    /// <summary>Parses a <c>#rrggbb</c> colour. Anything else becomes white.</summary>
-    public static AnsiColor ToColor(string hex)
+    private static readonly AnsiColor[] StandardInAnsiOrder =
+    [
+        AnsiColor.Black, AnsiColor.Red, AnsiColor.Green, AnsiColor.Yellow,
+        AnsiColor.Blue, AnsiColor.Magenta, AnsiColor.Cyan, AnsiColor.White,
+        AnsiColor.BrightBlack, AnsiColor.BrightRed, AnsiColor.BrightGreen, AnsiColor.BrightYellow,
+        AnsiColor.BrightBlue, AnsiColor.BrightMagenta, AnsiColor.BrightCyan, AnsiColor.BrightWhite,
+    ];
+
+    /// <summary>
+    /// Parses a <c>#rrggbb</c> colour, or a Spectre name of one of the 16 standard colors such as <c>teal</c>,
+    /// which the terminal theme shades. Anything else becomes white.
+    /// </summary>
+    public static AnsiColor ToColor(string color)
     {
-        var span = hex.AsSpan().TrimStart('#');
+        var span = color.AsSpan().TrimStart('#');
         if (span.Length == 6 && uint.TryParse(span, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var rgb))
         {
             return AnsiColor.Rgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
         }
 
-        return AnsiColor.White;
+        var number = Style.TryParse(color, out var style)
+            ? Enumerable.Range(0, StandardInAnsiOrder.Length).FirstOrDefault(i => Color.FromInt32(i) == style!.Foreground, -1)
+            : -1;
+        return number >= 0 ? StandardInAnsiOrder[number] : AnsiColor.White;
     }
 }
