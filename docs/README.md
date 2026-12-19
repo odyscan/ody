@@ -27,3 +27,4 @@ flowchart LR
 | [Use ody with coding agents](agents.md) | The bundled skills, the handoff document, and driving ody from an agent |
 | [Reference](reference.md) | The files ody reads and writes, and its environment variables |
 | [Security](security.md) | What ody trusts, what it sends, and what it never does |
+| [Roadmap](roadmap.md) | What is released, being built and planned |

@@ -96,6 +96,7 @@ Read them with search at [docs.odyscan.com/ody](https://docs.odyscan.com/ody/), 
 - [Use ody with coding agents](docs/agents.md): the bundled skills and the handoff document.
 - [Reference](docs/reference.md): the files ody reads and writes, and its environment variables.
 - [Security](docs/security.md): what ody trusts, what it sends, and what it never does.
+- [Roadmap](docs/roadmap.md): what is released, being built and planned.
 
 ## How ody fits with Dependabot and Renovate
 
