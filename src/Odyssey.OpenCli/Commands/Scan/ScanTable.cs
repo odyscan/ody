@@ -5,7 +5,7 @@ namespace Odyssey.OpenCli.Commands.Scan;
 
 /// <summary>
 /// The scan summary's table: the integrations that need action, worst first, and counts for the rest. A failed
-/// scan, an advisory, a known breaking change or a removed version needs action; a major bump alone grades High,
+/// scan, an advisory, a known breaking change or a removed version needs action; a major bump alone grades up to High,
 /// so severity orders the rows but does not choose them.
 /// </summary>
 internal sealed record ScanTable(
