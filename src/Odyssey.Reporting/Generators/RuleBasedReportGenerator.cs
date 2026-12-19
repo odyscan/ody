@@ -121,8 +121,8 @@ public sealed class RuleBasedReportGenerator(
     }
 
     /// <summary>
-    /// True when every new major line between the two ends has its first release (<c>N.0.0</c> and its
-    /// prereleases) in the report, and each of them has notes: only then does finding no break mean none.
+    /// True when each major the upgrade crosses has its stable <c>N.0.0</c> in the report, and every
+    /// <c>N.0.0</c> there, prereleases included, has notes: only then does finding no break mean none.
     /// </summary>
     private static bool MajorReleasesWereRead(ReportRequest request)
     {
@@ -130,11 +130,13 @@ public sealed class RuleBasedReportGenerator(
         var toMajor = NuGetVersion.Parse(request.ToVersion).Major;
         var firstReleases = request.VersionChangelogs
             .Select(c => (Version: ParseOrNull(c.VersionString), c.Notes))
-            .Where(c => c.Version is { Minor: 0, Patch: 0 } && c.Version.Major > fromMajor)
+            .Where(c => c.Version is { Minor: 0, Patch: 0, Revision: 0 } && c.Version.Major > fromMajor && c.Version.Major <= toMajor)
             .ToList();
 
-        return firstReleases.All(c => c.Notes.Any(note => !string.IsNullOrWhiteSpace(note)))
-            && Enumerable.Range(fromMajor + 1, toMajor - fromMajor).All(major => firstReleases.Any(c => c.Version!.Major == major));
+        var everyFirstReleaseHasNotes = firstReleases.All(c => c.Notes.Any(note => !string.IsNullOrWhiteSpace(note)));
+        var releasedMajors = firstReleases.Where(c => !c.Version!.IsPrerelease).Select(c => c.Version!.Major).ToHashSet();
+        var everyMajorReleased = Enumerable.Range(fromMajor + 1, toMajor - fromMajor).All(releasedMajors.Contains);
+        return everyFirstReleaseHasNotes && everyMajorReleased;
     }
 
     private static NuGetVersion? ParseOrNull(string version) =>

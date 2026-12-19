@@ -137,59 +137,77 @@ public sealed class RuleBasedReportGeneratorTests
     }
 
     [Test]
-    public async Task GenerateAsync_MajorReleaseWithoutNotes_ReturnsHighSeverity()
+    [Arguments("2.0.0", " ", "nobody could check 2.0.0 for breaking changes")]
+    [Arguments("2.0.0-beta.1", "", "breaking changes are often listed only in a major's prereleases")]
+    public async Task GenerateAsync_FirstReleaseOfTheMajorWithoutNotes_ReturnsHighSeverity(
+        string version, string notes, string because)
     {
-        var request = new ReportRequest("Test", NpmEcosystem.Key, "1.5.0", "2.0.1", [
-            new VersionChangelog("2.0.0", DateTime.UtcNow, [" "], null),
-            new VersionChangelog("2.0.1", DateTime.UtcNow, ["- Fixed a typo"], null)
-        ]);
+        var request = Request("1.5.0", "2.0.1", Version(version, notes), Version("v2.0.0", "- Faster startup"));
 
         var result = await _generator.GenerateAsync(request, CancellationToken.None);
 
-        await Assert.That(result.Severity).IsEqualTo(Severity.High)
-            .Because("nobody could check 2.0.0 for breaking changes");
+        await Assert.That(result.Severity).IsEqualTo(Severity.High).Because(because);
     }
 
     [Test]
-    public async Task GenerateAsync_MajorPrereleaseWithoutNotes_ReturnsHighSeverity()
+    [Arguments("2.0.0-beta.1", "only a prerelease of 2.0.0 was read, not 2.0.0 itself")]
+    [Arguments("2.0.0.1", "a four-part version is not the first release of its major")]
+    [Arguments("2.1.0", "the major's first release is not in the report")]
+    public async Task GenerateAsync_MajorWithoutItsStableFirstRelease_ReturnsHighSeverity(string version, string because)
     {
-        var request = new ReportRequest("Test", NpmEcosystem.Key, "1.5.0", "2.0.0", [
-            new VersionChangelog("2.0.0-beta.1", DateTime.UtcNow, [], null),
-            new VersionChangelog("v2.0.0", DateTime.UtcNow, ["- Faster startup"], null)
-        ]);
+        var request = Request("1.5.0", "2.1.0", Version(version, "- Faster startup"), Version("2.1.0", "- New option"));
 
         var result = await _generator.GenerateAsync(request, CancellationToken.None);
 
-        await Assert.That(result.Severity).IsEqualTo(Severity.High)
-            .Because("breaking changes are often listed only in a major's prereleases");
+        await Assert.That(result.Severity).IsEqualTo(Severity.High).Because(because);
     }
 
     [Test]
-    public async Task GenerateAsync_MajorLineWithNoFirstReleaseInRange_ReturnsHighSeverity()
+    public async Task GenerateAsync_EveryCrossedMajorRead_ReturnsMediumSeverity()
     {
-        var request = new ReportRequest("Test", NpmEcosystem.Key, "1.5.0", "3.1.0", [
-            new VersionChangelog("2.0.0", DateTime.UtcNow, ["- Faster startup"], null),
-            new VersionChangelog("3.1.0", DateTime.UtcNow, ["- New option"], null)
-        ]);
+        var request = Request(
+            "1.5.0",
+            "3.1.0",
+            Version("2.0.0", "- Faster startup"),
+            Version("3.0.0-rc.1", "- Smaller bundle"),
+            Version("3.0.0", "- Smaller bundle"),
+            Version("3.1.0", "- New option"));
 
         var result = await _generator.GenerateAsync(request, CancellationToken.None);
 
-        await Assert.That(result.Severity).IsEqualTo(Severity.High)
-            .Because("3.0.0's notes were never read");
+        await Assert.That(result.Severity).IsEqualTo(Severity.Medium);
     }
 
     [Test]
     public async Task GenerateAsync_MajorPatchWithoutNotes_ReturnsMediumSeverity()
     {
-        var request = new ReportRequest("Test", NpmEcosystem.Key, "1.5.0", "2.0.1", [
-            new VersionChangelog("2.0.0", DateTime.UtcNow, ["- Faster startup"], null),
-            new VersionChangelog("2.0.1", DateTime.UtcNow, [], null)
-        ]);
+        var request = Request("1.5.0", "2.0.1", Version("2.0.0", "- Faster startup"), Version("2.0.1"));
 
         var result = await _generator.GenerateAsync(request, CancellationToken.None);
 
         await Assert.That(result.Severity).IsEqualTo(Severity.Medium)
             .Because("a patch release does not bring the major's breaking changes");
+    }
+
+    [Test]
+    public async Task GenerateAsync_FirstReleasePastTheTarget_IsNotRequired()
+    {
+        var request = Request("1.5.0", "2.0.0", Version("2.0.0", "- Faster startup"), Version("3.0.0"));
+
+        var result = await _generator.GenerateAsync(request, CancellationToken.None);
+
+        await Assert.That(result.Severity).IsEqualTo(Severity.Medium)
+            .Because("3.0.0 is past the upgrade's target");
+    }
+
+    [Test]
+    public async Task GenerateAsync_VersionThatDoesNotParse_IsIgnored()
+    {
+        var request = Request("1.5.0", "2.0.0", Version("nightly-2.0", ""), Version("2.0.0", "- Faster startup"));
+
+        var result = await _generator.GenerateAsync(request, CancellationToken.None);
+
+        await Assert.That(result.Severity).IsEqualTo(Severity.Medium);
     }
 
     [Test]
@@ -235,6 +253,12 @@ public sealed class RuleBasedReportGeneratorTests
         await Assert.That(result).IsNotNull();
         await Assert.That(result.Metadata.BreakingChanges).IsEmpty();
     }
+
+    private static ReportRequest Request(string fromVersion, string toVersion, params VersionChangelog[] versions) =>
+        new("Test", NpmEcosystem.Key, fromVersion, toVersion, versions);
+
+    private static VersionChangelog Version(string version, params string[] notes) =>
+        new(version, DateTime.UtcNow, notes, null);
 
     private static ReportRequest CreateRequestWithChangelog(string fromVersion, string toVersion, string changelogText)
     {
