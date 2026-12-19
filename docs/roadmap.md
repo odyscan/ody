@@ -1,7 +1,12 @@
 # Roadmap
 
-What `ody` does now, what is being built, and what is planned. There are no dates: the order follows what
-users run into. To ask for something or to weigh in, open an issue or comment on the ones linked below.
+What `ody` does now, what is being built, and what is planned.
+
+**This roadmap is a plan, not a promise.** Items may change, move or be dropped, and none has a date.
+
+You set the order. To ask for a feature, [open an issue](https://github.com/odyscan/ody/issues/new/choose).
+To move an item up, add a 👍 to its issue or comment with what you need it for. What users ask for and run
+into comes first.
 
 ## Released
 
