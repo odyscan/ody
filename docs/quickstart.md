@@ -65,8 +65,8 @@ Severity is one of:
 | Severity | Meaning |
 |---|---|
 | Critical | At least one breaking change |
-| High | A major version bump |
-| Medium | A minor version bump |
+| High | A major version bump whose notes give migration steps, or whose major release has no notes |
+| Medium | A minor version bump, or a major one whose notes show no breaking change |
 | Low | A patch bump |
 
 A security advisory raises a report to the advisory's own severity when that is worse. A report can also be

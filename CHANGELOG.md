@@ -31,6 +31,9 @@ below, so add each change under Unreleased as it lands.
 
 ### Changed
 
+- A major version bump grades Medium when its release notes were read and show no breaking change. It stays
+  High when the notes give migration steps, or when a major release (`N.0.0` or its prereleases) has no notes.
+  So existing reports may grade lower on the next scan.
 - On a terminal, `ody scan` shows its progress on one line with a spinner that rewrites itself, and erases it
   before the summary. When stderr is piped, the progress lines stay as they were.
 - `ody scan` looks up the release-note and changelog sources of every package before it checks for new

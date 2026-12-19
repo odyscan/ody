@@ -10,9 +10,9 @@ using NuGet.Versioning;
 namespace Odyssey.Reporting.Generators;
 
 /// <summary>
-/// Builds a change report from fixed rules: severity from the semver bump, changelog lines sorted into
-/// categories, and the two ends' registry metadata compared by the ecosystem's
-/// <see cref="IVersionMetadataComparer"/>. Any breaking change makes the report Critical.
+/// Builds a change report from fixed rules: changelog lines sorted into categories, the two ends' registry
+/// metadata compared by the ecosystem's <see cref="IVersionMetadataComparer"/>, and severity from the semver
+/// bump and what the notes say.
 /// </summary>
 public sealed class RuleBasedReportGenerator(
     ILogger<RuleBasedReportGenerator> logger,
@@ -42,8 +42,6 @@ public sealed class RuleBasedReportGenerator(
                 request.ToVersion,
                 request.VersionChangelogs.Count);
 
-            var severity = DetermineSemverBump(request);
-
             var classification = ChangelogClassification.Combine(
                 [.. request.VersionChangelogs.Select(c => ChangelogClassifier.ClassifyVersion(c.Notes))]);
 
@@ -51,11 +49,7 @@ public sealed class RuleBasedReportGenerator(
             string[] breakingChanges = [.. classification.BreakingChanges, .. registry.BreakingChanges];
             var newFeatures = classification.NewFeatures;
 
-            if (breakingChanges.Length > 0)
-            {
-                severity = Severity.Critical;
-            }
-
+            var severity = Graded(request, breakingChanges.Length, classification.MigrationSteps.Length);
             var summary = ChangeReportSummary.Format(request, severity, breakingChanges.Length, newFeatures.Length);
 
             var metadata = new ChangeReportMetadata(
@@ -110,6 +104,41 @@ public sealed class RuleBasedReportGenerator(
                 new VersionMetadata(request.FromVersion, request.BaselineMetadata),
                 new VersionMetadata(request.ToVersion, request.VersionChangelogs[^1].Metadata))
             : VersionMetadataComparison.None;
+
+    /// <summary>
+    /// Critical on any breaking change. A major bump is High only with migration steps or a major release
+    /// nobody could read; otherwise the bump grades it.
+    /// </summary>
+    private Severity Graded(ReportRequest request, int breakingChanges, int migrationSteps)
+    {
+        if (breakingChanges > 0)
+        {
+            return Severity.Critical;
+        }
+
+        var bump = DetermineSemverBump(request);
+        return bump == Severity.High && migrationSteps == 0 && MajorReleasesWereRead(request) ? Severity.Medium : bump;
+    }
+
+    /// <summary>
+    /// True when every new major line between the two ends has its first release (<c>N.0.0</c> and its
+    /// prereleases) in the report, and each of them has notes: only then does finding no break mean none.
+    /// </summary>
+    private static bool MajorReleasesWereRead(ReportRequest request)
+    {
+        var fromMajor = NuGetVersion.Parse(request.FromVersion).Major;
+        var toMajor = NuGetVersion.Parse(request.ToVersion).Major;
+        var firstReleases = request.VersionChangelogs
+            .Select(c => (Version: ParseOrNull(c.VersionString), c.Notes))
+            .Where(c => c.Version is { Minor: 0, Patch: 0 } && c.Version.Major > fromMajor)
+            .ToList();
+
+        return firstReleases.All(c => c.Notes.Any(note => !string.IsNullOrWhiteSpace(note)))
+            && Enumerable.Range(fromMajor + 1, toMajor - fromMajor).All(major => firstReleases.Any(c => c.Version!.Major == major));
+    }
+
+    private static NuGetVersion? ParseOrNull(string version) =>
+        NuGetVersion.TryParse(version.TrimStart('v', 'V'), out var parsed) ? parsed : null;
 
     private Severity DetermineSemverBump(ReportRequest request)
     {
