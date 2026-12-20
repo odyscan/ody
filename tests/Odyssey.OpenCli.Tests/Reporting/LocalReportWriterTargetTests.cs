@@ -33,13 +33,28 @@ public sealed class LocalReportWriterTargetTests : IDisposable
     }
 
     [Test]
-    public async Task WriteReportsAsync_PrereleaseBelowTheNewestStable_KeepsItForItsNotes()
+    public async Task WriteReportsAsync_PrereleaseBelowTheNewestStableFromAStableVersion_LeavesItOut()
     {
         await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
         var entry = await _fixture.SeedAsync("nuget", "Polly", "1.9.0", "src/App.csproj");
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
 
         await writer.WriteReportsAsync(NewVersions(entry.Id, "1.9.0", "2.0.0-rc.1", "2.0.0"), CancellationToken.None);
+
+        var row = (await _fixture.RowsAsync(entry.Id)).Single();
+        await Assert.That(row.ToVersion).IsEqualTo("2.0.0");
+        await Assert.That(row.ToMarkdown()).DoesNotContain("2.0.0-rc.1");
+    }
+
+    [Test]
+    public async Task WriteReportsAsync_PrereleaseBelowTheNewestStableFromAPrerelease_KeepsItForItsNotes()
+    {
+        await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
+        var entry = await _fixture.SeedAsync("nuget", "Polly", "2.0.0-beta.1", "src/App.csproj");
+        var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
+
+        await writer.WriteReportsAsync(
+            NewVersions(entry.Id, "2.0.0-beta.1", "2.0.0-rc.1", "2.0.0"), CancellationToken.None);
 
         var row = (await _fixture.RowsAsync(entry.Id)).Single();
         await Assert.That(row.ToVersion).IsEqualTo("2.0.0");
@@ -59,7 +74,7 @@ public sealed class LocalReportWriterTargetTests : IDisposable
         var row = (await _fixture.RowsAsync(entry.Id)).Single();
         await Assert.That(row.ToVersion).IsEqualTo("5.0.0");
         var markdown = row.ToMarkdown();
-        await Assert.That(markdown).Contains("### 5.0.0-rc.1");
+        await Assert.That(markdown).DoesNotContain("5.0.0-rc.1");
         await Assert.That(markdown).Contains("### 4.22.1");
     }
 
