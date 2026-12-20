@@ -9,16 +9,10 @@ namespace Odyssey.Orchestration.Scanning;
 /// Reads the GitHub changelog file that registry notes link to. Read anonymously, and not a source: a
 /// failure is logged and charged to no one.
 /// </summary>
-/// <remarks>One per scan. Versions are read one at a time, so the failure count needs no lock.</remarks>
+/// <remarks>One per scan.</remarks>
 internal sealed class LinkedChangelogReader(IVersionEnricher? enricher, ILogger logger)
 {
-    /// <summary>
-    /// Failed versions after which linked changelogs are skipped for the rest of the scan, so a GitHub
-    /// outage stops costing a request per version.
-    /// </summary>
-    private const int MaxFailedVersions = 2;
-
-    private int _failedVersions;
+    private readonly FailedVersionLimit _failures = new("linked changelogs", logger);
 
     /// <summary>
     /// <paramref name="notes"/> with the linked changelog's section ahead of the rest, so it wins a tie,
@@ -27,7 +21,7 @@ internal sealed class LinkedChangelogReader(IVersionEnricher? enricher, ILogger 
     public async Task<List<VersionEnrichment>> AddToAsync(
         List<VersionEnrichment> notes, string versionString, CancellationToken cancellationToken)
     {
-        if (enricher is null || _failedVersions >= MaxFailedVersions)
+        if (enricher is null || _failures.IsReached)
             return notes;
 
         var link = string.Empty;
@@ -48,17 +42,7 @@ internal sealed class LinkedChangelogReader(IVersionEnricher? enricher, ILogger 
         }
         catch (Exception ex) when (ex.IsFailureNotCancellation(cancellationToken))
         {
-            if (++_failedVersions >= MaxFailedVersions)
-            {
-                logger.LogWarning(ex,
-                    "The linked changelog {Url} could not be read for {Version}; skipping linked changelogs for the rest of this scan.",
-                    link, versionString);
-            }
-            else
-            {
-                logger.LogWarning(ex, "The linked changelog {Url} could not be read for {Version}.", link, versionString);
-            }
-
+            _failures.Record(ex, $"The linked changelog {link}", versionString);
             return notes;
         }
     }

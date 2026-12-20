@@ -3,7 +3,6 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Scanner;
-using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.Abstractions.Versioning;
 using Odyssey.Orchestration.Scanning.Models;
 
@@ -37,13 +36,6 @@ internal sealed class EnrichmentRun(
         ILogger logger)
     {
         var changelogEnricher = sourceFactory.GetEnricher(ScanSourceType.Changelog);
-        List<(SourceDescriptor, IPackageChangelogLocator)> packageLocators =
-        [
-            .. detectorSources
-                .Select(source => (Descriptor: source.ToEnricherDescriptor() with { Credential = AuthCredential.None }, Locator: sourceFactory.GetPackageChangelogLocator(source.Type)))
-                .Where(l => l.Locator is not null)
-                .Select(l => (l.Descriptor, l.Locator!)),
-        ];
 
         List<EnricherBinding> enrichers =
         [
@@ -57,8 +49,25 @@ internal sealed class EnrichmentRun(
             enrichers,
             new SourceBudget(clock, logger),
             new LinkedChangelogReader(changelogEnricher, logger),
-            new PackageChangelogReader(packageLocators, changelogEnricher, logger),
+            new PackageChangelogReader(PackageLocators(sourceFactory, detectorSources), changelogEnricher, logger),
             logger);
+    }
+
+    /// <summary>
+    /// The locators for the packages of <paramref name="detectorSources"/> read without a credential. One read with a
+    /// credential may be private, even on a public registry, so its name is never sent elsewhere.
+    /// </summary>
+    private static List<(SourceDescriptor, IPackageChangelogLocator)> PackageLocators(
+        VersionSourceFactory sourceFactory, IReadOnlyList<ConfiguredSource> detectorSources)
+    {
+        var locators = new List<(SourceDescriptor, IPackageChangelogLocator)>();
+        foreach (var source in detectorSources.Where(s => s.Credential.IsAnonymous))
+        {
+            if (sourceFactory.GetPackageChangelogLocator(source.Type) is { } locator)
+                locators.Add((source.ToEnricherDescriptor(), locator));
+        }
+
+        return locators;
     }
 
     /// <summary>
@@ -162,7 +171,8 @@ internal sealed class EnrichmentRun(
     ];
 
     /// <summary>
-    /// Asks every enricher about one version, then reads the changelog file their registry notes link to.
+    /// Asks every enricher about one version, then reads the changelog file their registry notes link to, then,
+    /// with no changelog section yet, the changelog the package ships.
     /// </summary>
     /// <returns>What each enricher answered, and the notes the version ends up with.</returns>
     private async Task<(List<SourceAnswer> Answers, List<VersionEnrichment> Notes)> AnswerAsync(

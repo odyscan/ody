@@ -95,11 +95,51 @@ public sealed class IntegrationScannerServicePackageChangelogTests
         await Assert.That(logger.Warnings.Any(w => w.Contains("rest of this scan"))).IsTrue();
     }
 
+    [Test]
+    public async Task ScanAsync_PackageReadWithACredential_IsNotLookedUp()
+    {
+        var result = await Scan(registryCredential: new AuthCredential("t", CredentialScheme.BearerToken));
+
+        await Assert.That(result.Versions.Single().Enrichments).IsEmpty();
+        await Assert.That(_locator.ReceivedCalls()).IsEmpty()
+            .Because("a private scoped package lives on registry.npmjs.org too, and its name must not reach jsDelivr");
+    }
+
+    [Test]
+    public async Task ScanAsync_WhenThePackageFileHasNoSection_TriesTheNextRegistrySource()
+    {
+        const string otherFile = "https://cdn.jsdelivr.net/npm/rxjs-compat@7.8.2/CHANGELOG.md";
+        var otherSection = new VersionEnrichment(ScanSourceType.Changelog, "- From rxjs-compat", otherFile, EnrichmentKind.ChangelogSection);
+        _locator.FindAsync(Arg.Is<SourceDescriptor>(d => d.PackageId == "rxjs-compat"), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(otherFile);
+        _changelog.EnrichVersionAsync(Arg.Is<SourceDescriptor>(d => d.Url == PackageFile), "7.8.2", Arg.Any<DateTime?>(), Arg.Any<CancellationToken>())
+            .Returns((VersionEnrichment?)null);
+        _changelog.EnrichVersionAsync(Arg.Is<SourceDescriptor>(d => d.Url == otherFile), "7.8.2", Arg.Any<DateTime?>(), Arg.Any<CancellationToken>())
+            .Returns(otherSection);
+
+        var result = await Scan(otherPackage: "rxjs-compat");
+
+        await Assert.That(result.Versions.Single().Enrichments).IsEquivalentTo([otherSection]);
+    }
+
+    [Test]
+    public async Task ScanAsync_WhenManyVersionsShipNoChangelog_StopsLookingAtTheLimit()
+    {
+        _locator.FindAsync(Arg.Any<SourceDescriptor>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((string?)null);
+        string[] versions = [.. Enumerable.Range(0, PackageChangelogReader.MaxLookupsWithoutChangelog + 5).Select(i => $"1.0.{i}")];
+
+        await Scan(versions: versions);
+
+        await _locator.ReceivedWithAnyArgs(PackageChangelogReader.MaxLookupsWithoutChangelog).FindAsync(default!, default!, default);
+    }
+
     private Task<ScanResult> Scan(
         CapturingLogger<IntegrationScannerService>? logger = null,
         string[]? versions = null,
         string[]? awaitingNotes = null,
-        bool withRepositoryChangelog = false)
+        bool withRepositoryChangelog = false,
+        AuthCredential? registryCredential = null,
+        string? otherPackage = null)
     {
         var detector = Substitute.For<IVersionDetector>();
         detector.DetectVersionsAsync(Arg.Any<SourceDescriptor>(), Arg.Any<ScanContext>(), Arg.Any<CancellationToken>())
@@ -109,7 +149,9 @@ public sealed class IntegrationScannerServicePackageChangelogTests
         _registrations.AddDetector(NpmEcosystem.Key, detector);
 
         List<ConfiguredSource> sources =
-            [new(ScanSourceType.Npm, Registry, "rxjs", Ecosystem: NpmEcosystem.Key) { Credential = AuthCredential.None }];
+            [new(ScanSourceType.Npm, Registry, "rxjs", Ecosystem: NpmEcosystem.Key) { Credential = registryCredential ?? AuthCredential.None }];
+        if (otherPackage is not null)
+            sources.Add(new ConfiguredSource(ScanSourceType.Npm, Registry, otherPackage, Ecosystem: NpmEcosystem.Key) { Credential = AuthCredential.None });
         if (withRepositoryChangelog)
             sources.Add(new ConfiguredSource(ScanSourceType.Changelog, "https://github.com/o/r") { Credential = AuthCredential.None });
 

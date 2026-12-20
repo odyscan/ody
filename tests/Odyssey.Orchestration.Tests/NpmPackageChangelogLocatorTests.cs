@@ -1,5 +1,7 @@
 using System.Net;
+using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.Abstractions.Scanner;
+using Odyssey.Abstractions.Security;
 using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.Tests.Common;
 
@@ -60,9 +62,63 @@ public sealed class NpmPackageChangelogLocatorTests
     }
 
     [Test]
-    public async Task FindAsync_ListingFails_Throws()
+    public async Task FindAsync_ChangelogNameInAnotherCase_GivesTheFileAsListed()
     {
-        _handler.AddResponse(Listing, HttpStatusCode.InternalServerError, string.Empty);
+        _handler.AddResponse(Listing, FilesJson("/ChangeLog.md"));
+
+        var url = await Find("rxjs", "7.8.2");
+
+        await Assert.That(url).IsEqualTo("https://cdn.jsdelivr.net/npm/rxjs@7.8.2/ChangeLog.md");
+    }
+
+    [Test]
+    public async Task FindAsync_ListingWithEntriesOfAnotherShape_SkipsThem()
+    {
+        _handler.AddResponse(Listing, """{"files":[{"name":5},{"size":1},"x",{"name":"/CHANGELOG.md"}]}""");
+
+        var url = await Find("rxjs", "7.8.2");
+
+        await Assert.That(url).IsEqualTo("https://cdn.jsdelivr.net/npm/rxjs@7.8.2/CHANGELOG.md");
+    }
+
+    [Test]
+    [Arguments("""{"files":"x"}""")]
+    [Arguments("""[]""")]
+    public async Task FindAsync_ListingWithNoFileList_FindsNone(string listing)
+    {
+        _handler.AddResponse(Listing, listing);
+
+        await Assert.That(await Find("rxjs", "7.8.2")).IsNull();
+    }
+
+    [Test]
+    public async Task FindAsync_ListingOverTheSizeLimit_FindsNone()
+    {
+        _handler.AddResponse(Listing, new string(' ', NpmPackageChangelogLocator.MaxListingBytes + 1));
+        var bounded = new BoundedResponseHandler(NullLogger<BoundedResponseHandler>.Instance, int.MaxValue) { InnerHandler = _handler };
+
+        var url = await Find("rxjs", "7.8.2", handler: bounded);
+
+        await Assert.That(url).IsNull();
+    }
+
+    [Test]
+    [Arguments(HttpStatusCode.Forbidden)]
+    [Arguments(HttpStatusCode.Gone)]
+    public async Task FindAsync_PackageJsDelivrWillNotServe_FindsNone(HttpStatusCode status)
+    {
+        _handler.AddResponse(Listing, status, string.Empty);
+
+        await Assert.That(await Find("rxjs", "7.8.2")).IsNull()
+            .Because("jsDelivr refuses packages over its size limit, and that is no outage");
+    }
+
+    [Test]
+    [Arguments(HttpStatusCode.InternalServerError)]
+    [Arguments(HttpStatusCode.TooManyRequests)]
+    public async Task FindAsync_ListingFails_Throws(HttpStatusCode status)
+    {
+        _handler.AddResponse(Listing, status, string.Empty);
 
         await Assert.That(() => Find("rxjs", "7.8.2")).Throws<HttpRequestException>();
     }
@@ -88,8 +144,9 @@ public sealed class NpmPackageChangelogLocatorTests
         await Assert.That(_handler.SentRequests).IsEmpty();
     }
 
-    private Task<string?> Find(string name, string version, string registry = "https://registry.npmjs.org/") =>
-        new NpmPackageChangelogLocator(new SingleClientHttpClientFactory(new HttpClient(_handler)))
+    private Task<string?> Find(
+        string name, string version, string registry = "https://registry.npmjs.org/", HttpMessageHandler? handler = null) =>
+        new NpmPackageChangelogLocator(new SingleClientHttpClientFactory(new HttpClient(handler ?? _handler)))
             .FindAsync(new SourceDescriptor(ScanSourceType.Npm, registry, AuthCredential.None, name), version, CancellationToken.None);
 
     private static string FilesJson(params string[] names) =>

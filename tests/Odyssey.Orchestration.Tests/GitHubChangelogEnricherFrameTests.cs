@@ -48,7 +48,7 @@ public sealed class GitHubChangelogEnricherFrameTests
         await Assert.That(span.StatusDescription).IsEqualTo(transient!.Message);
         await Assert.That(span.GetTagItem("enrichment.miss")).IsNull();
         await Assert.That(logger.Debugs).Contains(
-            $"Changelog lookup for owner/repo version {version} was rate-limited or hit a temporary error");
+            $"Changelog lookup for {RepoUrl} version {version} was rate-limited or hit a temporary error");
     }
 
     [Test]

@@ -122,7 +122,7 @@ internal sealed class NpmSearchClient(
 
     private static string? BuildNpmUrl(string registryUrl, string packageId)
     {
-        if (!registryUrl.TrimEnd('/').Equals(NpmEcosystem.DefaultRegistryUrl, StringComparison.OrdinalIgnoreCase))
+        if (!NpmEcosystem.IsPublicRegistry(registryUrl))
             return null;
 
         if (!packageId.TryToUrlPath(out var path))
