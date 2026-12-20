@@ -77,7 +77,7 @@ internal sealed partial class EnrichmentSourceProber(
         {
             throw new TransientHttpRequestException(
                 $"{failures.Count} of {probeTasks.Count} enrichment source probes got no answer.",
-                failures.OfType<HostRateLimitedException>().FirstOrDefault() ?? failures[0]);
+                RateLimitsOrFirst(failures));
         }
 
         return probeTasks
@@ -110,6 +110,20 @@ internal sealed partial class EnrichmentSourceProber(
         }
 
         return (gitHubRepos, pageUrls);
+    }
+
+    /// <summary>Every host that rate-limited a probe, so the caller can name each; otherwise the first failure.</summary>
+    private static Exception RateLimitsOrFirst(List<Exception> failures)
+    {
+        var limits = failures.OfType<HostRateLimitedException>()
+            .DistinctBy(f => f.Host, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        return limits switch
+        {
+            [] => failures[0],
+            [var only] => only,
+            _ => new AggregateException(limits),
+        };
     }
 
     private static bool IsTransient(Exception ex, CancellationToken callerToken) =>

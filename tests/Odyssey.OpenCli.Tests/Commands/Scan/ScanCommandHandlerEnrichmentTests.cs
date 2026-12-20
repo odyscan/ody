@@ -227,8 +227,27 @@ public sealed class ScanCommandHandlerEnrichmentTests : IDisposable
 
         const string line = "ody scan: raw.githubusercontent.com rate-limited the changelog source lookups";
         await Assert.That(stderr.Split(line).Length - 1).IsEqualTo(1);
+        await Assert.That(stderr).DoesNotContain("could not look up")
+            .Because("held back by a rate limit is not a failed lookup");
         var integrations = await _localStore.ListIntegrationsAsync(CancellationToken.None);
         await Assert.That(integrations.All(i => i.EnrichmentSourcesDiscoveredAt is null)).IsTrue();
+    }
+
+    [Test]
+    public async Task Run_TwoHostsRateLimitOneLookup_NamesBoth()
+    {
+        await _localStore.InitializeAsync(CancellationToken.None);
+        await SeedAsync("nuget", "Polly", "8.4.0");
+        _enrichmentDiscoverer.Hint = new EnrichmentHint([new UrlCandidate("https://github.com/owner/repo", UrlKind.Repository)]);
+        _enrichmentProber.Throw = new TransientHttpRequestException(
+            "2 of 3 enrichment source probes got no answer.",
+            new AggregateException(
+                new HostRateLimitedException("raw.githubusercontent.com"), new HostRateLimitedException("project.test")));
+
+        var (_, _, stderr) = await InvokeAsync(OutputFormat.Text);
+
+        await Assert.That(stderr).Contains("ody scan: project.test rate-limited the changelog source lookups");
+        await Assert.That(stderr).Contains("ody scan: raw.githubusercontent.com rate-limited the changelog source lookups");
     }
 
     [Test]

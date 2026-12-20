@@ -1,6 +1,8 @@
+using System.Net;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Odyssey.Abstractions.Scanner;
 using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.Tests.Common;
 using Odyssey.Orchestration.Scanning.Probers;
@@ -50,6 +52,19 @@ public sealed class EnrichmentProberWiringTests
         using var provider = BuildProvider();
 
         await Assert.That(ResolvePrimaryHandler(provider).UseCookies).IsFalse();
+    }
+
+    /// <summary>The client factory rotates handlers, so each one must read the hosts the process parked.</summary>
+    [Test]
+    public async Task AddEnrichmentProber_Client_SkipsAHostTheProcessParked()
+    {
+        using var provider = BuildProvider();
+        provider.GetRequiredService<RateLimitedHosts>().Limit(
+            "raw.githubusercontent.com", new HttpResponseMessage(HttpStatusCode.TooManyRequests));
+        using var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient(ClientName);
+
+        await Assert.That(async () => await client.GetAsync("https://raw.githubusercontent.com/owner/repo/HEAD/CHANGELOG.md"))
+            .Throws<HostRateLimitedException>();
     }
 
     [Test]

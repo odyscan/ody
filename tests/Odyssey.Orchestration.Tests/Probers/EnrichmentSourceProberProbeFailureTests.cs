@@ -42,6 +42,40 @@ public sealed class EnrichmentSourceProberProbeFailureTests
     }
 
     [Test]
+    public async Task ProbeAsync_ANetworkErrorBeforeARateLimit_GivesTheRateLimitAsTheReason()
+    {
+        var mock = new MockHttpMessageHandler();
+        mock.When("https://raw.githubusercontent.com/*").Throw(new HttpRequestException("network down"));
+        mock.When("https://project.test/*").Throw(new HostRateLimitedException("project.test"));
+        mock.Fallback.Respond(HttpStatusCode.NotFound);
+        var prober = CreateProber(mock, isPublicUrl: (_, _) => Task.FromResult(true));
+
+        var thrown = await Assert.That(async () => await prober.ProbeAsync(
+                Hint(Repo(GitHubProjectUrl), Page("https://project.test/")), CancellationToken.None))
+            .Throws<TransientHttpRequestException>();
+
+        await Assert.That((thrown!.InnerException as HostRateLimitedException)?.Host).IsEqualTo("project.test");
+    }
+
+    [Test]
+    public async Task ProbeAsync_TwoHostsRateLimit_GivesBoth()
+    {
+        var mock = new MockHttpMessageHandler();
+        mock.When("https://raw.githubusercontent.com/*").Throw(new HostRateLimitedException("raw.githubusercontent.com"));
+        mock.When("https://project.test/*").Throw(new HostRateLimitedException("project.test"));
+        mock.Fallback.Respond(HttpStatusCode.NotFound);
+        var prober = CreateProber(mock, isPublicUrl: (_, _) => Task.FromResult(true));
+
+        var thrown = await Assert.That(async () => await prober.ProbeAsync(
+                Hint(Repo(GitHubProjectUrl), Page("https://project.test/")), CancellationToken.None))
+            .Throws<TransientHttpRequestException>();
+
+        var hosts = (thrown!.InnerException as AggregateException)?.InnerExceptions
+            .OfType<HostRateLimitedException>().Select(e => e.Host).Order(StringComparer.Ordinal);
+        await Assert.That(hosts).IsEquivalentTo(["project.test", "raw.githubusercontent.com"]);
+    }
+
+    [Test]
     public async Task ProbeAsync_ChangelogFoundDespiteAnEarlierFailedFilename_ReturnsIt()
     {
         var mock = new MockHttpMessageHandler();
