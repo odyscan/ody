@@ -24,7 +24,10 @@ internal static class EnrichmentProberServiceCollectionExtensions
                 client.DefaultRequestHeaders.Add("User-Agent", "Odyssey-EnrichmentProber");
                 client.Timeout = TimeSpan.FromSeconds(10);
             })
-            .AddCredentialSafeRedirects(HostNamedBy.Feed);
+            .AddCredentialSafeRedirects(HostNamedBy.Feed)
+            .AddHttpMessageHandler(sp => new RateLimitedHostHandler(sp.GetRequiredService<RateLimitedHosts>()));
+
+            services.TryAddSingleton(sp => new RateLimitedHosts(sp.GetService<TimeProvider>() ?? TimeProvider.System));
 
             services.AddPublicAddressGuard();
 

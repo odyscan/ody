@@ -76,7 +76,8 @@ internal sealed partial class EnrichmentSourceProber(
         if (failures.Count > 0)
         {
             throw new TransientHttpRequestException(
-                $"{failures.Count} of {probeTasks.Count} enrichment source probes got no answer.", failures[0]);
+                $"{failures.Count} of {probeTasks.Count} enrichment source probes got no answer.",
+                failures.OfType<HostRateLimitedException>().FirstOrDefault() ?? failures[0]);
         }
 
         return probeTasks
