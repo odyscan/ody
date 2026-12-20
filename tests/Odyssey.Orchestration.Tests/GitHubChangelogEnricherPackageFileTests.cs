@@ -20,6 +20,19 @@ public sealed class GitHubChangelogEnricherPackageFileTests
     }
 
     [Test]
+    public async Task EnrichVersionAsync_PackageFile_IsNotCached()
+    {
+        var (enricher, handler) = CreateEnricher();
+        handler.AddResponse(PackageFile, BuildChangelog("7.8.2", "- Package change"));
+
+        await enricher.EnrichVersionAsync(MakeSource(url: PackageFile), "7.8.2", null, CancellationToken.None);
+        await enricher.EnrichVersionAsync(MakeSource(url: PackageFile), "7.8.2", null, CancellationToken.None);
+
+        await Assert.That(handler.SentRequests).Count().IsEqualTo(2)
+            .Because("each version's file is read once, so caching it only pushes out repository changelogs");
+    }
+
+    [Test]
     [Arguments("https://cdn.jsdelivr.net/gh/owner/repo/CHANGELOG.md")]
     [Arguments("https://example.com/npm/rxjs@7.8.2/CHANGELOG.md")]
     public async Task EnrichVersionAsync_OtherHostOrRoute_ReadsNothing(string url)

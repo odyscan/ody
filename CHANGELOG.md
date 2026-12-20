@@ -30,7 +30,7 @@ below, so add each change under Unreleased as it lands.
   ecosystem.
 - `scan` reads the changelog an npm package ships, through jsDelivr, for a version no other source has a
   changelog section or release for. `rxjs` 7.x now has notes, though its repository keeps no changelog on its
-  default branch. Only packages from the public npm registry are looked up.
+  default branch. Only packages from the public npm registry, read without a token, are looked up.
 
 ### Changed
 

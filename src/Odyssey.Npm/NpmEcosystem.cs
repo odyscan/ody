@@ -10,6 +10,10 @@ public sealed class NpmEcosystem : IEcosystem
     /// <summary>The public npm registry, where a package goes when no <c>.npmrc</c> routes it elsewhere.</summary>
     public const string DefaultRegistryUrl = "https://registry.npmjs.org";
 
+    /// <summary>Whether <paramref name="registryUrl"/> is <see cref="DefaultRegistryUrl"/>, with or without a trailing slash.</summary>
+    public static bool IsPublicRegistry(string registryUrl) =>
+        registryUrl.TrimEnd('/').Equals(DefaultRegistryUrl, StringComparison.OrdinalIgnoreCase);
+
     string IEcosystemKeyed.Ecosystem => Key;
 
     public string OsvName => "npm";

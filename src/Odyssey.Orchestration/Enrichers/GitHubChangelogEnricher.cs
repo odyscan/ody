@@ -70,13 +70,8 @@ internal sealed partial class GitHubChangelogEnricher(
         if (!EnrichableSourceTypes.Contains(source.Type))
             return null;
 
-        string owner, repoName, fileUrl;
-        var credential = source.Credential;
-        if (GitHubRepo.Parse(source.Url) is (var gitHubOwner, var gitHubRepo))
-            (owner, repoName, fileUrl) = (gitHubOwner, gitHubRepo, NamedFileUrl(source.Url));
-        else if (IsPackageFile(source.Url))
-            (owner, repoName, fileUrl, credential) = (string.Empty, string.Empty, source.Url, AuthCredential.None);
-        else
+        var repository = GitHubRepo.Parse(source.Url);
+        if (repository is null && !IsPackageFile(source.Url))
             return null;
 
         var normalizedVersion = version.TrimVersionPrefix();
@@ -87,7 +82,9 @@ internal sealed partial class GitHubChangelogEnricher(
 
         try
         {
-            var changelog = await GetChangelogAsync(owner, repoName, fileUrl, credential, cancellationToken);
+            var changelog = repository is (var owner, var repoName)
+                ? await GetChangelogAsync(owner, repoName, NamedFileUrl(source.Url), source.Credential, cancellationToken)
+                : await GetPackageFileAsync(source.Url, cancellationToken);
             if (changelog is null)
             {
                 activity?.SetTag(EnrichmentEnding.SpanTagName, EnrichmentEnding.NoSource.SpanTag);
@@ -113,7 +110,7 @@ internal sealed partial class GitHubChangelogEnricher(
         catch (TransientHttpRequestException ex)
         {
             activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
-            logger.LogDebug(ex, "Changelog lookup for {Owner}/{Repo} version {Version} was rate-limited or hit a temporary error", owner, repoName, version);
+            logger.LogDebug(ex, "Changelog lookup for {Url} version {Version} was rate-limited or hit a temporary error", source.SafeUrl, version);
             throw;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -165,6 +162,16 @@ internal sealed partial class GitHubChangelogEnricher(
                 return (parsed, parsed is null || IsCacheable(parsed));
             },
             cancellationToken);
+    }
+
+    /// <summary>
+    /// The changelog a published package ships, read anonymously. Not cached: each version's file is read once, and
+    /// would push out repository changelogs that many versions share.
+    /// </summary>
+    private async Task<Changelog?> GetPackageFileAsync(string url, CancellationToken cancellationToken)
+    {
+        var (hit, _) = await TryFetchFileAsync(url, AuthCredential.None, cancellationToken);
+        return hit is { } found ? Parse(found.Url, found.Content) : null;
     }
 
     /// <summary>
