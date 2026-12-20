@@ -179,6 +179,18 @@ public sealed class RuleBasedReportGeneratorTests
     }
 
     [Test]
+    [Timeout(5_000)]
+    public async Task GenerateAsync_HugeMajorJump_StopsAtTheFirstUnreleasedMajor(CancellationToken cancellationToken)
+    {
+        var request = Request("1.0.0", "2000000000.0.0", Version("2000000000.0.0", "- Faster startup"));
+
+        var result = await _generator.GenerateAsync(request, cancellationToken);
+
+        await Assert.That(result.Severity).IsEqualTo(Severity.High)
+            .Because("a registry may publish any version number, so the crossed majors are not built up front");
+    }
+
+    [Test]
     public async Task GenerateAsync_MajorPatchWithoutNotes_ReturnsMediumSeverity()
     {
         var request = Request("1.5.0", "2.0.1", Version("2.0.0", "- Faster startup"), Version("2.0.1"));
