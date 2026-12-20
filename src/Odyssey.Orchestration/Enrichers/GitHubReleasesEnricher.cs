@@ -31,10 +31,10 @@ internal sealed partial class GitHubReleasesEnricher(
     internal static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(10);
 
     /// <summary>
-    /// The most release lists held at once. Repository URLs come from untrusted input, so the cache needs a
-    /// cap; an entry is a whole page of releases with their bodies.
+    /// The most release pages held at once. Repository URLs come from untrusted input, so the cache needs a cap;
+    /// an entry is a page of releases with their bodies, and a full cache is cleared, so it fits many first pages.
     /// </summary>
-    internal const int MaxCacheEntries = 64;
+    internal const int MaxCacheEntries = 256;
 
     /// <summary>
     /// Keyed by credential too: a private repository answers differently per token, so one caller must not
@@ -72,13 +72,9 @@ internal sealed partial class GitHubReleasesEnricher(
             var mayBeBeyondPage = releases.HasMore && releases.TagsVersions && MayBeOlderThanPage(releases, releasedAt);
             if (release is null && mayBeBeyondPage)
             {
-                var (onOlderPage, concluded) = await FindOnOlderPagesAsync(
-                    new GitHubRepo(owner, repoName), source.Credential, normalizedVersion, packageNames, releasedAt, bare is not null,
-                    cancellationToken);
-                release = concluded ? onOlderPage : await TryFetchTagAsync(
-                    owner, repoName,
-                    LookupTags(normalizedVersion, LearnedPrefix(releases, packageNames), bare, BareConvention(releases)),
-                    source.Credential, cancellationToken);
+                release = await FindBeyondFirstPageAsync(
+                    new GitHubRepo(owner, repoName), source.Credential, releases,
+                    new VersionToFind(normalizedVersion, packageNames, releasedAt, bare), cancellationToken);
             }
 
             release ??= bare

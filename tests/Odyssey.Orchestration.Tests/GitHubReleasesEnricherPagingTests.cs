@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using static Odyssey.Orchestration.Enrichers.Tests.GitHubReleasesEnricherSetup;
 
@@ -85,11 +86,87 @@ public sealed class GitHubReleasesEnricherPagingTests
         await Assert.That(handler.SentRequests.Select(r => r.RequestUri!.Query)).DoesNotContain("?page=3&per_page=100");
     }
 
+    /// <summary>A sibling's bare tag on a newer page must not beat the package's own prefixed tag further back.</summary>
+    [Test]
+    public async Task EnrichVersionAsync_SiblingBareTagBeforeThePackagesOwnTag_TakesTheOwnTag()
+    {
+        var (enricher, handler) = CreateEnricher();
+        handler.AddResponse(ListUrl, FullPageFrom(PublishedAt, tag: i => $"pkg-v9.{i}.0"));
+        handler.AddResponse(PageTwoUrl, FullPageFrom(OldRelease.AddDays(120), tag: i => i == 0 ? "v1.3.1" : $"other-v8.{i}.0"));
+        handler.AddResponse(PageThreeUrl, OlderPage(("pkg-v1.3.1", OldRelease)));
+
+        var result = await enricher.EnrichVersionAsync(
+            MakeSource(packageId: "pkg"), "1.3.1", OldRelease, CancellationToken.None);
+
+        await Assert.That(result?.Text).IsEqualTo("Notes for pkg-v1.3.1");
+    }
+
+    /// <summary>With a bare tag on page 1 and no prefix to prefer, no older page can change the answer.</summary>
+    [Test]
+    public async Task EnrichVersionAsync_BareTagOnTheFirstPageAndNoPrefix_ReadsNoOlderPage()
+    {
+        var (enricher, handler) = CreateEnricher();
+        handler.AddResponse(ListUrl, FullPageFrom(PublishedAt, tag: i => i == 99 ? "v1.3.1" : $"v9.{i}.0"));
+
+        var result = await enricher.EnrichVersionAsync(MakeSource(), "1.3.1", OldRelease, CancellationToken.None);
+
+        await Assert.That(result?.Text).IsEqualTo("Notes for v1.3.1");
+        await Assert.That(handler.SentRequests.Count).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task EnrichVersionAsync_TenFullPagesWithoutTheVersion_LooksTheTagUpInsteadOfAnEleventh()
+    {
+        var (enricher, handler) = CreateEnricher();
+        handler.AddResponse(ListUrl, NewestFullPage());
+        for (var page = 2; page <= 10; page++)
+            handler.AddResponse($"releases?page={page}&per_page=100", FullPageFrom(PublishedAt.AddDays(-100 * page), major: 20 + page));
+        handler.AddResponse("releases/tags/v1.3.1", JsonSerializer.Serialize(MakeRelease("v1.3.1", body: "From the tag")));
+
+        var result = await enricher.EnrichVersionAsync(MakeSource(), "1.3.1", OldRelease.AddYears(-10), CancellationToken.None);
+
+        await Assert.That(result?.Text).IsEqualTo("From the tag");
+        await Assert.That(handler.SentRequests.Select(r => r.RequestUri!.Query)).DoesNotContain("?page=11&per_page=100");
+    }
+
+    [Test]
+    [Arguments(HttpStatusCode.NotFound)]
+    [Arguments(HttpStatusCode.ServiceUnavailable)]
+    public async Task EnrichVersionAsync_SecondPageFails_LooksTheTagUp(HttpStatusCode status)
+    {
+        var (enricher, handler) = CreateEnricher();
+        handler.AddResponse(ListUrl, NewestFullPage());
+        handler.AddResponse(PageTwoUrl, status, "");
+        handler.AddResponse("releases/tags/v1.3.1", JsonSerializer.Serialize(MakeRelease("v1.3.1", body: "From the tag")));
+
+        var result = await enricher.EnrichVersionAsync(MakeSource(), "1.3.1", OldRelease, CancellationToken.None);
+
+        await Assert.That(result?.Text).IsEqualTo("From the tag");
+    }
+
+    [Test]
+    public async Task EnrichVersionAsync_UndatedVersion_LooksTheTagUpWithoutReadingPages()
+    {
+        var (enricher, handler) = CreateEnricher();
+        handler.AddResponse(ListUrl, NewestFullPage());
+        handler.AddResponse(PageTwoUrl, OlderPage(("v1.3.1", OldRelease)));
+        handler.AddResponse("releases/tags/v1.3.1", JsonSerializer.Serialize(MakeRelease("v1.3.1", body: "From the tag")));
+
+        var result = await enricher.EnrichVersionAsync(MakeSource(), "1.3.1", null, CancellationToken.None);
+
+        await Assert.That(result?.Text).IsEqualTo("From the tag");
+        await Assert.That(handler.SentRequests.Select(r => r.RequestUri!.Query)).DoesNotContain("?page=2&per_page=100");
+    }
+
     /// <summary>A full page of 9.x releases, newest first, a day apart from <see cref="PublishedAt"/> back.</summary>
     private static string NewestFullPage() => FullPageFrom(PublishedAt, major: 9);
 
     private static string FullPageFrom(DateTime newest, int major) =>
-        MakeDatedReleaseListJson([.. Enumerable.Range(0, 100).Select(i => ($"v{major}.{99 - i}.0", newest.AddDays(-i)))]);
+        FullPageFrom(newest, tag: i => $"v{major}.{99 - i}.0");
+
+    /// <summary>A full page, newest first, a day apart; <paramref name="tag"/> names the release at each position.</summary>
+    private static string FullPageFrom(DateTime newest, Func<int, string> tag) =>
+        MakeDatedReleaseListJson([.. Enumerable.Range(0, 100).Select(i => (tag(i), newest.AddDays(-i)))]);
 
     private static string OlderPage(params (string Tag, DateTime PublishedAt)[] releases) =>
         MakeDatedReleaseListJson(releases);
