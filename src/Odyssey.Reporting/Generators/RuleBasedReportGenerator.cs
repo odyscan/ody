@@ -131,24 +131,21 @@ public sealed class RuleBasedReportGenerator(
         var toLine = LineStart(NuGetVersion.Parse(request.ToVersion));
         bool IsCrossed(NuGetVersion line) => line > fromLine && line <= toLine;
 
-        var versions = request.VersionChangelogs
+        var crossed = request.VersionChangelogs
             .Select(c => (Version: ParseOrNull(c.VersionString), c.Notes))
             .Where(c => c.Version is not null)
+            .Select(c => (Version: c.Version!, Line: LineStart(c.Version!), c.Notes))
+            .Where(c => IsCrossed(c.Line))
             .ToList();
-        var crossedMajors = Enumerable.Range(fromLine.Major + 1, toLine.Major - fromLine.Major)
-            .Select(major => new NuGetVersion(major, 0, 0));
-        var crossedLines = versions.Select(c => LineStart(c.Version!))
-            .Append(toLine)
-            .Concat(crossedMajors)
-            .Where(IsCrossed)
-            .ToHashSet();
-        var firstReleases = versions
-            .Where(c => c.Version!.Version == LineStart(c.Version).Version && IsCrossed(LineStart(c.Version)))
-            .ToList();
+        var firstReleases = crossed.Where(c => c.Version.Version == c.Line.Version).ToList();
 
         var everyFirstReleaseHasNotes = firstReleases.All(c => c.Notes.Any(note => !string.IsNullOrWhiteSpace(note)));
-        var releasedLines = firstReleases.Where(c => !c.Version!.IsPrerelease).Select(c => LineStart(c.Version!)).ToHashSet();
-        return everyFirstReleaseHasNotes && crossedLines.All(releasedLines.Contains);
+        var releasedLines = firstReleases.Where(c => !c.Version.IsPrerelease).Select(c => c.Line).ToHashSet();
+        var targetLineReleased = releasedLines.Contains(toLine);
+        var everyReportedLineReleased = crossed.All(c => releasedLines.Contains(c.Line));
+        var everyMajorReleased = Enumerable.Range(fromLine.Major + 1, toLine.Major - fromLine.Major)
+            .All(major => releasedLines.Contains(new NuGetVersion(major, 0, 0)));
+        return everyFirstReleaseHasNotes && targetLineReleased && everyReportedLineReleased && everyMajorReleased;
     }
 
     /// <summary>
