@@ -1,8 +1,10 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.Abstractions.Security;
 using Odyssey.Abstractions;
+using Odyssey.Abstractions.Scanner;
 
 namespace Odyssey.Orchestration.Enrichers;
 
@@ -70,6 +72,67 @@ internal sealed partial class GitHubChangelogEnricher
 
         return (null, denied);
     }
+
+    /// <summary>
+    /// The version's section in <paramref name="changelog"/>'s file as it was at tag <c>v{version}</c> or
+    /// <c>{version}</c>, when the file on the default branch has dropped it.
+    /// </summary>
+    private async Task<VersionEnrichment?> ReadAtTagAsync(
+        Changelog changelog, string version, AuthCredential credential, CancellationToken cancellationToken)
+    {
+        if (!IsOlderThanTheFile(changelog.Lines, version))
+            return null;
+
+        foreach (var url in TagUrls(changelog.Url, version))
+        {
+            var section = await TryReadSectionAsync(url, version, credential, cancellationToken);
+            if (!string.IsNullOrEmpty(section))
+                return new VersionEnrichment(ScanSourceType.Changelog, section, url, EnrichmentKind.ChangelogSection);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The version's section in the file at <paramref name="url"/>, or null. A temporary error is a miss: the
+    /// default-branch file still serves the source's other versions.
+    /// </summary>
+    private async Task<string?> TryReadSectionAsync(
+        string url, string version, AuthCredential credential, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var (hit, denied) = await TryFetchFileAsync(url, credential, cancellationToken);
+            if (denied)
+                logger.LogDebug("Changelog {Url} at a tag answered 401/403.", url.ToCredentialSafeUrl());
+            if (hit is not { } found)
+                return null;
+
+            var atTag = Parse(found.Url, found.Content);
+            return ExtractVersionSection(atTag.Lines, atTag.Dialect, version);
+        }
+        catch (TransientHttpRequestException ex)
+        {
+            logger.LogDebug(ex, "Changelog {Url} at a tag was rate-limited or hit a temporary error.", url.ToCredentialSafeUrl());
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The default-branch file at each tag spelling. Only a file read from <c>HEAD</c>, <c>main</c> or
+    /// <c>master</c> is followed: any other branch name may hold a slash, so the path after it is not known.
+    /// </summary>
+    private static IEnumerable<string> TagUrls(string rawUrl, string version) =>
+        TagSafeRegex().IsMatch(version)
+        && Uri.TryCreate(rawUrl, UriKind.Absolute, out var uri)
+        && uri.AbsolutePath.TrimStart('/').Split('/', 4) is [var owner, var repo, var branch, var path]
+        && (branch == "HEAD" || FallbackBranches.Contains(branch, StringComparer.Ordinal))
+            ? new[] { $"v{version}", version }.Select(tag => new GitHubRepo(owner, repo).RawContentUrl($"{tag}/{path}"))
+            : [];
+
+    /// <summary>A version that is one plain path segment, since it comes from registry metadata.</summary>
+    [GeneratedRegex(@"^[0-9A-Za-z][0-9A-Za-z.+_-]*$", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex TagSafeRegex();
 
     private static IEnumerable<string> CandidateUrls(string owner, string repo)
     {

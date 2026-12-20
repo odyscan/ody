@@ -31,6 +31,8 @@ below, so add each change under Unreleased as it lands.
 - `scan` reads the changelog an npm package ships, through jsDelivr, for a version no other source has a
   changelog section or release for. `rxjs` 7.x now has notes, though its repository keeps no changelog on its
   default branch. Only packages from the public npm registry, read without a token, are looked up.
+- When a version is older than every version in a repository's changelog, `scan` reads the file at that
+  version's tag, `v1.2.3` or `1.2.3`, so a section later dropped from the default branch is still found.
 
 ### Changed
 

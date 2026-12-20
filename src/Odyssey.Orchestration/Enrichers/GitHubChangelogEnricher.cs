@@ -92,20 +92,20 @@ internal sealed partial class GitHubChangelogEnricher(
             }
 
             var section = ExtractVersionSection(changelog.Lines, changelog.Dialect, normalizedVersion);
-            if (string.IsNullOrEmpty(section))
+            var enrichment = string.IsNullOrEmpty(section)
+                ? null
+                : new VersionEnrichment(ScanSourceType.Changelog, section, changelog.Url, EnrichmentKind.ChangelogSection);
+            if (enrichment is null && repository is not null)
+                enrichment = await ReadAtTagAsync(changelog, normalizedVersion, source.Credential, cancellationToken);
+
+            if (enrichment is null)
             {
-                var unreadable = !IsOrdinaryAbsence(changelog.Lines, normalizedVersion);
-                activity?.SetTag(
-                    EnrichmentEnding.SpanTagName, (unreadable ? EnrichmentEnding.Unreadable : EnrichmentEnding.Absent).SpanTag);
-                if (unreadable)
-                    LogUnreadable(changelog.Url, changelog.Length, normalizedVersion);
-                else
-                    logger.LogDebug("Changelog {Url} has no section for {Version}.", changelog.Url.ToCredentialSafeUrl(), normalizedVersion);
+                RecordMiss(changelog, normalizedVersion, activity);
                 return null;
             }
 
             activity?.SetStatus(ActivityStatusCode.Ok);
-            return new VersionEnrichment(ScanSourceType.Changelog, section, changelog.Url, EnrichmentKind.ChangelogSection);
+            return enrichment;
         }
         catch (TransientHttpRequestException ex)
         {
@@ -194,6 +194,18 @@ internal sealed partial class GitHubChangelogEnricher(
     {
         var lines = content.Split('\n');
         return new Changelog(url, lines, content.Length, DialectOf(lines));
+    }
+
+    /// <summary>Tags and logs why <paramref name="changelog"/> gave <paramref name="version"/> no section.</summary>
+    private void RecordMiss(Changelog changelog, string version, Activity? activity)
+    {
+        var unreadable = !IsOrdinaryAbsence(changelog.Lines, version);
+        activity?.SetTag(
+            EnrichmentEnding.SpanTagName, (unreadable ? EnrichmentEnding.Unreadable : EnrichmentEnding.Absent).SpanTag);
+        if (unreadable)
+            LogUnreadable(changelog.Url, changelog.Length, version);
+        else
+            logger.LogDebug("Changelog {Url} has no section for {Version}.", changelog.Url.ToCredentialSafeUrl(), version);
     }
 
     /// <summary>Content arrived but no section for this version could be read from it.</summary>
