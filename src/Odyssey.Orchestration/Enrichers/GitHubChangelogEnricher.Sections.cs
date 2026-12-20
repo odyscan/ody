@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Odyssey.Abstractions.Versioning;
 
 namespace Odyssey.Orchestration.Enrichers;
 
@@ -42,6 +43,20 @@ internal sealed partial class GitHubChangelogEnricher
         }
 
         return sawOtherVersion;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="version"/> is older than every version the file names: its section was dropped from
+    /// the file. Any other miss would repeat at the tag: a version the file skipped, or one under headings it cannot
+    /// read, such as aws-sdk's <c># [3.1.0]</c>. A version that does not parse ranks below every other, so it is never older.
+    /// </summary>
+    private static bool IsOlderThanTheFile(string[] lines, string version)
+    {
+        if (!VersionNormalizer.IsParsed(version))
+            return false;
+
+        var named = lines.Select(AnnouncedVersion).Where(v => v.Length > 0).ToList();
+        return named.Count > 0 && named.TrueForAll(v => VersionNormalizer.Compare(version, v) < 0);
     }
 
     /// <summary>
