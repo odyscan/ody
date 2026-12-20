@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.Abstractions.Security.CredentialTrust;
@@ -214,6 +215,44 @@ public sealed class InternalScanTargetsTests
 
         await Assert.That(provider.GetRequiredService<InternalScanTargets>().Count).IsEqualTo(1);
     }
+
+    [Test]
+    public async Task AddInternalScanTargets_OneCommaSeparatedValue_ListsEachRange()
+    {
+        using var provider = new ServiceCollection()
+            .AddInternalScanTargets(Configuration("10.20.0.5/32, 192.168.40.0/24,"))
+            .BuildServiceProvider();
+
+        var targets = provider.GetRequiredService<InternalScanTargets>();
+
+        await Assert.That(targets.Ranges.Select(range => range.ToString()))
+            .IsEquivalentTo(["10.20.0.5/32", "192.168.40.0/24"]);
+    }
+
+    [Test]
+    public async Task AddInternalScanTargets_ACommaSeparatedEntryOutsideTheListableRanges_Throws()
+    {
+        var configuration = Configuration("10.20.0.5/32,8.8.8.8/32");
+
+        await Assert.That(() => new ServiceCollection().AddInternalScanTargets(configuration))
+            .Throws<ArgumentException>()
+            .Because("each entry of the one-line form gets the checks of a listed entry");
+    }
+
+    [Test]
+    public async Task AddInternalScanTargets_ABlankValue_ListsNothing()
+    {
+        using var provider = new ServiceCollection()
+            .AddInternalScanTargets(Configuration(" "))
+            .BuildServiceProvider();
+
+        await Assert.That(provider.GetRequiredService<InternalScanTargets>().Count).IsEqualTo(0);
+    }
+
+    private static IConfiguration Configuration(string value) =>
+        new ConfigurationBuilder()
+            .AddInMemoryCollection([new(InternalScanTargets.ConfigurationKey, value)])
+            .Build();
 
     private static PublicAddressGuard Guard(
         string listed, Func<string, CancellationToken, Task<IPAddress[]>>? resolver = null) =>
