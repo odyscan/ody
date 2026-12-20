@@ -273,6 +273,7 @@ public sealed class ScanPipelineTests
             target.Id,
             Arg.Is<DateTime>(since => Math.Abs((since - weekAgo).TotalMinutes) < 1),
             Arg.Any<EnrichmentKind>(),
+            Arg.Any<bool>(),
             Arg.Any<int>(),
             Arg.Any<CancellationToken>());
     }
@@ -282,7 +283,7 @@ public sealed class ScanPipelineTests
     {
         var store = Substitute.For<IScanStore>();
         store.LoadScanTargetAsync(target.Id, Arg.Any<CancellationToken>()).Returns(target);
-        store.ClaimVersionsAwaitingNotesAsync(default, default, default, default, default)
+        store.ClaimVersionsAwaitingNotesAsync(default, default, default, default, default, default)
             .ReturnsForAnyArgs(new Dictionary<string, NotesAwaitingRetry>());
         store.GetVersionStringsAsync(default, default).ReturnsForAnyArgs(Array.Empty<string>());
         return store;

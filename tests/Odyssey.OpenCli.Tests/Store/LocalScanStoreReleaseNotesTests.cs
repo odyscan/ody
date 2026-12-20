@@ -22,7 +22,7 @@ public sealed class LocalScanStoreReleaseNotesTests : IDisposable
         await SetCreatedAtAsync(entry.Id, "1.0.0", new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc));
 
         var awaiting = await _fixture.ScanStore.ClaimVersionsAwaitingNotesAsync(
-            entry.Id, new DateTime(2026, 9, 25, 0, 0, 0, DateTimeKind.Utc), KindBelow, 20, CancellationToken.None);
+            entry.Id, new DateTime(2026, 9, 25, 0, 0, 0, DateTimeKind.Utc), KindBelow, includePrerelease: true, 20, CancellationToken.None);
 
         await Assert.That(awaiting.Keys).IsEquivalentTo(["1.2.0"]);
     }
@@ -36,9 +36,23 @@ public sealed class LocalScanStoreReleaseNotesTests : IDisposable
         await SetCreatedAtAsync(entry.Id, "1.2.0", DateTime.UtcNow.AddMinutes(-2));
 
         var awaiting = await _fixture.ScanStore.ClaimVersionsAwaitingNotesAsync(
-            entry.Id, DateTime.UtcNow.AddDays(-7), KindBelow, 2, CancellationToken.None);
+            entry.Id, DateTime.UtcNow.AddDays(-7), KindBelow, includePrerelease: true, 2, CancellationToken.None);
 
         await Assert.That(awaiting.Keys).IsEquivalentTo(["1.1.0", "1.2.0"]);
+    }
+
+    [Test]
+    public async Task ClaimVersionsAwaitingNotesAsync_WithoutPrereleases_SkipsThemBeforeTheLimit()
+    {
+        var entry = await PersistVersionsAsync(("1.0.0-beta.1", ""), ("1.0.0-beta.2", ""), ("1.0.0", ""));
+        await SetCreatedAtAsync(entry.Id, "1.0.0-beta.1", DateTime.UtcNow.AddMinutes(-3));
+        await SetCreatedAtAsync(entry.Id, "1.0.0-beta.2", DateTime.UtcNow.AddMinutes(-2));
+        await SetCreatedAtAsync(entry.Id, "1.0.0", DateTime.UtcNow.AddMinutes(-1));
+
+        var awaiting = await _fixture.ScanStore.ClaimVersionsAwaitingNotesAsync(
+            entry.Id, DateTime.UtcNow.AddDays(-7), KindBelow, includePrerelease: false, 1, CancellationToken.None);
+
+        await Assert.That(awaiting.Keys).IsEquivalentTo(["1.0.0"]);
     }
 
     [Test]
@@ -49,7 +63,7 @@ public sealed class LocalScanStoreReleaseNotesTests : IDisposable
         await SetCreatedAtAsync(entry.Id, "1.0.0", edge);
         await SetCreatedAtAsync(entry.Id, "1.1.0", edge.AddSeconds(1));
 
-        var awaiting = await _fixture.ScanStore.ClaimVersionsAwaitingNotesAsync(entry.Id, edge, KindBelow, 20, CancellationToken.None);
+        var awaiting = await _fixture.ScanStore.ClaimVersionsAwaitingNotesAsync(entry.Id, edge, KindBelow, includePrerelease: true, 20, CancellationToken.None);
 
         await Assert.That(awaiting.Keys).IsEquivalentTo(["1.1.0"]);
     }
@@ -63,8 +77,8 @@ public sealed class LocalScanStoreReleaseNotesTests : IDisposable
         await SetCreatedAtAsync(entry.Id, "1.2.0", DateTime.UtcNow.AddMinutes(-1));
         var since = DateTime.UtcNow.AddDays(-7);
 
-        var first = await _fixture.ScanStore.ClaimVersionsAwaitingNotesAsync(entry.Id, since, KindBelow, 2, CancellationToken.None);
-        var second = await _fixture.ScanStore.ClaimVersionsAwaitingNotesAsync(entry.Id, since, KindBelow, 2, CancellationToken.None);
+        var first = await _fixture.ScanStore.ClaimVersionsAwaitingNotesAsync(entry.Id, since, KindBelow, includePrerelease: true, 2, CancellationToken.None);
+        var second = await _fixture.ScanStore.ClaimVersionsAwaitingNotesAsync(entry.Id, since, KindBelow, includePrerelease: true, 2, CancellationToken.None);
 
         await Assert.That(first.Keys).IsEquivalentTo(["1.0.0", "1.1.0"]);
         await Assert.That(second.Keys).Contains("1.2.0")
@@ -118,7 +132,7 @@ public sealed class LocalScanStoreReleaseNotesTests : IDisposable
             ("1.2.0", "the release", EnrichmentKind.PublishedRelease));
 
         var awaiting = await _fixture.ScanStore.ClaimVersionsAwaitingNotesAsync(
-            entry.Id, DateTime.UtcNow.AddDays(-7), KindBelow, 20, CancellationToken.None);
+            entry.Id, DateTime.UtcNow.AddDays(-7), KindBelow, includePrerelease: true, 20, CancellationToken.None);
 
         await Assert.That(awaiting.Keys).IsEquivalentTo(["1.0.0", "1.1.0"]);
         await Assert.That(awaiting["1.0.0"].Kind).IsNull();
@@ -131,7 +145,7 @@ public sealed class LocalScanStoreReleaseNotesTests : IDisposable
         var entry = await PersistVersionsAsync(("1.0.0", ""));
 
         var awaiting = await _fixture.ScanStore.ClaimVersionsAwaitingNotesAsync(
-            entry.Id, DateTime.UtcNow.AddDays(-7), KindBelow, 20, CancellationToken.None);
+            entry.Id, DateTime.UtcNow.AddDays(-7), KindBelow, includePrerelease: true, 20, CancellationToken.None);
 
         await Assert.That(awaiting["1.0.0"].ReleasedAt).IsEqualTo(new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));
     }

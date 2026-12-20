@@ -50,7 +50,7 @@ public sealed class LocalScanStoreVersionTests : IDisposable
 
         var stored = await _fixture.ScanStore.GetExistingVersionsAsync(entry.Id, ["1.0.0"], CancellationToken.None);
         var awaiting = await _fixture.ScanStore.ClaimVersionsAwaitingNotesAsync(
-            entry.Id, DateTime.UtcNow.AddDays(-7), EnrichmentKind.ChangelogSection, 20, CancellationToken.None);
+            entry.Id, DateTime.UtcNow.AddDays(-7), EnrichmentKind.ChangelogSection, includePrerelease: true, 20, CancellationToken.None);
         await Assert.That(stored["1.0.0"].ReleasedAt).IsNull();
         await Assert.That(awaiting["1.0.0"].ReleasedAt).IsNull();
     }

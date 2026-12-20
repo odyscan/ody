@@ -122,7 +122,7 @@ internal sealed class IntegrationScannerService(
         enrichActivity?.SetTag("awaiting_notes.count", request.VersionsAwaitingNotes.Count);
 
         return await EnrichmentRun.For(sourceFactory, enricherSources, timeProvider, logger).EnrichAsync(
-            versions.ToEnrich, request.VersionsAwaitingNotes, versions.Unique, cancellationToken);
+            versions.ToEnrich, request.VersionsAwaitingNotes, versions.Unique, request.TracksPrerelease, cancellationToken);
     }
 
     private static ScanResult ToResult(DetectorRun run, DetectedVersions versions, EnrichmentResult enrichment)
