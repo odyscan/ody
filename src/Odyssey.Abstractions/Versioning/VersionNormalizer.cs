@@ -40,6 +40,10 @@ public static partial class VersionNormalizer
         && TryParseVersion(version, out var parsed)
         && parsed.Version.IsPrerelease;
 
+    /// <summary>Whether a report shows <paramref name="version"/>: a prerelease only when its project tracks them.</summary>
+    public static bool IsReported(string? version, bool tracksPrerelease) =>
+        tracksPrerelease || !IsPrerelease(version);
+
     /// <summary>
     /// The items whose version is newer than <paramref name="baseline"/>, or all of them when it is blank.
     /// Prefer it to filtering on <see cref="IsNewerThan"/>, which parses the baseline once per item.

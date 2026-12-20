@@ -85,7 +85,7 @@ public class InMemoryScanStore : IScanStore
         _notesClaims++;
         IReadOnlyDictionary<string, NotesAwaitingRetry> result = Versions
             .Where(v => Outranks(kindBelow, v.ReleaseNotes, v.ReleaseNotesKind))
-            .Where(v => includePrerelease || !VersionNormalizer.IsPrerelease(v.Version))
+            .Where(v => VersionNormalizer.IsReported(v.Version, includePrerelease))
             .DistinctBy(v => v.Version, StringComparer.Ordinal)
             .OrderBy(v => _notesClaimedAt.GetValueOrDefault(v.Id))
             .Take(limit)

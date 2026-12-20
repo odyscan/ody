@@ -62,7 +62,7 @@ internal sealed class EnrichmentRun(
         foreach (var versionString in versionStrings)
         {
             var version = versions.GetValueOrDefault(versionString);
-            deltas.Add(tracksPrerelease || !VersionNormalizer.IsPrerelease(versionString)
+            deltas.Add(VersionNormalizer.IsReported(versionString, tracksPrerelease)
                 ? await EnrichVersionAsync(versionString, version, cancellationToken)
                 : NotLookedUp(versionString, version));
         }
