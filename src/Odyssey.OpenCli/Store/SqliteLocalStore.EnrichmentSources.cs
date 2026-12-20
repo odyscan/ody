@@ -72,6 +72,27 @@ internal sealed partial class SqliteLocalStore
     }
 
     /// <inheritdoc />
+    public async Task MarkNoEnrichmentSourcesFoundAsync(
+        Guid integrationId,
+        DateTime lookedUpAt,
+        CancellationToken cancellationToken = default)
+    {
+        using var activity = OpenCliTelemetry.Source.StartActivity("store.enrichment_sources.mark_none");
+        activity?.SetTag("integration.id", integrationId.ToString());
+
+        await using var connection = await _connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE integrations SET enrichment_sources_discovered_at = $stamp
+            WHERE id = $id
+              AND NOT EXISTS (SELECT 1 FROM enrichment_sources WHERE integration_id = $id);
+            """;
+        command.Parameters.AddWithValue("$stamp", SqliteTimestamp.Format(lookedUpAt));
+        command.Parameters.AddWithValue("$id", integrationId.ToString("D"));
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<DiscoveredEnrichmentSource>> ListEnrichmentSourcesAsync(
         Guid integrationId,
         CancellationToken cancellationToken = default)

@@ -33,8 +33,9 @@ below, so add each change under Unreleased as it lands.
 
 - `scan` no longer looks up the changelog sources of a package that had none on every run. It looks again a week
   later, or once `discover` sees a new version.
-- When a host rate-limits the changelog source lookups (answers 429), `scan` sends it no more lookups until its
-  `Retry-After` has passed, and says once which host it was. The packages it held back are looked up on the next
+- When a host rate-limits the changelog source lookups (answers 429), `scan` sends it no more lookups for its
+  `Retry-After`, kept between a minute and an hour (ten minutes when it gives none), and says once which host
+  it was. The packages it held back are looked up on the next
   scan.
 - A report lists stable versions only, unless the workspace runs a prerelease (its installed version is one, such
   as `2.0.0-rc.1`): betas and nightlies between the installed version and the target are left out, and their

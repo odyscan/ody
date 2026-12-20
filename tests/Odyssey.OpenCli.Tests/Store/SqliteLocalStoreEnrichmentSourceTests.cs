@@ -102,7 +102,7 @@ public sealed class SqliteLocalStoreEnrichmentSourceTests : IDisposable
     {
         var (store, integration) = await CreateStoreWithIntegrationAsync("Gone", "1.0.0");
         await store.SaveEnrichmentSourcesAsync(integration.Id,
-            [new EnrichmentSource(ScanSourceType.GitHubReleases, "https://example/releases", "GitHub Releases", "", false)],
+            [Releases()],
             DateTime.UtcNow, CancellationToken.None);
 
         await store.DeleteIntegrationsAsync([integration.Id], CancellationToken.None);
@@ -142,7 +142,7 @@ public sealed class SqliteLocalStoreEnrichmentSourceTests : IDisposable
 
         var stamp = new DateTime(2026, 6, 16, 9, 0, 0, DateTimeKind.Utc);
         await store.SaveEnrichmentSourcesAsync(first.Id,
-            [new EnrichmentSource(ScanSourceType.GitHubReleases, "https://example/releases", "GitHub Releases", "", false)],
+            [Releases()],
             stamp, CancellationToken.None);
 
         var rediscovered = SampleIntegration("Polly", "8.1.0") with { Id = Guid.NewGuid() };
@@ -161,7 +161,7 @@ public sealed class SqliteLocalStoreEnrichmentSourceTests : IDisposable
 
         var stamp = new DateTime(2026, 6, 16, 9, 0, 0, DateTimeKind.Utc);
         await store.SaveEnrichmentSourcesAsync(first.Id,
-            [new EnrichmentSource(ScanSourceType.GitHubReleases, "https://example/releases", "GitHub Releases", "", false)],
+            [Releases()],
             stamp, CancellationToken.None);
 
         var rediscovered = SampleIntegration("Polly", "8.1.0") with { Id = Guid.NewGuid() };
@@ -188,11 +188,38 @@ public sealed class SqliteLocalStoreEnrichmentSourceTests : IDisposable
     }
 
     [Test]
+    public async Task MarkNoEnrichmentSourcesFoundAsync_NoSources_StampsTheIntegration()
+    {
+        var (store, integration) = await CreateStoreWithIntegrationAsync("Polly", "8.0.0");
+        var stamp = new DateTime(2026, 6, 16, 9, 0, 0, DateTimeKind.Utc);
+
+        await store.MarkNoEnrichmentSourcesFoundAsync(integration.Id, stamp, CancellationToken.None);
+
+        var stored = await FindIntegrationAsync(store, "nuget", "Polly");
+        await Assert.That(stored!.EnrichmentSourcesDiscoveredAt).IsEqualTo(stamp);
+    }
+
+    /// <summary>Two scans can share a workspace; the one that found nothing may finish last.</summary>
+    [Test]
+    public async Task MarkNoEnrichmentSourcesFoundAsync_SourcesSavedMeanwhile_KeepsThemAndTheirStamp()
+    {
+        var (store, integration) = await CreateStoreWithIntegrationAsync("Polly", "8.0.0");
+        var saved = new DateTime(2026, 6, 16, 9, 0, 0, DateTimeKind.Utc);
+        await store.SaveEnrichmentSourcesAsync(integration.Id, [Releases()], saved, CancellationToken.None);
+
+        await store.MarkNoEnrichmentSourcesFoundAsync(integration.Id, saved.AddMinutes(1), CancellationToken.None);
+
+        var stored = await FindIntegrationAsync(store, "nuget", "Polly");
+        await Assert.That(stored!.EnrichmentSourcesDiscoveredAt).IsEqualTo(saved);
+        await Assert.That(await store.ListEnrichmentSourcesAsync(integration.Id, CancellationToken.None)).Count().IsEqualTo(1);
+    }
+
+    [Test]
     public async Task ListIntegrationsAsync_SourcesSaved_SaysTheIntegrationHasSources()
     {
         var (store, first) = await CreateStoreWithIntegrationAsync("Polly", "8.0.0");
         await store.SaveEnrichmentSourcesAsync(first.Id,
-            [new EnrichmentSource(ScanSourceType.GitHubReleases, "https://example/releases", "GitHub Releases", "", false)],
+            [Releases()],
             DateTime.UtcNow, CancellationToken.None);
 
         var stored = await FindIntegrationAsync(store, "nuget", "Polly");
@@ -229,4 +256,7 @@ public sealed class SqliteLocalStoreEnrichmentSourceTests : IDisposable
         var integration = await store.UpsertIntegrationAsync(SampleIntegration(name, version, ecosystem), CancellationToken.None);
         return (store, integration);
     }
+
+    private static EnrichmentSource Releases() =>
+        new(ScanSourceType.GitHubReleases, "https://example/releases", "GitHub Releases", "", false);
 }

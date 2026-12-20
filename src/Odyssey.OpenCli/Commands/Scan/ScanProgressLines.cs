@@ -21,8 +21,11 @@ internal static class ScanProgressLines
         Write(error, $"{error.Inked(head, Ink.Warning)}; the next scan tries again");
     }
 
-    public static void SourceLookupsRateLimited(TextWriter error, string host) =>
-        Write(error, $"{error.Inked($"{host.WithoutControlCharacters()} rate-limited the changelog source lookups", Ink.Warning)}; the next scan looks up the packages it held back");
+    public static void SourceLookupsRateLimited(TextWriter error, string host)
+    {
+        var head = $"{host.WithoutControlCharacters()} rate-limited the changelog source lookups";
+        Write(error, $"{error.Inked(head, Ink.Warning)}; the next scan looks up the packages it held back");
+    }
 
     public static void CheckingAdvisories(TextWriter error) => Passing(error, "checking advisories");
 

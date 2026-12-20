@@ -10,11 +10,15 @@ internal sealed class RateLimitedHostHandler(RateLimitedHosts hosts) : Delegatin
     {
         var host = request.RequestUri!.IdnHost;
         if (hosts.IsLimited(host))
+        {
             throw new HostRateLimitedException(host);
+        }
 
         var response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
         if (response.StatusCode != HttpStatusCode.TooManyRequests)
+        {
             return response;
+        }
 
         hosts.Limit(host, response);
         response.Dispose();

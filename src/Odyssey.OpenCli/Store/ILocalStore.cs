@@ -74,6 +74,13 @@ internal interface ILocalStore
     /// </summary>
     Task SaveEnrichmentSourcesAsync(Guid integrationId, IReadOnlyList<DiscoveredEnrichmentSource> sources, DateTime discoveredAt, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Records that a lookup found no enrichment source, by setting
+    /// <see cref="InventoryEntry.EnrichmentSourcesDiscoveredAt"/> to <paramref name="lookedUpAt"/>, unless sources
+    /// were saved meanwhile: an empty answer must not hide what another lookup found.
+    /// </summary>
+    Task MarkNoEnrichmentSourcesFoundAsync(Guid integrationId, DateTime lookedUpAt, CancellationToken cancellationToken = default);
+
     /// <summary>Returns the integration's enrichment sources, ordered by URL.</summary>
     Task<IReadOnlyList<DiscoveredEnrichmentSource>> ListEnrichmentSourcesAsync(Guid integrationId, CancellationToken cancellationToken = default);
 }

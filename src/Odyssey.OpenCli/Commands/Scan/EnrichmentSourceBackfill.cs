@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions;
@@ -50,14 +49,14 @@ internal sealed class EnrichmentSourceBackfill(
         var progress = new Lock();
         var ended = 0;
         var failed = 0;
-        var limitedHosts = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
+        var limitedHosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         await Parallel.ForEachAsync(
             pending,
             new ParallelOptions { MaxDegreeOfParallelism = LookupsAtOnce, CancellationToken = cancellationToken },
             async (entry, ct) =>
             {
-                var sources = await LookUpAsync(resolver, entry, credentialFor, limitedHosts, ct).ConfigureAwait(false);
+                var (sources, rateLimitedBy) = await LookUpAsync(resolver, entry, credentialFor, ct).ConfigureAwait(false);
                 if (sources is not null)
                 {
                     await SaveAsync(entry, sources, stamp, oneSaveAtATime, ct).ConfigureAwait(false);
@@ -65,7 +64,8 @@ internal sealed class EnrichmentSourceBackfill(
 
                 lock (progress)
                 {
-                    failed += sources is null ? 1 : 0;
+                    failed += sources is null && rateLimitedBy.Count == 0 ? 1 : 0;
+                    limitedHosts.UnionWith(rateLimitedBy);
                     ScanProgressLines.FindingSources(error, ++ended, pending.Count);
                 }
             }).ConfigureAwait(false);
@@ -77,18 +77,20 @@ internal sealed class EnrichmentSourceBackfill(
             ScanProgressLines.SourceLookupsFailed(error, failed);
         }
 
-        foreach (var host in limitedHosts.Keys.Order(StringComparer.Ordinal))
+        foreach (var host in limitedHosts.Order(StringComparer.Ordinal))
         {
             ScanProgressLines.SourceLookupsRateLimited(error, host);
         }
     }
 
-    /// <summary>The sources found, or <c>null</c> when the lookup failed.</summary>
-    private async Task<IReadOnlyList<DiscoveredEnrichmentSource>?> LookUpAsync(
+    /// <summary>
+    /// The sources found, or <c>null</c> when the lookup failed; then <c>RateLimitedBy</c> names the hosts that
+    /// held it back, if a rate limit did.
+    /// </summary>
+    private async Task<(IReadOnlyList<DiscoveredEnrichmentSource>? Sources, IReadOnlyList<string> RateLimitedBy)> LookUpAsync(
         EnrichmentSourceResolver resolver,
         InventoryEntry entry,
         Func<InventoryEntry, CancellationToken, Task<AuthCredential>> credentialFor,
-        ConcurrentDictionary<string, byte> limitedHosts,
         CancellationToken cancellationToken)
     {
         try
@@ -105,13 +107,18 @@ internal sealed class EnrichmentSourceBackfill(
                     entry.Identifier);
             }
 
-            return sources;
+            return (sources, []);
         }
         catch (Exception ex) when (ex.IsFailureNotCancellation(cancellationToken))
         {
-            if (RateLimitedBy(ex) is { } host)
+            var rateLimitedBy = RateLimitedBy(ex);
+            if (rateLimitedBy.Count > 0)
             {
-                limitedHosts.TryAdd(host, 0);
+                logger.LogDebug(
+                    "Rate limits held back the enrichment source lookup for {Ecosystem}/{Name}; the next scan tries again.",
+                    entry.Ecosystem,
+                    entry.Identifier);
+                return (null, rateLimitedBy);
             }
 
             logger.LogInformation(
@@ -119,7 +126,7 @@ internal sealed class EnrichmentSourceBackfill(
                 "Failed to look up enrichment sources for {Ecosystem}/{Name}; the next scan tries again.",
                 entry.Ecosystem,
                 entry.Identifier);
-            return null;
+            return (null, []);
         }
     }
 
@@ -134,7 +141,10 @@ internal sealed class EnrichmentSourceBackfill(
         await oneSaveAtATime.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await store.SaveEnrichmentSourcesAsync(entry.Id, sources, stamp, cancellationToken).ConfigureAwait(false);
+            await (sources.Count == 0
+                    ? store.MarkNoEnrichmentSourcesFoundAsync(entry.Id, stamp, cancellationToken)
+                    : store.SaveEnrichmentSourcesAsync(entry.Id, sources, stamp, cancellationToken))
+                .ConfigureAwait(false);
         }
         catch (Exception ex) when (ex.IsFailureNotCancellation(cancellationToken))
         {
@@ -150,18 +160,13 @@ internal sealed class EnrichmentSourceBackfill(
         }
     }
 
-    private static string? RateLimitedBy(Exception? failure)
+    private static List<string> RateLimitedBy(Exception? failure) => failure switch
     {
-        for (; failure is not null; failure = failure.InnerException)
-        {
-            if (failure is HostRateLimitedException limited)
-            {
-                return limited.Host;
-            }
-        }
-
-        return null;
-    }
+        HostRateLimitedException limited => [limited.Host],
+        AggregateException several => [.. several.InnerExceptions.SelectMany(RateLimitedBy)],
+        null => [],
+        _ => RateLimitedBy(failure.InnerException),
+    };
 
     private static bool NeedsResolution(InventoryEntry entry, DateTime now) =>
         IsStale(entry, now)
@@ -170,7 +175,7 @@ internal sealed class EnrichmentSourceBackfill(
 
     private static bool IsStale(InventoryEntry entry, DateTime now) =>
         entry.EnrichmentSourcesDiscoveredAt is not { } lookedUp
-        || !entry.HasEnrichmentSources && now - lookedUp >= NothingFoundWait;
+        || (!entry.HasEnrichmentSources && now - lookedUp >= NothingFoundWait);
 
     private static bool HasEnrichmentDiscoverer(string ecosystem) =>
         ecosystem.IsEcosystem(NuGetEcosystem.Key) || ecosystem.IsEcosystem(NpmEcosystem.Key);

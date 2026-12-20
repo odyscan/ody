@@ -27,7 +27,8 @@ internal static class EnrichmentProberServiceCollectionExtensions
             .AddCredentialSafeRedirects(HostNamedBy.Feed)
             .AddHttpMessageHandler(sp => new RateLimitedHostHandler(sp.GetRequiredService<RateLimitedHosts>()));
 
-            services.TryAddSingleton(sp => new RateLimitedHosts(sp.GetService<TimeProvider>() ?? TimeProvider.System));
+            services.TryAddSingleton(TimeProvider.System);
+            services.TryAddSingleton<RateLimitedHosts>();
 
             services.AddPublicAddressGuard();
 
