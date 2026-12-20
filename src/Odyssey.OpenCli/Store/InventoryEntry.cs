@@ -50,8 +50,11 @@ internal sealed record InventoryEntry
     public JsonObject? Metadata { get; init; }
 
     /// <summary>
-    /// UTC time enrichment sources were last resolved, or null if never. Once set, even with zero sources,
-    /// <c>scan</c> skips its backfill. <c>discover</c>'s upsert never writes it.
+    /// UTC time enrichment sources were last looked up, or null if never or since a lookup that found none
+    /// went stale: <c>discover</c>'s upsert clears it when the version of an integration without sources changes.
     /// </summary>
     public DateTime? EnrichmentSourcesDiscoveredAt { get; init; }
+
+    /// <summary>Whether the last lookup found any enrichment source.</summary>
+    public bool HasEnrichmentSources { get; init; }
 }

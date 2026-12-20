@@ -296,16 +296,46 @@ public sealed class ScanCommandHandlerEnrichmentTests : IDisposable
     }
 
     [Test]
-    public async Task Run_NoSourcesFound_LeavesTheIntegrationForTheNextScan()
+    public async Task Run_NoSourcesFound_TheNextScanDoesNotLookAgain()
+    {
+        await _localStore.InitializeAsync(CancellationToken.None);
+        await SeedAsync("nuget", "Polly", "8.4.0");
+
+        await InvokeAsync(OutputFormat.Text);
+        await InvokeAsync(OutputFormat.Text);
+
+        await Assert.That(_enrichmentDiscoverer.Calls).IsEqualTo(1);
+    }
+
+    [Test]
+    [Arguments(6, 0)]
+    [Arguments(8, 1)]
+    public async Task Run_NothingFoundSomeDaysAgo_LooksAgainOnlyAfterAWeek(int daysAgo, int lookups)
     {
         await _localStore.InitializeAsync(CancellationToken.None);
         var entry = await SeedAsync("nuget", "Polly", "8.4.0");
+        await _localStore.SaveEnrichmentSourcesAsync(entry.Id, [], DateTime.UtcNow.AddDays(-daysAgo), CancellationToken.None);
 
         await InvokeAsync(OutputFormat.Text);
 
-        var fetched = await _localStore.FindIntegrationByIdAsync(entry.Id, CancellationToken.None);
-        await Assert.That(fetched!.EnrichmentSourcesDiscoveredAt).IsNull()
-            .Because("an empty result is not stamped, so the next scan looks again");
+        await Assert.That(_enrichmentDiscoverer.Calls).IsEqualTo(lookups);
+    }
+
+    [Test]
+    public async Task Run_SourcesFoundLongAgo_DoesNotLookAgain()
+    {
+        await _localStore.InitializeAsync(CancellationToken.None);
+        var entry = await SeedAsync("nuget", "Polly", "8.4.0");
+        await _localStore.SaveEnrichmentSourcesAsync(
+            entry.Id,
+            [new ScannerSource(ScanSourceType.GitHubReleases,
+                "https://api.github.com/repos/App-vNext/Polly/releases", "GitHub Releases", "", false)],
+            DateTime.UtcNow.AddDays(-30),
+            CancellationToken.None);
+
+        await InvokeAsync(OutputFormat.Text);
+
+        await Assert.That(_enrichmentDiscoverer.Calls).IsEqualTo(0);
     }
 
     [Test]

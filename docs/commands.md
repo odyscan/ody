@@ -79,9 +79,10 @@ ody scan [-p <path>] [-e <ecosystem>] [-i <glob>] [--no-enrichment] [--allow-cre
 Checks each tracked integration for new versions and writes one change report per upgrade.
 Scanning again is cheap: ody skips versions it has already seen.
 
-First, `scan` looks up the release-note and changelog sources of each integration that has none yet, several
+First, `scan` looks up the release-note and changelog sources of each integration not looked up yet, several
 at once, and prints `ody scan: finding changelog sources [23/144]` as each lookup ends. A first scan of a large project
-spends most of its time here. A lookup that fails is retried on the next scan.
+spends most of its time here. A lookup that fails is retried on the next scan. One that finds nothing is tried
+again a week later, or sooner once `discover` sees a new version.
 
 The summary table lists the integrations that need action, worst first: a failed scan, a security
 advisory, a known breaking change, or a version its registry removed. The rest are counted: the other

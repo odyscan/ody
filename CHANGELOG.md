@@ -31,6 +31,8 @@ below, so add each change under Unreleased as it lands.
 
 ### Changed
 
+- `scan` no longer looks up the changelog sources of a package that had none on every run. It looks again a week
+  later, or once `discover` sees a new version.
 - A report lists stable versions only, unless the workspace runs a prerelease (its installed version is one, such
   as `2.0.0-rc.1`): betas and nightlies between the installed version and the target are left out, and their
   notes are no longer looked up. A `typescript`

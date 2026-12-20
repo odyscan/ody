@@ -45,6 +45,12 @@ internal sealed partial class SqliteLocalStore : ILocalStore
             INSERT INTO integrations(id, ecosystem, identifier, resolved_version, discovered_at, updated_at, is_tracked, metadata, source_feed_url)
             VALUES ($id, $ecosystem, $identifier, $version, $discovered, $updated, $tracked, $metadata, $feed)
             ON CONFLICT(ecosystem, identifier) DO UPDATE SET
+                enrichment_sources_discovered_at = CASE
+                    WHEN resolved_version IS NOT excluded.resolved_version
+                         AND NOT EXISTS (SELECT 1 FROM enrichment_sources WHERE integration_id = integrations.id)
+                    THEN NULL
+                    ELSE enrichment_sources_discovered_at
+                END,
                 resolved_version = excluded.resolved_version,
                 updated_at       = excluded.updated_at,
                 metadata         = excluded.metadata,
@@ -186,7 +192,8 @@ internal sealed partial class SqliteLocalStore : ILocalStore
     /// The columns <see cref="ReadIntegration"/> reads by ordinal, so every integration SELECT uses this list.
     /// </summary>
     private const string IntegrationColumns =
-        "id, ecosystem, identifier, resolved_version, discovered_at, updated_at, is_tracked, metadata, enrichment_sources_discovered_at, source_feed_url";
+        "id, ecosystem, identifier, resolved_version, discovered_at, updated_at, is_tracked, metadata, enrichment_sources_discovered_at, source_feed_url, " +
+        "EXISTS (SELECT 1 FROM enrichment_sources WHERE integration_id = integrations.id)";
 
     private static InventoryEntry ReadIntegration(SqliteDataReader reader) => new()
     {
@@ -200,6 +207,7 @@ internal sealed partial class SqliteLocalStore : ILocalStore
         Metadata = ReadMetadata(reader, 7),
         EnrichmentSourcesDiscoveredAt = reader.IsDBNull(8) ? null : SqliteTimestamp.Parse(reader.GetString(8)),
         ResolvedFeedUrl = reader.GetString(9),
+        HasEnrichmentSources = reader.GetInt64(10) != 0,
     };
 
     private static object MetadataParam(JsonObject? metadata) =>
