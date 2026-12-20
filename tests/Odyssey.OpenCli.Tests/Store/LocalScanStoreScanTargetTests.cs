@@ -28,6 +28,19 @@ public sealed class LocalScanStoreScanTargetTests : IDisposable
     }
 
     [Test]
+    [Arguments("12.1.1", false)]
+    [Arguments("12.2.0-rc.1", true)]
+    public async Task LoadScanTargetAsync_TracksPrereleasesOnlyWhenTheWorkspaceRunsOne(string version, bool expected)
+    {
+        await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
+        var entry = await _fixture.SaveAsync(NewEntry(ecosystem: "nuget", name: "FluentValidation", version: version));
+
+        var target = await _fixture.ScanStore.LoadScanTargetAsync(entry.Id, CancellationToken.None);
+
+        await Assert.That(target!.TracksPrerelease).IsEqualTo(expected);
+    }
+
+    [Test]
     public async Task LoadScanTargetAsync_NuGetIntegration_PollsPersistedFeed()
     {
         await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
