@@ -93,13 +93,16 @@ internal sealed class LocalReportWriter(
 
     /// <summary>
     /// The versions an update report covers, oldest first: up to the newest stable one the registry still offers.
-    /// Empty when no version is both.
+    /// Prereleases are left out unless the workspace runs one. Empty when no version is both.
     /// </summary>
     /// <param name="context">The scan's report context.</param>
     /// <param name="versions">The scan's versions above the floor, each with a recorded transition.</param>
     private static List<VersionDelta> UpdateDeltas(ReportWriteContext context, IEnumerable<VersionDelta> versions)
     {
-        var byVersion = VersionNormalizer.SortBy(versions, d => d.VersionString);
+        var tracksPrerelease = VersionNormalizer.IsPrerelease(context.LatestKnownVersion);
+        var byVersion = VersionNormalizer.SortBy(
+            versions.Where(d => tracksPrerelease || !VersionNormalizer.IsPrerelease(d.VersionString)),
+            d => d.VersionString);
 
         var aboveTarget = byVersion.Reverse().TakeWhile(d => !IsUpdateTarget(context, d.VersionString)).Count();
         return [.. byVersion.SkipLast(aboveTarget)];
