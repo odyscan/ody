@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions;
@@ -49,13 +50,14 @@ internal sealed class EnrichmentSourceBackfill(
         var progress = new Lock();
         var ended = 0;
         var failed = 0;
+        var limitedHosts = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
 
         await Parallel.ForEachAsync(
             pending,
             new ParallelOptions { MaxDegreeOfParallelism = LookupsAtOnce, CancellationToken = cancellationToken },
             async (entry, ct) =>
             {
-                var sources = await LookUpAsync(resolver, entry, credentialFor, ct).ConfigureAwait(false);
+                var sources = await LookUpAsync(resolver, entry, credentialFor, limitedHosts, ct).ConfigureAwait(false);
                 if (sources is not null)
                 {
                     await SaveAsync(entry, sources, stamp, oneSaveAtATime, ct).ConfigureAwait(false);
@@ -74,6 +76,11 @@ internal sealed class EnrichmentSourceBackfill(
                 "Could not look up changelog sources for {Failed} package(s); the next scan tries again.", failed);
             ScanProgressLines.SourceLookupsFailed(error, failed);
         }
+
+        foreach (var host in limitedHosts.Keys.Order(StringComparer.Ordinal))
+        {
+            ScanProgressLines.SourceLookupsRateLimited(error, host);
+        }
     }
 
     /// <summary>The sources found, or <c>null</c> when the lookup failed.</summary>
@@ -81,6 +88,7 @@ internal sealed class EnrichmentSourceBackfill(
         EnrichmentSourceResolver resolver,
         InventoryEntry entry,
         Func<InventoryEntry, CancellationToken, Task<AuthCredential>> credentialFor,
+        ConcurrentDictionary<string, byte> limitedHosts,
         CancellationToken cancellationToken)
     {
         try
@@ -101,6 +109,11 @@ internal sealed class EnrichmentSourceBackfill(
         }
         catch (Exception ex) when (ex.IsFailureNotCancellation(cancellationToken))
         {
+            if (RateLimitedBy(ex) is { } host)
+            {
+                limitedHosts.TryAdd(host, 0);
+            }
+
             logger.LogInformation(
                 ex,
                 "Failed to look up enrichment sources for {Ecosystem}/{Name}; the next scan tries again.",
@@ -135,6 +148,19 @@ internal sealed class EnrichmentSourceBackfill(
         {
             oneSaveAtATime.Release();
         }
+    }
+
+    private static string? RateLimitedBy(Exception? failure)
+    {
+        for (; failure is not null; failure = failure.InnerException)
+        {
+            if (failure is HostRateLimitedException limited)
+            {
+                return limited.Host;
+            }
+        }
+
+        return null;
     }
 
     private static bool NeedsResolution(InventoryEntry entry, DateTime now) =>

@@ -214,6 +214,24 @@ public sealed class ScanCommandHandlerEnrichmentTests : IDisposable
     }
 
     [Test]
+    public async Task Run_AHostRateLimitsTheLookups_NamesItOnceAndLeavesThePackagesForTheNextScan()
+    {
+        await _localStore.InitializeAsync(CancellationToken.None);
+        await SeedAsync("nuget", "Polly", "8.4.0");
+        await SeedAsync("nuget", "Serilog", "4.0.0");
+        _enrichmentDiscoverer.Hint = new EnrichmentHint([new UrlCandidate("https://github.com/owner/repo", UrlKind.Repository)]);
+        _enrichmentProber.Throw = new TransientHttpRequestException(
+            "1 of 3 enrichment source probes got no answer.", new HostRateLimitedException("raw.githubusercontent.com"));
+
+        var (_, _, stderr) = await InvokeAsync(OutputFormat.Text);
+
+        const string line = "ody scan: raw.githubusercontent.com rate-limited the changelog source lookups";
+        await Assert.That(stderr.Split(line).Length - 1).IsEqualTo(1);
+        var integrations = await _localStore.ListIntegrationsAsync(CancellationToken.None);
+        await Assert.That(integrations.All(i => i.EnrichmentSourcesDiscoveredAt is null)).IsTrue();
+    }
+
+    [Test]
     public async Task Run_OneOfTwoLookupsFails_CountsOnePackageAndSavesTheOther()
     {
         await _localStore.InitializeAsync(CancellationToken.None);
