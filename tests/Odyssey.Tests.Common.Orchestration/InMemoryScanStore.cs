@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Scanner;
+using Odyssey.Abstractions.Versioning;
 using Odyssey.Orchestration.Scanning;
 using Odyssey.Orchestration.Scanning.Models;
 
@@ -78,11 +79,13 @@ public class InMemoryScanStore : IScanStore
 
     /// <inheritdoc />
     public Task<IReadOnlyDictionary<string, NotesAwaitingRetry>> ClaimVersionsAwaitingNotesAsync(
-        Guid integrationId, DateTime storedSince, EnrichmentKind kindBelow, int limit, CancellationToken ct)
+        Guid integrationId, DateTime storedSince, EnrichmentKind kindBelow, bool includePrerelease, int limit,
+        CancellationToken ct)
     {
         _notesClaims++;
         IReadOnlyDictionary<string, NotesAwaitingRetry> result = Versions
             .Where(v => Outranks(kindBelow, v.ReleaseNotes, v.ReleaseNotesKind))
+            .Where(v => includePrerelease || !VersionNormalizer.IsPrerelease(v.Version))
             .DistinctBy(v => v.Version, StringComparer.Ordinal)
             .OrderBy(v => _notesClaimedAt.GetValueOrDefault(v.Id))
             .Take(limit)

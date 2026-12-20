@@ -1,5 +1,6 @@
 using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.Abstractions.Scanner;
+using Odyssey.Abstractions.Versioning;
 using Odyssey.Npm;
 using Odyssey.NuGet;
 using Odyssey.Orchestration.Scanning.GitHubTokens;
@@ -90,7 +91,10 @@ internal sealed partial class LocalScanStore : IScanStore
             entry.Ecosystem,
             entry.Identifier,
             latestKnownVersion,
-            [RegistrySource(entry, registryCredential), .. enrichmentSources]);
+            [RegistrySource(entry, registryCredential), .. enrichmentSources])
+        {
+            TracksPrerelease = VersionNormalizer.IsPrerelease(latestKnownVersion),
+        };
     }
 
     /// <inheritdoc />
@@ -147,12 +151,14 @@ internal sealed partial class LocalScanStore : IScanStore
 
     /// <inheritdoc />
     public async Task<IReadOnlyDictionary<string, NotesAwaitingRetry>> ClaimVersionsAwaitingNotesAsync(
-        Guid integrationId, DateTime storedSince, EnrichmentKind kindBelow, int limit, CancellationToken ct)
+        Guid integrationId, DateTime storedSince, EnrichmentKind kindBelow, bool includePrerelease, int limit,
+        CancellationToken ct)
     {
         using var activity = OpenCliTelemetry.Source.StartActivity("scanstore.versions.claim_awaiting_notes");
         activity?.SetTag("integration.id", integrationId.ToString());
 
-        return await _versions.ClaimVersionsAwaitingNotesAsync(integrationId, storedSince, kindBelow, limit, ct).ConfigureAwait(false);
+        return await _versions.ClaimVersionsAwaitingNotesAsync(
+            integrationId, storedSince, kindBelow, includePrerelease, limit, ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc />

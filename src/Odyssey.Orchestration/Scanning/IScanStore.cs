@@ -34,13 +34,13 @@ public interface IScanStore
         Guid integrationId, IReadOnlyList<string> versionStrings, CancellationToken ct);
 
     /// <summary>
-    /// Up to <paramref name="limit"/> held versions, by version string, whose notes are empty or below
-    /// <paramref name="kindBelow"/> and whose row was stored after <paramref name="storedSince"/>. Never-claimed
-    /// rows come first, then the least recently claimed, oldest row first within each; each returned row is
-    /// stamped as claimed, so the next call reaches the rest.
+    /// Up to <paramref name="limit"/> held versions, prereleases only with <paramref name="includePrerelease"/>,
+    /// whose notes are empty or below <paramref name="kindBelow"/>, stored after <paramref name="storedSince"/>.
+    /// Never-claimed rows first, then the least recently claimed, oldest first; each is stamped as claimed.
     /// </summary>
     Task<IReadOnlyDictionary<string, NotesAwaitingRetry>> ClaimVersionsAwaitingNotesAsync(
-        Guid integrationId, DateTime storedSince, EnrichmentKind kindBelow, int limit, CancellationToken ct);
+        Guid integrationId, DateTime storedSince, EnrichmentKind kindBelow, bool includePrerelease, int limit,
+        CancellationToken ct);
 
     /// <summary>Every version string this integration holds, including ones already standing <c>removed</c>.</summary>
     /// <remarks>

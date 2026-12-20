@@ -21,6 +21,12 @@ public sealed record ScanTarget(
     /// </summary>
     public IReadOnlyList<string> RunVersions { get; init; } = [];
 
+    /// <summary>
+    /// Whether any project reports on this integration's prereleases. A hosted project sets it; a workspace
+    /// tracks them when the version it runs is a prerelease.
+    /// </summary>
+    public bool TracksPrerelease { get; init; }
+
     /// <summary>The version reports are written against: the floor, or empty when there is none.</summary>
     internal string ReportFloor => LatestKnownVersion ?? string.Empty;
 

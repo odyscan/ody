@@ -25,6 +25,12 @@ public sealed record ScanRequest(
         new Dictionary<string, DateTime?>();
 
     /// <summary>
+    /// Whether a project tracks prereleases (<see cref="ScanTarget.TracksPrerelease"/>). When none does, a
+    /// prerelease is still recorded, but its notes are not looked up, since no report shows it.
+    /// </summary>
+    internal bool TracksPrerelease { get; init; }
+
+    /// <summary>
     /// Versions a project runs that the store does not hold in full, for a detector to return with their
     /// whole metadata (<see cref="ScanContext.VersionsAwaitingMetadata"/>).
     /// </summary>

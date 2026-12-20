@@ -86,7 +86,8 @@ public sealed class ScanPlanner(
         ScanTarget target, List<ConfiguredSource> sourceDescriptors, CancellationToken ct)
     {
         var awaitingNotes = await store.ClaimVersionsAwaitingNotesAsync(
-            target.Id, DateTime.UtcNow - NotesRetryWindow, NotesUpgradableBelow, NotesRetryLimit, ct);
+            target.Id, DateTime.UtcNow - NotesRetryWindow, NotesUpgradableBelow, target.TracksPrerelease,
+            NotesRetryLimit, ct);
         var runVersions = target.RunVersionsWithFloor;
         var awaitingMetadata = await VersionsAwaitingMetadataAsync(target, runVersions, ct);
         var heldVersions = await store.GetVersionStringsAsync(target.Id, ct);
@@ -102,6 +103,7 @@ public sealed class ScanPlanner(
             VersionsAwaitingNotes = awaitingNotes.ToDictionary(a => a.Key, a => a.Value.ReleasedAt),
             VersionsAwaitingMetadata = awaitingMetadata,
             HeldVersions = heldVersions,
+            TracksPrerelease = target.TracksPrerelease,
         };
 
         return new ScanPlan(request, awaitingNotes, runVersions);

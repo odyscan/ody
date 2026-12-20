@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Scanner;
+using Odyssey.Abstractions.Versioning;
 using Odyssey.Orchestration.Scanning.Models;
 
 namespace Odyssey.Orchestration.Scanning;
@@ -47,17 +48,24 @@ internal sealed class EnrichmentRun(
     /// <summary>
     /// Asks every enricher about each of <paramref name="versionStrings"/> in budget order, then about each of
     /// <paramref name="awaitingNotes"/>: stored versions with their stored dates, asked last so new versions
-    /// spend the budget first. <paramref name="versions"/> gives the detected release dates and metadata.
+    /// spend the budget first. <paramref name="versions"/> gives the detected release dates and metadata. A
+    /// prerelease is not looked up unless <paramref name="tracksPrerelease"/>.
     /// </summary>
     public async Task<EnrichmentResult> EnrichAsync(
         IReadOnlyList<string> versionStrings,
         IReadOnlyDictionary<string, DateTime?> awaitingNotes,
         IReadOnlyDictionary<string, VersionInfo> versions,
+        bool tracksPrerelease,
         CancellationToken cancellationToken)
     {
         var deltas = new List<VersionDelta>(versionStrings.Count);
         foreach (var versionString in versionStrings)
-            deltas.Add(await EnrichVersionAsync(versionString, versions.GetValueOrDefault(versionString), cancellationToken));
+        {
+            var version = versions.GetValueOrDefault(versionString);
+            deltas.Add(tracksPrerelease || !VersionNormalizer.IsPrerelease(versionString)
+                ? await EnrichVersionAsync(versionString, version, cancellationToken)
+                : NotLookedUp(versionString, version));
+        }
 
         var recovered = await RecoverAwaitingNotesAsync(awaitingNotes, versions, cancellationToken);
 
@@ -81,6 +89,14 @@ internal sealed class EnrichmentRun(
             NoNotesReason = notes.Count > 0 ? string.Empty : SourceAnswer.NoNotesReason(answers),
         };
     }
+
+    /// <summary>A version recorded with its metadata and no notes, and no reason, since no source was asked.</summary>
+    private VersionDelta NotLookedUp(string versionString, VersionInfo? version) =>
+        new(
+            versionString,
+            version?.ReleasedAt ?? DateTime.MinValue,
+            [],
+            ParseMetadata(versionString, version?.Metadata, logger));
 
     private void RecordUnanswered(IReadOnlyList<SourceAnswer> answers, string versionString)
     {
