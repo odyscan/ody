@@ -260,21 +260,12 @@ public sealed class RuleBasedReportGeneratorTests
     }
 
     [Test]
-    public async Task GenerateAsync_ZeroMajorPatch_ReturnsLowSeverity()
-    {
-        var request = CreateRequestWithChangelog("0.3.1", "0.3.2", "Fixed bug");
-
-        var result = await _generator.GenerateAsync(request, CancellationToken.None);
-
-        await Assert.That(result.Severity).IsEqualTo(Severity.Low);
-    }
-
-    [Test]
     public async Task GenerateAsync_EveryCrossedLineReadIntoTheFirstMajor_ReturnsMediumSeverity()
     {
         var request = Request(
             "0.8.2",
             "1.1.0",
+            Version("0.8.5"),
             Version("0.9.0", "- Faster startup"),
             Version("0.9.1"),
             Version("1.0.0", "- Stable API"),
@@ -288,6 +279,7 @@ public sealed class RuleBasedReportGeneratorTests
     [Test]
     [Arguments("0.9.0", "", "nobody could check 0.9.0 for breaking changes")]
     [Arguments("0.9.1", "- Fix", "0.9.x is in the report but its first release is not")]
+    [Arguments("0.9.0-rc.1", "- Fix", "only a prerelease of 0.9.0 was read")]
     public async Task GenerateAsync_CrossedZeroMajorLineNotRead_ReturnsHighSeverity(
         string version, string notes, string because)
     {
@@ -304,6 +296,53 @@ public sealed class RuleBasedReportGeneratorTests
     }
 
     [Test]
+    public async Task GenerateAsync_EveryCrossedZeroZeroLineRead_ReturnsMediumSeverity()
+    {
+        var request = Request(
+            "0.0.3",
+            "0.2.0",
+            Version("0.0.4", "- Faster startup"),
+            Version("0.1.0", "- New option"),
+            Version("0.2.0", "- Smaller bundle"));
+
+        var result = await _generator.GenerateAsync(request, CancellationToken.None);
+
+        await Assert.That(result.Severity).IsEqualTo(Severity.Medium);
+    }
+
+    [Test]
+    public async Task GenerateAsync_SeveralZeroMajorLinesOneUnread_ReturnsHighSeverity()
+    {
+        var request = Request("0.3.0", "0.5.0", Version("0.4.0", " "), Version("0.5.0", "- New option"));
+
+        var result = await _generator.GenerateAsync(request, CancellationToken.None);
+
+        await Assert.That(result.Severity).IsEqualTo(Severity.High);
+    }
+
+    [Test]
+    public async Task GenerateAsync_ZeroMajorPrereleaseWithoutNotes_ReturnsHighSeverity()
+    {
+        var request = Request("0.3.1", "0.4.0", Version("0.4.0-beta.1", ""), Version("0.4.0", "- New option"));
+
+        var result = await _generator.GenerateAsync(request, CancellationToken.None);
+
+        await Assert.That(result.Severity).IsEqualTo(Severity.High)
+            .Because("breaking changes are often listed only in a line's prereleases");
+    }
+
+    [Test]
+    public async Task GenerateAsync_ZeroMajorLineMissingFromTheReport_IsNotRequired()
+    {
+        var request = Request("0.3.1", "0.5.0", Version("0.5.0", "- New option"));
+
+        var result = await _generator.GenerateAsync(request, CancellationToken.None);
+
+        await Assert.That(result.Severity).IsEqualTo(Severity.Medium)
+            .Because("below 1.0 the lines that exist are not known, so only lines with a version in the report count");
+    }
+
+    [Test]
     public async Task GenerateAsync_WithMinorVersionBump_ReturnsMediumSeverity()
     {
         var request = CreateRequestWithChangelog("1.2.0", "1.3.0", "Added feature");
@@ -315,9 +354,11 @@ public sealed class RuleBasedReportGeneratorTests
     }
 
     [Test]
-    public async Task GenerateAsync_WithPatchVersionBump_ReturnsLowSeverity()
+    [Arguments("1.2.0", "1.2.1")]
+    [Arguments("0.3.1", "0.3.2")]
+    public async Task GenerateAsync_WithPatchVersionBump_ReturnsLowSeverity(string fromVersion, string toVersion)
     {
-        var request = CreateRequestWithChangelog("1.2.0", "1.2.1", "Fixed bug");
+        var request = CreateRequestWithChangelog(fromVersion, toVersion, "Fixed bug");
 
         var result = await _generator.GenerateAsync(request, CancellationToken.None);
 
