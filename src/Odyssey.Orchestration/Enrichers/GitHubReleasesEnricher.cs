@@ -40,7 +40,7 @@ internal sealed partial class GitHubReleasesEnricher(
     /// Keyed by credential too: a private repository answers differently per token, so one caller must not
     /// see another's notes. A null value is a repository GitHub says is not there.
     /// </summary>
-    private readonly ExpiringCache<(string Owner, string Repo, AuthCredential Credential), ReleaseList?> _cache =
+    private readonly ExpiringCache<(string Owner, string Repo, AuthCredential Credential, int Page), ReleaseList?> _cache =
         new("GitHub release-list", CacheDuration, MaxCacheEntries, logger, timeProvider);
 
     /// <inheritdoc/>
@@ -72,7 +72,10 @@ internal sealed partial class GitHubReleasesEnricher(
             var mayBeBeyondPage = releases.HasMore && releases.TagsVersions && MayBeOlderThanPage(releases, releasedAt);
             if (release is null && mayBeBeyondPage)
             {
-                release = await TryFetchTagAsync(
+                var (onOlderPage, concluded) = await FindOnOlderPagesAsync(
+                    new GitHubRepo(owner, repoName), source.Credential, normalizedVersion, packageNames, releasedAt, bare is not null,
+                    cancellationToken);
+                release = concluded ? onOlderPage : await TryFetchTagAsync(
                     owner, repoName,
                     LookupTags(normalizedVersion, LearnedPrefix(releases, packageNames), bare, BareConvention(releases)),
                     source.Credential, cancellationToken);
