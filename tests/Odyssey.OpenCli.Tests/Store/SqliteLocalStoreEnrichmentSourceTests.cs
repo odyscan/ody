@@ -160,13 +160,44 @@ public sealed class SqliteLocalStoreEnrichmentSourceTests : IDisposable
         await Assert.That(first.EnrichmentSourcesDiscoveredAt).IsNull();
 
         var stamp = new DateTime(2026, 6, 16, 9, 0, 0, DateTimeKind.Utc);
-        await store.SaveEnrichmentSourcesAsync(first.Id, [], stamp, CancellationToken.None);
+        await store.SaveEnrichmentSourcesAsync(first.Id,
+            [new EnrichmentSource(ScanSourceType.GitHubReleases, "https://example/releases", "GitHub Releases", "", false)],
+            stamp, CancellationToken.None);
 
         var rediscovered = SampleIntegration("Polly", "8.1.0") with { Id = Guid.NewGuid() };
         var returned = await store.UpsertIntegrationAsync(rediscovered, CancellationToken.None);
 
         await Assert.That(returned.EnrichmentSourcesDiscoveredAt).IsEqualTo(stamp)
             .Because("the returned entry carries the stored stamp, so a caller need not read again");
+    }
+
+    [Test]
+    [Arguments("8.0.0", true)]
+    [Arguments("8.1.0", false)]
+    public async Task UpsertIntegrationAsync_NothingFound_KeepsTheStampOnlyWhileTheVersionStays(string version, bool kept)
+    {
+        var (store, first) = await CreateStoreWithIntegrationAsync("Polly", "8.0.0");
+        var stamp = new DateTime(2026, 6, 16, 9, 0, 0, DateTimeKind.Utc);
+        await store.SaveEnrichmentSourcesAsync(first.Id, [], stamp, CancellationToken.None);
+
+        await store.UpsertIntegrationAsync(SampleIntegration("Polly", version) with { Id = Guid.NewGuid() }, CancellationToken.None);
+
+        var stored = await FindIntegrationAsync(store, "nuget", "Polly");
+        await Assert.That(stored!.EnrichmentSourcesDiscoveredAt).IsEqualTo(kept ? stamp : null);
+        await Assert.That(stored.HasEnrichmentSources).IsFalse();
+    }
+
+    [Test]
+    public async Task ListIntegrationsAsync_SourcesSaved_SaysTheIntegrationHasSources()
+    {
+        var (store, first) = await CreateStoreWithIntegrationAsync("Polly", "8.0.0");
+        await store.SaveEnrichmentSourcesAsync(first.Id,
+            [new EnrichmentSource(ScanSourceType.GitHubReleases, "https://example/releases", "GitHub Releases", "", false)],
+            DateTime.UtcNow, CancellationToken.None);
+
+        var stored = await FindIntegrationAsync(store, "nuget", "Polly");
+
+        await Assert.That(stored!.HasEnrichmentSources).IsTrue();
     }
 
     [Test]

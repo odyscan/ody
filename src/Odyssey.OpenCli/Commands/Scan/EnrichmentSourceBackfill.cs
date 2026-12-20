@@ -12,7 +12,8 @@ namespace Odyssey.OpenCli.Commands.Scan;
 
 /// <summary>
 /// Finds and saves the enrichment sources (GitHub Releases, changelog, RSS) of the integrations that have none
-/// yet, several at once, before <c>scan</c> polls. A failed lookup is retried on the next scan.
+/// yet, several at once, before <c>scan</c> polls. A failed lookup is retried on the next scan; one that found
+/// nothing waits a week, or until <c>discover</c> sees a new version.
 /// </summary>
 internal sealed class EnrichmentSourceBackfill(
     ILogger<EnrichmentSourceBackfill> logger,
@@ -20,6 +21,8 @@ internal sealed class EnrichmentSourceBackfill(
     IServiceScopeFactory scopeFactory)
 {
     private const int LookupsAtOnce = 8;
+
+    private static readonly TimeSpan NothingFoundWait = TimeSpan.FromDays(7);
 
     /// <summary>
     /// Saves the sources found with <paramref name="stamp"/> as their discovered-at time, and writes a progress
@@ -34,7 +37,7 @@ internal sealed class EnrichmentSourceBackfill(
     {
         ArgumentNullException.ThrowIfNull(candidates);
 
-        var pending = candidates.Where(NeedsResolution).ToList();
+        var pending = candidates.Where(entry => NeedsResolution(entry, stamp)).ToList();
         if (pending.Count == 0)
         {
             return;
@@ -53,7 +56,7 @@ internal sealed class EnrichmentSourceBackfill(
             async (entry, ct) =>
             {
                 var sources = await LookUpAsync(resolver, entry, credentialFor, ct).ConfigureAwait(false);
-                if (sources is { Count: > 0 })
+                if (sources is not null)
                 {
                     await SaveAsync(entry, sources, stamp, oneSaveAtATime, ct).ConfigureAwait(false);
                 }
@@ -89,7 +92,7 @@ internal sealed class EnrichmentSourceBackfill(
             if (sources.Count == 0)
             {
                 logger.LogDebug(
-                    "Found no enrichment sources for {Ecosystem}/{Name}; the next scan tries again.",
+                    "Found no enrichment sources for {Ecosystem}/{Name}; scans look again in a week, or at a new version.",
                     entry.Ecosystem,
                     entry.Identifier);
             }
@@ -134,10 +137,14 @@ internal sealed class EnrichmentSourceBackfill(
         }
     }
 
-    private static bool NeedsResolution(InventoryEntry entry) =>
-        entry.EnrichmentSourcesDiscoveredAt is null
+    private static bool NeedsResolution(InventoryEntry entry, DateTime now) =>
+        IsStale(entry, now)
         && HasEnrichmentDiscoverer(entry.Ecosystem)
         && !string.IsNullOrEmpty(entry.ResolvedFeedUrl);
+
+    private static bool IsStale(InventoryEntry entry, DateTime now) =>
+        entry.EnrichmentSourcesDiscoveredAt is not { } lookedUp
+        || !entry.HasEnrichmentSources && now - lookedUp >= NothingFoundWait;
 
     private static bool HasEnrichmentDiscoverer(string ecosystem) =>
         ecosystem.IsEcosystem(NuGetEcosystem.Key) || ecosystem.IsEcosystem(NpmEcosystem.Key);
