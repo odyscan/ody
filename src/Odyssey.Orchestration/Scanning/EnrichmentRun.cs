@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Scanner;
+using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.Abstractions.Versioning;
 using Odyssey.Orchestration.Scanning.Models;
 
@@ -17,19 +18,33 @@ internal sealed class EnrichmentRun(
     IReadOnlyList<EnricherBinding> enrichers,
     SourceBudget budget,
     LinkedChangelogReader linkedChangelogs,
+    PackageChangelogReader packageChangelogs,
     ILogger logger)
 {
     private readonly EnrichmentOutcomes _outcomes = new();
 
     private readonly Dictionary<ConfiguredSource, HashSet<string>> _versionsParkingLeftWithoutNotes = [];
 
-    /// <summary>A run over the sources that have an enricher, judging retry hints by <paramref name="clock"/>.</summary>
+    /// <summary>
+    /// A run over the sources that have an enricher, falling back to the changelogs the packages of
+    /// <paramref name="detectorSources"/> ship, judging retry hints by <paramref name="clock"/>.
+    /// </summary>
     public static EnrichmentRun For(
         VersionSourceFactory sourceFactory,
         IReadOnlyList<ConfiguredSource> enricherSources,
+        IReadOnlyList<ConfiguredSource> detectorSources,
         TimeProvider clock,
         ILogger logger)
     {
+        var changelogEnricher = sourceFactory.GetEnricher(ScanSourceType.Changelog);
+        List<(SourceDescriptor, IPackageChangelogLocator)> packageLocators =
+        [
+            .. detectorSources
+                .Select(source => (Descriptor: source.ToEnricherDescriptor() with { Credential = AuthCredential.None }, Locator: sourceFactory.GetPackageChangelogLocator(source.Type)))
+                .Where(l => l.Locator is not null)
+                .Select(l => (l.Descriptor, l.Locator!)),
+        ];
+
         List<EnricherBinding> enrichers =
         [
             .. enricherSources
@@ -41,7 +56,8 @@ internal sealed class EnrichmentRun(
         return new EnrichmentRun(
             enrichers,
             new SourceBudget(clock, logger),
-            new LinkedChangelogReader(sourceFactory.GetEnricher(ScanSourceType.Changelog), logger),
+            new LinkedChangelogReader(changelogEnricher, logger),
+            new PackageChangelogReader(packageLocators, changelogEnricher, logger),
             logger);
     }
 
@@ -154,6 +170,7 @@ internal sealed class EnrichmentRun(
     {
         var answers = await AskEveryEnricherAsync(versionString, releasedAt, cancellationToken);
         var notes = await linkedChangelogs.AddToAsync(SourceAnswer.NotesOf(answers), versionString, cancellationToken);
+        notes = await packageChangelogs.AddToAsync(notes, versionString, cancellationToken);
         return (answers, notes);
     }
 

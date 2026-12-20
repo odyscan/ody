@@ -5,7 +5,7 @@ using System.Text;
 namespace Odyssey.OpenCli.E2E.Tests;
 
 /// <summary>
-/// Serves canned npm, NuGet and OSV payloads to every HttpClient the CLI builds, so the real engine clients
+/// Serves canned npm, NuGet, OSV and jsDelivr payloads to every HttpClient the CLI builds, so the real engine clients
 /// run without network. Anything unexpected is recorded and answered 404. Full and abbreviated packument
 /// requests share one document, since the parser reads the same keys from either.
 /// </summary>
@@ -55,6 +55,11 @@ internal sealed class FakeRegistryHttpMessageHandler(HermeticRegistries registri
             var isReleaseNotesLeaf = path.StartsWith($"{HermeticRegistries.NuGetRegistrationsPath}serilog/", StringComparison.Ordinal);
             if (isReleaseNotesLeaf)
                 return Task.FromResult(Json("{}"));
+        }
+
+        if (requestUri.Host == "data.jsdelivr.com")
+        {
+            return Task.FromResult(Json("""{"files":[{"name":"/package.json"}]}"""));
         }
 
         if (requestUri.Host == "api.osv.dev")

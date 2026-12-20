@@ -28,6 +28,9 @@ below, so add each change under Unreleased as it lands.
   (`ody --no-color`); piped output and `--json` are never colored. Table borders are dim, in the REPL as well.
 - `report show` takes the package as an argument: `ody report show npm:aws-sdk`, or a bare name for every
   ecosystem.
+- `scan` reads the changelog an npm package ships, through jsDelivr, for a version no other source has a
+  changelog section or release for. `rxjs` 7.x now has notes, though its repository keeps no changelog on its
+  default branch. Only packages from the public npm registry are looked up.
 
 ### Changed
 

@@ -35,7 +35,7 @@ internal sealed class IntegrationScannerService(
             var run = await DetectAsync(detectorSources, request, cancellationToken);
             var versions = SortDetected(run.Detection.Versions, request);
             ReportSorted(versions, request, activity);
-            var enrichment = await EnrichAsync(versions, enricherSources, request, cancellationToken);
+            var enrichment = await EnrichAsync(versions, enricherSources, detectorSources, request, cancellationToken);
 
             OdysseyMetrics.DependenciesDiscovered.Add(enrichment.Deltas.Count,
                 new TagList { { "ecosystem", request.Ecosystem } });
@@ -113,6 +113,7 @@ internal sealed class IntegrationScannerService(
     private async Task<EnrichmentResult> EnrichAsync(
         DetectedVersions versions,
         IReadOnlyList<ConfiguredSource> enricherSources,
+        IReadOnlyList<ConfiguredSource> detectorSources,
         ScanRequest request,
         CancellationToken cancellationToken)
     {
@@ -121,7 +122,7 @@ internal sealed class IntegrationScannerService(
         enrichActivity?.SetTag("enricher.count", enricherSources.Count);
         enrichActivity?.SetTag("awaiting_notes.count", request.VersionsAwaitingNotes.Count);
 
-        return await EnrichmentRun.For(sourceFactory, enricherSources, timeProvider, logger).EnrichAsync(
+        return await EnrichmentRun.For(sourceFactory, enricherSources, detectorSources, timeProvider, logger).EnrichAsync(
             versions.ToEnrich, request.VersionsAwaitingNotes, versions.Unique, request.TracksPrerelease, cancellationToken);
     }
 

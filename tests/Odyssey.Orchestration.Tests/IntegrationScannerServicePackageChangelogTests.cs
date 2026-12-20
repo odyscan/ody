@@ -1,0 +1,124 @@
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using Odyssey.Abstractions.Scanner;
+using Odyssey.Abstractions.Security.CredentialTrust;
+using Odyssey.Npm;
+using Odyssey.Orchestration.Scanning.Models;
+using Odyssey.Tests.Common;
+
+namespace Odyssey.Orchestration.Scanning.Tests;
+
+/// <summary>A version no source gave a changelog section is read from the changelog its published package ships.</summary>
+public sealed class IntegrationScannerServicePackageChangelogTests
+{
+    private const string PackageFile = "https://cdn.jsdelivr.net/npm/rxjs@7.8.2/CHANGELOG.md";
+    private const string Registry = "https://registry.npmjs.org/";
+
+    private static readonly VersionEnrichment PackageSection =
+        new(ScanSourceType.Changelog, "- From the package", PackageFile, EnrichmentKind.ChangelogSection);
+
+    private readonly FakeScannerRegistrations _registrations = new();
+    private readonly IPackageChangelogLocator _locator = Substitute.For<IPackageChangelogLocator>();
+    private readonly IVersionEnricher _changelog = Substitute.For<IVersionEnricher>();
+
+    public IntegrationScannerServicePackageChangelogTests()
+    {
+        _locator.FindAsync(Arg.Any<SourceDescriptor>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(PackageFile);
+        _changelog.EnrichVersionAsync(Arg.Is<SourceDescriptor>(d => d.Url == PackageFile), "7.8.2", Arg.Any<DateTime?>(), Arg.Any<CancellationToken>())
+            .Returns(PackageSection);
+        _registrations.AddPackageChangelogLocator(ScanSourceType.Npm, _locator);
+        _registrations.AddEnricher(ScanSourceType.Changelog, _changelog);
+    }
+
+    [Test]
+    public async Task ScanAsync_WhenNoSourceHasASection_ReadsThePackagesChangelogAnonymously()
+    {
+        var result = await Scan();
+
+        await Assert.That(result.Versions.Single().Enrichments).IsEquivalentTo([PackageSection]);
+        await _locator.Received(1).FindAsync(
+            Arg.Is<SourceDescriptor>(d => d.Url == Registry && d.PackageId == "rxjs"), "7.8.2", Arg.Any<CancellationToken>());
+        await _changelog.Received(1).EnrichVersionAsync(
+            Arg.Is<SourceDescriptor>(d => d.Url == PackageFile && d.Credential == AuthCredential.None),
+            "7.8.2",
+            Arg.Any<DateTime?>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task ScanAsync_WhenTheRepositoryChangelogHasASection_DoesNotLookInThePackage()
+    {
+        var repoSection = new VersionEnrichment(ScanSourceType.Changelog, "- From the repository", "repo", EnrichmentKind.ChangelogSection);
+        _changelog.EnrichVersionAsync(Arg.Is<SourceDescriptor>(d => d.Url == "https://github.com/o/r"), "7.8.2", Arg.Any<DateTime?>(), Arg.Any<CancellationToken>())
+            .Returns(repoSection);
+
+        var result = await Scan(withRepositoryChangelog: true);
+
+        await Assert.That(result.Versions.Single().Enrichments).IsEquivalentTo([repoSection]);
+        await Assert.That(_locator.ReceivedCalls()).IsEmpty();
+    }
+
+    [Test]
+    public async Task ScanAsync_WhenThePackageShipsNoChangelog_LeavesTheVersionWithoutNotes()
+    {
+        _locator.FindAsync(Arg.Any<SourceDescriptor>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((string?)null);
+
+        var result = await Scan();
+
+        await Assert.That(result.Versions.Single().Enrichments).IsEmpty();
+        await Assert.That(_changelog.ReceivedCalls()).IsEmpty();
+    }
+
+    [Test]
+    public async Task ScanAsync_AVersionAwaitingNotes_GetsThePackagesChangelogToo()
+    {
+        _changelog.EnrichVersionAsync(Arg.Any<SourceDescriptor>(), "7.0.0", Arg.Any<DateTime?>(), Arg.Any<CancellationToken>())
+            .Returns(PackageSection);
+
+        var result = await Scan(awaitingNotes: ["7.0.0"]);
+
+        await Assert.That(result.RecoveredEnrichments["7.0.0"]).IsEquivalentTo([PackageSection]);
+    }
+
+    [Test]
+    public async Task ScanAsync_WhenTheLookupKeepsFailing_StopsAfterTwoVersionsAndWarns()
+    {
+        _locator.FindAsync(Arg.Any<SourceDescriptor>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new HttpRequestException("down"));
+        var logger = new CapturingLogger<IntegrationScannerService>();
+
+        var result = await Scan(logger, versions: ["7.8.0", "7.8.1", "7.8.2"]);
+
+        await _locator.ReceivedWithAnyArgs(2).FindAsync(default!, default!, default);
+        await Assert.That(result.Versions).Count().IsEqualTo(3);
+        await Assert.That(result.Parked).IsEmpty();
+        await Assert.That(logger.Warnings.Any(w => w.Contains("rest of this scan"))).IsTrue();
+    }
+
+    private Task<ScanResult> Scan(
+        CapturingLogger<IntegrationScannerService>? logger = null,
+        string[]? versions = null,
+        string[]? awaitingNotes = null,
+        bool withRepositoryChangelog = false)
+    {
+        var detector = Substitute.For<IVersionDetector>();
+        detector.DetectVersionsAsync(Arg.Any<SourceDescriptor>(), Arg.Any<ScanContext>(), Arg.Any<CancellationToken>())
+            .Returns(new VersionDetection(
+                [.. (versions ?? ["7.8.2"]).Select(v => new VersionInfo(v, new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc)))],
+                Enumerated: true));
+        _registrations.AddDetector(NpmEcosystem.Key, detector);
+
+        List<ConfiguredSource> sources =
+            [new(ScanSourceType.Npm, Registry, "rxjs", Ecosystem: NpmEcosystem.Key) { Credential = AuthCredential.None }];
+        if (withRepositoryChangelog)
+            sources.Add(new ConfiguredSource(ScanSourceType.Changelog, "https://github.com/o/r") { Credential = AuthCredential.None });
+
+        var request = new ScanRequest(Guid.NewGuid(), "rxjs", NpmEcosystem.Key, "6.4.0", sources)
+        {
+            VersionsAwaitingNotes = (awaitingNotes ?? []).ToDictionary(v => v, _ => (DateTime?)new DateTime(2026, 8, 1, 0, 0, 0, DateTimeKind.Utc)),
+        };
+
+        return _registrations.CreateScanner(logger, new FakeTimeProvider(new DateTimeOffset(2026, 10, 2, 0, 0, 0, TimeSpan.Zero)))
+            .ScanAsync(request, CancellationToken.None);
+    }
+}

@@ -28,6 +28,13 @@ internal sealed partial class GitHubChangelogEnricher
             ? uri.ToGitHubFileUrl() ?? string.Empty
             : string.Empty;
 
+    /// <summary>A file in a published npm package, as <see cref="NpmPackageChangelogLocator"/> names it. Read anonymously.</summary>
+    private static bool IsPackageFile(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri)
+        && uri.Scheme == Uri.UriSchemeHttps
+        && uri.Host.Equals("cdn.jsdelivr.net", StringComparison.OrdinalIgnoreCase)
+        && uri.AbsolutePath.StartsWith("/npm/", StringComparison.Ordinal);
+
     private static bool IsChangelogFile(string name) =>
         name.EndsWith(".md", StringComparison.OrdinalIgnoreCase)
         || ChangelogFileNames.All.Contains(name, StringComparer.Ordinal);

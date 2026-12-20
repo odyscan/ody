@@ -8,8 +8,8 @@ using Odyssey.Orchestration.Scanning.Models;
 namespace Odyssey.Orchestration.Enrichers;
 
 /// <summary>
-/// Reads a version's section from a GitHub repository's changelog file. Sources that are not on GitHub
-/// are ignored, since every fetch goes to <c>raw.githubusercontent.com</c>.
+/// Reads a version's section from a GitHub repository's changelog file, or from the changelog file a published npm
+/// package ships, on <c>cdn.jsdelivr.net</c>. Any other source is ignored.
 /// </summary>
 internal sealed partial class GitHubChangelogEnricher(
     IHttpClientFactory httpClientFactory,
@@ -70,7 +70,13 @@ internal sealed partial class GitHubChangelogEnricher(
         if (!EnrichableSourceTypes.Contains(source.Type))
             return null;
 
-        if (GitHubRepo.Parse(source.Url) is not (var owner, var repoName))
+        string owner, repoName, fileUrl;
+        var credential = source.Credential;
+        if (GitHubRepo.Parse(source.Url) is (var gitHubOwner, var gitHubRepo))
+            (owner, repoName, fileUrl) = (gitHubOwner, gitHubRepo, NamedFileUrl(source.Url));
+        else if (IsPackageFile(source.Url))
+            (owner, repoName, fileUrl, credential) = (string.Empty, string.Empty, source.Url, AuthCredential.None);
+        else
             return null;
 
         var normalizedVersion = version.TrimVersionPrefix();
@@ -81,7 +87,7 @@ internal sealed partial class GitHubChangelogEnricher(
 
         try
         {
-            var changelog = await GetChangelogAsync(owner, repoName, NamedFileUrl(source.Url), source.Credential, cancellationToken);
+            var changelog = await GetChangelogAsync(owner, repoName, fileUrl, credential, cancellationToken);
             if (changelog is null)
             {
                 activity?.SetTag(EnrichmentEnding.SpanTagName, EnrichmentEnding.NoSource.SpanTag);

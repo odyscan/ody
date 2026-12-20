@@ -20,6 +20,9 @@ internal sealed class FakeScannerRegistrations : IKeyedServiceProvider
     public void AddEnricher(ScanSourceType sourceType, IVersionEnricher enricher) =>
         _services[(typeof(IVersionEnricher), sourceType)] = enricher;
 
+    public void AddPackageChangelogLocator(ScanSourceType sourceType, IPackageChangelogLocator locator) =>
+        _services[(typeof(IPackageChangelogLocator), sourceType)] = locator;
+
     public IntegrationScannerService CreateScanner(
         ILogger<IntegrationScannerService>? logger = null, TimeProvider? timeProvider = null) =>
         new(new VersionSourceFactory(this, NullLogger<VersionSourceFactory>.Instance),
