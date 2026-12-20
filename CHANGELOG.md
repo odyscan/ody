@@ -31,8 +31,9 @@ below, so add each change under Unreleased as it lands.
 
 ### Changed
 
-- A report lists stable versions only, unless the workspace runs a prerelease: betas and nightlies between
-  the installed version and the target are left out, and their notes are no longer looked up. A `typescript`
+- A report lists stable versions only, unless the workspace runs a prerelease (its installed version is one, such
+  as `2.0.0-rc.1`): betas and nightlies between the installed version and the target are left out, and their
+  notes are no longer looked up. A `typescript`
   report from 5.7.3 to 7.0.2 listed 670 versions. Reports already written keep their versions until a scan
   writes them again.
 - A version older than a repository's newest 100 GitHub releases is found on its older release pages, read
