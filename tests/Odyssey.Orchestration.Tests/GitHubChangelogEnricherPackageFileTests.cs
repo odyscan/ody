@@ -1,0 +1,34 @@
+using static Odyssey.Orchestration.Enrichers.Tests.GitHubChangelogEnricherSetup;
+
+namespace Odyssey.Orchestration.Enrichers.Tests;
+
+public sealed class GitHubChangelogEnricherPackageFileTests
+{
+    private const string PackageFile = "https://cdn.jsdelivr.net/npm/rxjs@7.8.2/CHANGELOG.md";
+
+    [Test]
+    public async Task EnrichVersionAsync_ChangelogInsideAPublishedPackage_ReadsThatFile()
+    {
+        var (enricher, handler) = CreateEnricher();
+        handler.AddResponse(PackageFile, BuildChangelog("7.8.2", "- Package change"));
+
+        var result = await enricher.EnrichVersionAsync(MakeSource(url: PackageFile), "7.8.2", null, CancellationToken.None);
+
+        await Assert.That(result!.Text).Contains("Package change");
+        await Assert.That(result.Url).IsEqualTo(PackageFile);
+        await Assert.That(handler.SentRequests.Select(r => r.RequestUri!.AbsoluteUri)).IsEquivalentTo([PackageFile]);
+    }
+
+    [Test]
+    [Arguments("https://cdn.jsdelivr.net/gh/owner/repo/CHANGELOG.md")]
+    [Arguments("https://example.com/npm/rxjs@7.8.2/CHANGELOG.md")]
+    public async Task EnrichVersionAsync_OtherHostOrRoute_ReadsNothing(string url)
+    {
+        var (enricher, handler) = CreateEnricher();
+
+        var result = await enricher.EnrichVersionAsync(MakeSource(url: url), "7.8.2", null, CancellationToken.None);
+
+        await Assert.That(result).IsNull();
+        await Assert.That(handler.SentRequests).IsEmpty();
+    }
+}

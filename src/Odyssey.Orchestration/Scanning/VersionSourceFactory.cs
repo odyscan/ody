@@ -21,6 +21,10 @@ internal sealed class VersionSourceFactory(
     public IVersionEnricher? GetEnricher(ScanSourceType sourceType)
         => serviceProvider.GetKeyedService<IVersionEnricher>(sourceType);
 
+    /// <summary>The package changelog locator registered under the <paramref name="sourceType"/> key.</summary>
+    public IPackageChangelogLocator? GetPackageChangelogLocator(ScanSourceType sourceType)
+        => serviceProvider.GetKeyedService<IPackageChangelogLocator>(sourceType);
+
     /// <summary>
     /// Splits sources by what is registered to handle them: detectors by ecosystem, enrichers by source
     /// type. A source can be both, as a NuGet feed is polled for versions and read for release notes.
