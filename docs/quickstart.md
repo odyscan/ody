@@ -65,9 +65,13 @@ Severity is one of:
 | Severity | Meaning |
 |---|---|
 | Critical | At least one breaking change |
-| High | A major version bump whose notes give migration steps, or whose major release has no notes |
+| High | A major version bump whose notes give migration steps, or whose first release has no notes |
 | Medium | A minor version bump, or a major one whose notes show no breaking change |
 | Low | A patch bump |
+
+Below 1.0, a bump of the leftmost non-zero part (0.3 → 0.4, 0.0.3 → 0.0.4) counts as a major bump, since
+it may break; its first release is `0.4.0` or `0.0.4`. A bump that stays on its line (0.3.1 → 0.3.2) is a
+patch.
 
 A security advisory raises a report to the advisory's own severity when that is worse. A report can also be
 about the version you have now rather than an upgrade: it is Critical when the registry has removed that

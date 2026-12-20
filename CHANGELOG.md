@@ -37,7 +37,7 @@ below, so add each change under Unreleased as it lands.
   scan writes them again.
 - Below 1.0, a bump of the leftmost non-zero part (0.3 → 0.4, 0.0.3 → 0.0.4) may break, so it grades like a
   major bump: up to High, by the notes of its first release (`0.4.0`, `0.0.4`). A 0.x line in the report
-  whose first release is missing keeps it High. A patch inside a 0.x line (0.3.1 → 0.3.2) stays Low.
+  whose first release is missing keeps it High. A bump that stays on its line (0.3.1 → 0.3.2) stays Low.
 - On a terminal, `ody scan` shows its progress on one line with a spinner that rewrites itself, and erases it
   before the summary. When stderr is piped, the progress lines stay as they were.
 - `ody scan` looks up the release-note and changelog sources of every package before it checks for new
