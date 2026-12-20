@@ -8,26 +8,20 @@ public static class InternalScanTargetsExtensions
 {
     extension(IServiceCollection services)
     {
-        /// <summary>Registers the ranges <see cref="InternalScanTargets.ConfigurationKey"/> names.</summary>
-        /// <exception cref="ArgumentException">
-        /// An entry is not an allowed CIDR range, or the key holds one value.
-        /// </exception>
+        /// <summary>
+        /// Registers the ranges <see cref="InternalScanTargets.ConfigurationKey"/> names: an array, or one
+        /// comma-separated value such as <c>10.20.0.5/32,10.30.0.0/24</c>.
+        /// </summary>
+        /// <exception cref="ArgumentException">An entry is not an allowed CIDR range.</exception>
         public IServiceCollection AddInternalScanTargets(IConfiguration configuration)
         {
             ArgumentNullException.ThrowIfNull(configuration);
 
             var section = configuration.GetSection(InternalScanTargets.ConfigurationKey);
+            var oneLine = (section.Value ?? "").Split(
+                ',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-            if (!string.IsNullOrEmpty(section.Value))
-            {
-                throw new ArgumentException(
-                    $"{InternalScanTargets.ConfigurationKey} is a list of CIDR ranges, not one value. Write " +
-                    "it as an array, or number the environment variable, for example " +
-                    "Odyssey__InternalScanTargets__0.",
-                    nameof(configuration));
-            }
-
-            return services.AddInternalScanTargets(section.Get<string[]>());
+            return services.AddInternalScanTargets([.. oneLine, .. section.Get<string[]>() ?? []]);
         }
 
         /// <summary>Parses and registers <paramref name="entries"/>, so a bad entry fails startup.</summary>
