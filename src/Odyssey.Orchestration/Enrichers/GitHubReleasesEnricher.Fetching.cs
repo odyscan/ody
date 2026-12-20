@@ -1,9 +1,10 @@
 ﻿using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.Abstractions;
+using Odyssey.Abstractions.Scanner;
 using Odyssey.Abstractions.Security;
+using Odyssey.Abstractions.Security.CredentialTrust;
 
 namespace Odyssey.Orchestration.Enrichers;
 
@@ -53,36 +54,99 @@ internal sealed partial class GitHubReleasesEnricher
     }
 
     /// <summary>
-    /// The version's release on the pages after the first, read while it may be older than the last page read.
-    /// <c>Concluded</c> only when found or the list ended: GitHub does not order releases strictly by date, so a
-    /// page past the version's date is no proof, and its tag is then looked up. No lone spelling: a sibling package
-    /// can start at an old version number, on a newer page.
+    /// The release of a version that may be past the first page: on the older pages when it is dated, else by its
+    /// tag. Nothing is read when page 1 holds a bare tag and shows no prefix that could beat it.
     /// </summary>
-    private async Task<(GitHubRelease? Release, bool Concluded)> FindOnOlderPagesAsync(
-        GitHubRepo repo, AuthCredential credential, string version, string[] packageNames,
-        DateTime? releasedAt, bool bareOnFirstPage, CancellationToken cancellationToken)
+    private async Task<GitHubRelease?> FindBeyondFirstPageAsync(
+        GitHubRepo repo, AuthCredential credential, ReleaseList firstPage, VersionToFind version,
+        CancellationToken cancellationToken)
     {
-        if (releasedAt is null)
-            return (null, false);
+        var learnedPrefix = LearnedPrefix(firstPage, version.PackageNames);
+        if (version.BareOnFirstPage is not null && learnedPrefix is null)
+            return null;
 
+        var older = version.ReleasedAt is { } dated
+            ? await FindOnOlderPagesAsync(
+                repo, credential,
+                new OlderPagesLookup(version.Version, version.PackageNames, dated, version.BareOnFirstPage is null, learnedPrefix),
+                cancellationToken)
+            : OlderPagesResult.Unsettled(null);
+        if (older.IsSettled)
+            return older.Release;
+
+        var tags = LookupTags(version.Version, learnedPrefix, version.BareOnFirstPage, BareConvention(firstPage));
+        return await TryFetchTagAsync(repo.Owner, repo.Name, tags, credential, cancellationToken) ?? older.Release;
+    }
+
+    /// <summary>
+    /// The version's release on the pages after the first, read while it may be older than the last page read. Only
+    /// the package's own prefixed tag ends the walk while a prefix is known; the first bare tag waits as a fallback,
+    /// since a sibling's bare tag can sit on a newer page. No lone spelling, for the same reason.
+    /// </summary>
+    private async Task<OlderPagesResult> FindOnOlderPagesAsync(
+        GitHubRepo repo, AuthCredential credential, OlderPagesLookup lookup, CancellationToken cancellationToken)
+    {
+        GitHubRelease? bare = null;
         for (var page = 2; page <= MaxPages; page++)
         {
-            if (await GetReleasePageAsync(repo.Owner, repo.Name, credential, page, cancellationToken) is not { } older)
-                return (null, false);
+            if (await TryGetOlderPageAsync(repo, credential, page, cancellationToken) is not { } older)
+                return OlderPagesResult.Unsettled(bare);
 
-            var release = MatchByPrefix(older, version, packageNames)
-                ?? (bareOnFirstPage ? null : MatchBare(older, version));
-            if (release is not null)
-                return (release, true);
+            if (MatchByPrefix(older, lookup.Version, lookup.PackageNames) is { } prefixed)
+                return OlderPagesResult.Settled(prefixed);
+
+            bare ??= lookup.BareAllowed ? MatchBare(older, lookup.Version) : null;
+            if (bare is not null && lookup.LearnedPrefix is null)
+                return OlderPagesResult.Settled(bare);
 
             if (!older.HasMore)
-                return (null, true);
+                return OlderPagesResult.Settled(bare);
 
-            if (!MayBeOlderThanPage(older, releasedAt))
-                return (null, false);
+            if (!MayBeOlderThanPage(older, lookup.ReleasedAt))
+                break;
         }
 
-        return (null, false);
+        return OlderPagesResult.Unsettled(bare);
+    }
+
+    /// <summary>
+    /// An older page, or <c>null</c> when GitHub says it is not there or answered with a temporary failure: the
+    /// version's tag is then looked up, as it was before pages were read.
+    /// </summary>
+    private async Task<ReleaseList?> TryGetOlderPageAsync(
+        GitHubRepo repo, AuthCredential credential, int page, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await GetReleasePageAsync(repo.Owner, repo.Name, credential, page, cancellationToken);
+        }
+        catch (TransientHttpRequestException ex)
+        {
+            logger.LogDebug(ex, "GitHub release page {Page} of {Owner}/{Repo} failed; looking the tag up instead", page, repo.Owner, repo.Name);
+            return null;
+        }
+    }
+
+    /// <summary>The version a lookup is for, its package's tag names, its publish date, and page 1's bare tag for it.</summary>
+    private sealed record VersionToFind(
+        string Version, string[] PackageNames, DateTime? ReleasedAt, GitHubRelease? BareOnFirstPage);
+
+    /// <summary>
+    /// What the older pages are searched by. <c>BareAllowed</c> is false when page 1 already holds a bare tag, so
+    /// only a prefixed one can beat it; <c>LearnedPrefix</c> is the package's tag prefix page 1 shows, if any.
+    /// </summary>
+    private sealed record OlderPagesLookup(
+        string Version, string[] PackageNames, DateTime ReleasedAt, bool BareAllowed, string? LearnedPrefix);
+
+    /// <summary>
+    /// The older pages' answer. <c>Settled</c>: found, or the list ended, so no tag lookup is needed. <c>Bare</c> is
+    /// the fallback when the tag lookup finds nothing.
+    /// </summary>
+    private sealed record OlderPagesResult(GitHubRelease? Release, bool IsSettled)
+    {
+        public static OlderPagesResult Settled(GitHubRelease? release) => new(release, true);
+
+        public static OlderPagesResult Unsettled(GitHubRelease? bare) => new(bare, false);
     }
 
     /// <summary>One page of the repository's releases, or <c>null</c> where GitHub says it is not there.</summary>
