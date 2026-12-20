@@ -106,7 +106,7 @@ public sealed class RuleBasedReportGenerator(
             : VersionMetadataComparison.None;
 
     /// <summary>
-    /// Critical on any breaking change. A major bump is High only with migration steps or a major release
+    /// Critical on any breaking change. A breaking bump is High only with migration steps or a line
     /// nobody could read; otherwise the bump grades it.
     /// </summary>
     private Severity Graded(ReportRequest request, int breakingChanges, int migrationSteps)
@@ -117,27 +117,48 @@ public sealed class RuleBasedReportGenerator(
         }
 
         var bump = DetermineSemverBump(request);
-        return bump == Severity.High && migrationSteps == 0 && MajorReleasesWereRead(request) ? Severity.Medium : bump;
+        return bump == Severity.High && migrationSteps == 0 && CrossedLinesWereRead(request) ? Severity.Medium : bump;
     }
 
     /// <summary>
-    /// True when each major the upgrade crosses has its stable <c>N.0.0</c> in the report, and every
-    /// <c>N.0.0</c> there, prereleases included, has notes: only then does finding no break mean none.
+    /// True when each line the upgrade crosses has its stable first release in the report, and every first
+    /// release there, prereleases included, has notes: only then does finding no break mean none. Every
+    /// major counts as crossed; a 0.x line counts only when a version of it is in the report.
     /// </summary>
-    private static bool MajorReleasesWereRead(ReportRequest request)
+    private static bool CrossedLinesWereRead(ReportRequest request)
     {
-        var fromMajor = NuGetVersion.Parse(request.FromVersion).Major;
-        var toMajor = NuGetVersion.Parse(request.ToVersion).Major;
-        var firstReleases = request.VersionChangelogs
+        var fromLine = LineStart(NuGetVersion.Parse(request.FromVersion));
+        var toLine = LineStart(NuGetVersion.Parse(request.ToVersion));
+        bool IsCrossed(NuGetVersion line) => line > fromLine && line <= toLine;
+
+        var versions = request.VersionChangelogs
             .Select(c => (Version: ParseOrNull(c.VersionString), c.Notes))
-            .Where(c => c.Version is { Minor: 0, Patch: 0, Revision: 0 } && c.Version.Major > fromMajor && c.Version.Major <= toMajor)
+            .Where(c => c.Version is not null)
+            .ToList();
+        var crossedMajors = Enumerable.Range(fromLine.Major + 1, toLine.Major - fromLine.Major)
+            .Select(major => new NuGetVersion(major, 0, 0));
+        var crossedLines = versions.Select(c => LineStart(c.Version!))
+            .Append(toLine)
+            .Concat(crossedMajors)
+            .Where(IsCrossed)
+            .ToHashSet();
+        var firstReleases = versions
+            .Where(c => c.Version!.Version == LineStart(c.Version).Version && IsCrossed(LineStart(c.Version)))
             .ToList();
 
         var everyFirstReleaseHasNotes = firstReleases.All(c => c.Notes.Any(note => !string.IsNullOrWhiteSpace(note)));
-        var releasedMajors = firstReleases.Where(c => !c.Version!.IsPrerelease).Select(c => c.Version!.Major).ToHashSet();
-        var everyMajorReleased = Enumerable.Range(fromMajor + 1, toMajor - fromMajor).All(releasedMajors.Contains);
-        return everyFirstReleaseHasNotes && everyMajorReleased;
+        var releasedLines = firstReleases.Where(c => !c.Version!.IsPrerelease).Select(c => LineStart(c.Version!)).ToHashSet();
+        return everyFirstReleaseHasNotes && crossedLines.All(releasedLines.Contains);
     }
+
+    /// <summary>
+    /// The first release of the line a version belongs to, cut after its leftmost non-zero part: 2.3.1 is
+    /// on 2.0.0, 0.4.2 on 0.4.0, 0.0.3 on 0.0.3. Moving to a later line may break (semver).
+    /// </summary>
+    private static NuGetVersion LineStart(NuGetVersion version) =>
+        version.Major > 0 ? new NuGetVersion(version.Major, 0, 0)
+        : version.Minor > 0 ? new NuGetVersion(0, version.Minor, 0)
+        : new NuGetVersion(0, 0, version.Patch);
 
     private static NuGetVersion? ParseOrNull(string version) =>
         NuGetVersion.TryParse(version.TrimStart('v', 'V'), out var parsed) ? parsed : null;
@@ -149,7 +170,7 @@ public sealed class RuleBasedReportGenerator(
             var fromVersion = NuGetVersion.Parse(request.FromVersion);
             var toVersion = NuGetVersion.Parse(request.ToVersion);
 
-            if (toVersion.Major > fromVersion.Major)
+            if (LineStart(toVersion) > LineStart(fromVersion))
             {
                 return Severity.High;
             }
