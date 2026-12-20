@@ -123,83 +123,49 @@ internal sealed partial class IntegrationVersionStore
 
     /// <inheritdoc cref="IScanStore.ClaimVersionsAwaitingNotesAsync"/>
     /// <remarks>
-    /// Prereleases are passed over in code, not SQL: only <see cref="VersionNormalizer.IsPrerelease"/> reads a
-    /// version the way the scan does. The candidates are the rows of one retry window, so they stay few.
+    /// One statement, so two processes cannot claim the same rows. Prereleases are told apart by
+    /// <see cref="VersionNormalizer.IsPrerelease"/>, registered as a SQL function, so the scan's rule applies.
     /// </remarks>
     public async Task<IReadOnlyDictionary<string, NotesAwaitingRetry>> ClaimVersionsAwaitingNotesAsync(
         Guid integrationId, DateTime storedSince, EnrichmentKind kindBelow, bool includePrerelease, int limit,
         CancellationToken cancellationToken)
     {
         await using var db = await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
-        await using var transaction =
-            (SqliteTransaction)await db.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-
-        var claimed = (await ReadAwaitingNotesAsync(db, transaction, integrationId, storedSince, kindBelow, cancellationToken)
-                .ConfigureAwait(false))
-            .Where(row => includePrerelease || !VersionNormalizer.IsPrerelease(row.Version))
-            .Take(limit)
-            .ToDictionary(row => row.Version, row => row.Retry, StringComparer.Ordinal);
-
-        await StampClaimedAsync(db, transaction, claimed.Values, cancellationToken).ConfigureAwait(false);
-        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-        return claimed;
-    }
-
-    /// <summary>The rows awaiting notes, never-claimed first, then least recently claimed, oldest first within each.</summary>
-    private static async Task<List<(string Version, NotesAwaitingRetry Retry)>> ReadAwaitingNotesAsync(
-        SqliteConnection db,
-        SqliteTransaction transaction,
-        Guid integrationId,
-        DateTime storedSince,
-        EnrichmentKind kindBelow,
-        CancellationToken cancellationToken)
-    {
+        db.CreateFunction("is_prerelease", (string version) => VersionNormalizer.IsPrerelease(version), isDeterministic: true);
         await using var command = db.CreateCommand();
-        command.Transaction = transaction;
+
         command.Parameters.AddWithValue("$integration_id", integrationId.ToString("D"));
         command.Parameters.AddWithValue("$stored_since", SqliteTimestamp.Format(storedSince));
+        command.Parameters.AddWithValue("$limit", limit);
         command.Parameters.AddWithValue("$kind_below", (int)kindBelow);
+        command.Parameters.AddWithValue("$include_prerelease", includePrerelease);
+        command.Parameters.AddWithValue("$now", SqliteTimestamp.Format(DateTime.UtcNow));
 
         command.CommandText = """
-            SELECT id, version, release_notes = '', release_notes_kind, released_at
-            FROM integration_versions
-            WHERE integration_id = $integration_id
-              AND (release_notes = '' OR release_notes_kind < $kind_below)
-              AND created_at > $stored_since
-            ORDER BY notes_claimed_at NULLS FIRST, created_at;
+            UPDATE integration_versions SET notes_claimed_at = $now
+            WHERE id IN (
+                SELECT id
+                FROM integration_versions
+                WHERE integration_id = $integration_id
+                  AND (release_notes = '' OR release_notes_kind < $kind_below)
+                  AND created_at > $stored_since
+                  AND ($include_prerelease OR NOT is_prerelease(version))
+                ORDER BY notes_claimed_at NULLS FIRST, created_at
+                LIMIT $limit)
+            RETURNING id, version, release_notes = '', release_notes_kind, released_at;
             """;
 
-        var rows = new List<(string, NotesAwaitingRetry)>();
+        var result = new Dictionary<string, NotesAwaitingRetry>(StringComparer.Ordinal);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            rows.Add((reader.GetString(1), new NotesAwaitingRetry(
+            result[reader.GetString(1)] = new NotesAwaitingRetry(
                 Guid.Parse(reader.GetString(0)),
                 reader.GetBoolean(2) ? null : (EnrichmentKind)reader.GetInt32(3),
-                reader.IsDBNull(4) ? null : SqliteTimestamp.Parse(reader.GetString(4)))));
+                reader.IsDBNull(4) ? null : SqliteTimestamp.Parse(reader.GetString(4)));
         }
 
-        return rows;
-    }
-
-    /// <summary>Stamps the claimed rows, so the next claim reaches the rest first.</summary>
-    private static async Task StampClaimedAsync(
-        SqliteConnection db,
-        SqliteTransaction transaction,
-        IEnumerable<NotesAwaitingRetry> claimed,
-        CancellationToken cancellationToken)
-    {
-        await using var command = db.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = "UPDATE integration_versions SET notes_claimed_at = $now WHERE id = $id;";
-        command.Parameters.AddWithValue("$now", SqliteTimestamp.Format(DateTime.UtcNow));
-        var idParam = command.Parameters.Add("$id", SqliteType.Text);
-
-        foreach (var row in claimed)
-        {
-            idParam.Value = row.VersionId.ToString("D");
-            await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-        }
+        return result;
     }
 
     /// <summary>
