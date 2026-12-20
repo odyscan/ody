@@ -278,6 +278,23 @@ public sealed class ScanPipelineTests
             Arg.Any<CancellationToken>());
     }
 
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task ExecuteScan_PassesWhetherTheTargetTracksPrereleases_ToTheClaimAndTheScan(bool tracksPrerelease)
+    {
+        var target = Target([Source()]) with { TracksPrerelease = tracksPrerelease };
+        var store = SubstituteStore(target);
+        var scanner = FakeIntegrationScanner.Returning();
+
+        await CreatePipeline(store, scanner).ExecuteScanAsync(target.Id);
+
+        await store.Received(1).ClaimVersionsAwaitingNotesAsync(
+            target.Id, Arg.Any<DateTime>(), Arg.Any<EnrichmentKind>(), tracksPrerelease, Arg.Any<int>(),
+            Arg.Any<CancellationToken>());
+        await Assert.That(scanner.Calls.Single().TracksPrerelease).IsEqualTo(tracksPrerelease);
+    }
+
     /// <summary>A store that holds no versions, for a test that checks the calls a scan makes.</summary>
     private static IScanStore SubstituteStore(ScanTarget target)
     {
