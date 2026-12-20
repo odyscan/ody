@@ -63,4 +63,14 @@ public sealed class VersionNormalizerIsPrereleaseTests
         await Assert.That(VersionNormalizer.IsPrerelease(version)).IsFalse()
             .Because("callers hide prereleases from projects that do not track them, so a guess would hide stable versions");
     }
+
+    [Test]
+    [Arguments("2.0.0", false, true)]
+    [Arguments("2.0.0-beta.1", false, false)]
+    [Arguments("2.0.0-beta.1", true, true)]
+    [Arguments("2024-01-15", false, true)]
+    public async Task IsReported_ShowsAPrereleaseOnlyWhenTracked(string version, bool tracksPrerelease, bool expected)
+    {
+        await Assert.That(VersionNormalizer.IsReported(version, tracksPrerelease)).IsEqualTo(expected);
+    }
 }

@@ -101,7 +101,7 @@ internal sealed class LocalReportWriter(
     {
         var tracksPrerelease = VersionNormalizer.IsPrerelease(context.LatestKnownVersion);
         var byVersion = VersionNormalizer.SortBy(
-            versions.Where(d => tracksPrerelease || !VersionNormalizer.IsPrerelease(d.VersionString)),
+            versions.Where(d => VersionNormalizer.IsReported(d.VersionString, tracksPrerelease)),
             d => d.VersionString);
 
         var aboveTarget = byVersion.Reverse().TakeWhile(d => !IsUpdateTarget(context, d.VersionString)).Count();
