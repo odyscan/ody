@@ -118,7 +118,8 @@ public sealed class EnrichmentSourceProberProbeFailureTests
             Options.Create(new EnrichmentProberOptions { TotalTimeoutMs = 60_000, PerProbeTimeoutMs = 60_000 }),
             NullLogger<EnrichmentSourceProber>.Instance,
             new StubAddressGuard((_, _) => Task.FromResult(true)),
-            Tenancy.MultiTenant);
+            Tenancy.MultiTenant,
+            gitHubToken: null);
 
         await prober.ProbeAsync(Hint(Repo(GitHubProjectUrl)), CancellationToken.None);
 

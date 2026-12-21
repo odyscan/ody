@@ -102,7 +102,8 @@ public sealed class EnrichmentSourceProberScreeningTests
             Options.Create(new EnrichmentProberOptions { TotalTimeoutMs = 5_000, PerProbeTimeoutMs = 4_000 }),
             NullLogger<EnrichmentSourceProber>.Instance,
             guard,
-            tenancy);
+            tenancy,
+            gitHubToken: null);
 
         await prober.ProbeAsync(Hint(Page("https://example.com/blog")), CancellationToken.None);
 

@@ -39,7 +39,7 @@ internal sealed partial class GitHubChangelogEnricher
 
     private static bool IsChangelogFile(string name) =>
         name.EndsWith(".md", StringComparison.OrdinalIgnoreCase)
-        || ChangelogFileNames.All.Contains(name, StringComparer.Ordinal);
+        || ChangelogFileNames.All.Contains(name, StringComparer.OrdinalIgnoreCase);
 
     private async Task<((string Url, string Content)? Hit, bool Denied)> TryFetchFileAsync(
         string url, AuthCredential credential, CancellationToken cancellationToken)
