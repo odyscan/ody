@@ -33,6 +33,9 @@ below, so add each change under Unreleased as it lands.
   default branch. Only packages from the public npm registry, read without a token, are looked up.
 - When a version is older than every version in a repository's changelog, `scan` reads the file at that
   version's tag, `v1.2.3` or `1.2.3`, so a section later dropped from the default branch is still found.
+- With a GitHub token, `scan` finds a repository's changelog by listing its files, one request per folder,
+  instead of trying each changelog name in turn. Without a token it still tries the names, which costs no API
+  quota.
 
 ### Changed
 

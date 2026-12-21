@@ -6,6 +6,7 @@ using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.Abstractions.Security.NetworkTrust;
 using Odyssey.Abstractions.Scanner;
 using Odyssey.Tests.Common;
+using Odyssey.Orchestration.Scanning.GitHubTokens;
 using Odyssey.Orchestration.Scanning.Probers;
 using RichardSzalay.MockHttp;
 
@@ -25,7 +26,8 @@ internal static class EnrichmentSourceProberSetup
         EnrichmentProberOptions? options = null,
         ILogger<EnrichmentSourceProber>? logger = null,
         Tenancy tenancy = Tenancy.MultiTenant,
-        IPublicAddressGuard? guard = null)
+        IPublicAddressGuard? guard = null,
+        AmbientGitHubTokenReader? gitHubToken = null)
     {
         var redirectsLikeTheProberClient = new CredentialRedirectHandler(NullLogger<CredentialRedirectHandler>.Instance)
         {
@@ -39,8 +41,12 @@ internal static class EnrichmentSourceProberSetup
             ? new PublicAddressGuard(NullLogger<PublicAddressGuard>.Instance, TimeProvider.System)
             : new StubAddressGuard(isPublicUrl);
 
-        return new EnrichmentSourceProber(factory, opts, proberLogger, guard, tenancy);
+        return new EnrichmentSourceProber(factory, opts, proberLogger, guard, tenancy, gitHubToken);
     }
+
+    /// <summary>A token reader that finds <paramref name="token"/>, or none when it is null, and never runs gh.</summary>
+    internal static AmbientGitHubTokenReader GitHubToken(string? token) =>
+        new(NullLogger.Instance, name => name == "GITHUB_TOKEN" ? token : null, _ => Task.FromResult<string?>(null));
 
     internal static MockHttpMessageHandler CaseSensitiveRepoWithFiles(params string[] filenames)
     {

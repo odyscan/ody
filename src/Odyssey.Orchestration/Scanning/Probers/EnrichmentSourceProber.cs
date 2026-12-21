@@ -4,20 +4,23 @@ using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.Abstractions.Security.NetworkTrust;
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Scanner;
+using Odyssey.Orchestration.Scanning.GitHubTokens;
 
 namespace Odyssey.Orchestration.Scanning.Probers;
 
 /// <summary>
 /// Turns the candidate URLs in an <see cref="EnrichmentHint"/> into enrichment sources: a GitHub repository
 /// gives Releases and a changelog probe, any other page is searched for an RSS feed. Candidates come from
-/// untrusted metadata, so they are deduplicated and capped.
+/// untrusted metadata, so they are deduplicated and capped. With <paramref name="gitHubToken"/>, a repository's
+/// changelog is found by listing its folder instead of guessing names.
 /// </summary>
 internal sealed partial class EnrichmentSourceProber(
     IHttpClientFactory httpClientFactory,
     IOptions<EnrichmentProberOptions> options,
     ILogger<EnrichmentSourceProber> logger,
     IPublicAddressGuard addressGuard,
-    Tenancy tenancy) : IEnrichmentSourceProber
+    Tenancy tenancy,
+    AmbientGitHubTokenReader? gitHubToken) : IEnrichmentSourceProber
 {
     internal const string HttpClientName = "EnrichmentProber";
 
