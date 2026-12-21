@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Odyssey.Abstractions.Scanner;
 
 namespace Odyssey.OpenCli.Tests.Commands.Report;
 
@@ -220,6 +221,27 @@ public sealed class ReportShowCommandTests : IDisposable
     }
 
     [Test]
+    public async Task Show_UpdateAcrossMajors_PutsTheirGuidesFirst()
+    {
+        const string guide17 = "https://github.com/owner/repo/blob/HEAD/docs/upgrading/version-17.md";
+        const string untied = "https://github.com/owner/repo/blob/HEAD/UPGRADING.md";
+        await ReportRows.SeedAsync(_repoRoot, "npm", "next", ("16.2.0", "17.0.0"), new()
+        {
+            MigrationGuides = [new MigrationGuide(17, guide17), new MigrationGuide(null, untied)],
+        });
+
+        var (_, text, _) = await OdyCli.InvokeAsync("report", "show", "npm:next", "--path", _repoRoot);
+        var (_, json, _) = await OdyCli.InvokeAsync("report", "show", "npm:next", "--path", _repoRoot, "--json");
+
+        await Assert.That(text).Contains($"Migration guides\n- 17: `{guide17}`\n- —: `{untied}`\n");
+        await Assert.That(text.IndexOf("Migration guides", StringComparison.Ordinal))
+            .IsLessThan(text.IndexOf("Breaking changes", StringComparison.Ordinal));
+        using var document = JsonDocument.Parse(json);
+        var guides = document.RootElement.GetProperty("reports")[0].GetProperty("digest").GetProperty("migrationGuides");
+        await Assert.That(guides.ToString()).IsEqualTo($$"""[{"major":17,"url":"{{guide17}}"},{"major":null,"url":"{{untied}}"}]""");
+    }
+
+    [Test]
     public async Task Show_Full_PrintsTheWholeReport()
     {
         await ReportRows.SeedAsync(_repoRoot, "nuget", "FluentValidation", ("12.1.1", "12.3.0"));
@@ -250,7 +272,7 @@ public sealed class ReportShowCommandTests : IDisposable
         await Assert.That(breaking.GetProperty("text").GetString()).IsEqualTo("removed legacy API");
         string[] fields =
         [
-            "advisories", "breakingChanges", "deprecations", "compatibilityNotes", "moreBreakingChanges",
+            "advisories", "migrationGuides", "breakingChanges", "deprecations", "compatibilityNotes", "moreBreakingChanges",
             "moreDeprecations", "moreCompatibilityNotes", "newFeatures", "migrationSteps", "versions",
             "versionsWithNotes", "notesGaps",
         ];

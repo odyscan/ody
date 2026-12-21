@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
+using Odyssey.Abstractions;
 using Odyssey.Abstractions.Advisories;
 using Odyssey.Abstractions.Scanner;
 using Odyssey.Npm;
@@ -22,6 +23,33 @@ public sealed class LocalReportWriterTests : IDisposable
     private readonly LocalReportWriterFixture _fixture = new();
 
     public void Dispose() => _fixture.Dispose();
+
+    [Test]
+    public async Task WriteReportsAsync_UpdateAcrossAMajor_KeepsTheGuideForIt()
+    {
+        await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
+        var entry = await _fixture.SeedAsync("nuget", "AutoMapper", "12.0.1", "src/App.csproj");
+        await _fixture.LocalStore.SaveEnrichmentSourcesAsync(
+            entry.Id,
+            [new DiscoveredEnrichmentSource(ScanSourceType.GitHubReleases, "https://api.github.com/repos/AutoMapper/AutoMapper/releases", "GitHub Releases", "", false)],
+            DateTime.UtcNow, CancellationToken.None);
+        var guide = new MigrationGuide(13, "https://github.com/AutoMapper/AutoMapper/blob/HEAD/docs/source/13.0-Upgrade-Guide.md");
+        await new MigrationGuideStore(_fixture.Connection).SaveAsync(
+            new GitHubRepo("AutoMapper", "AutoMapper"), [guide], DateTime.UtcNow, CancellationToken.None);
+        var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
+
+        await writer.WriteReportsAsync(
+            new ReportWriteContext(
+                entry.Id,
+                LatestKnownVersion: "12.0.1",
+                VersionDeltas: [new VersionDelta("13.0.1", new DateTime(2024, 2, 1, 0, 0, 0, DateTimeKind.Utc), [], Metadata: null)],
+                VersionToTransitionId: new Dictionary<string, Guid> { ["13.0.1"] = Guid.NewGuid() }),
+            CancellationToken.None);
+
+        var row = (await _fixture.RowsAsync(entry.Id)).Single();
+        await Assert.That(row.Content.MigrationGuides).IsEquivalentTo([guide])
+            .Because("the kept listing names the crossed major's guide, so no lookup is sent");
+    }
 
     [Test]
     public async Task WriteReportsAsync_WithNewTransition_WritesRowAndReturnsOne()

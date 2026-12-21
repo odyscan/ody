@@ -65,7 +65,8 @@ ody report list
 # Include reports that were suppressed (frozen)
 ody report list --all
 
-# One integration's report(s) as a digest: advisories, then breaking changes and deprecations, each with its version
+# One integration's report(s) as a digest: advisories, the migration guide of each major crossed (read it first),
+# then breaking changes and deprecations, each with its version
 ody report show nuget:FluentValidation
 
 # The same, as JSON: one entry per report with its row fields plus a `digest` field

@@ -87,6 +87,11 @@ internal static class ReportEnvelopeJsonWriter
             ["fixedVersion"] = a.FixedVersion,
             ["url"] = a.Url,
         })]),
+        ["migrationGuides"] = new JsonArray([.. digest.MigrationGuides.Select(g => (JsonNode)new JsonObject
+        {
+            ["major"] = g.Major,
+            ["url"] = g.Url,
+        })]),
         ["breakingChanges"] = Entries(digest.BreakingChanges),
         ["deprecations"] = Entries(digest.Deprecations),
         ["compatibilityNotes"] = Entries(digest.CompatibilityNotes),

@@ -14,7 +14,11 @@ namespace Odyssey.OpenCli.Reporting;
 /// when that version has a finding of its own.
 /// </summary>
 internal sealed class UpdateReportWriter(
-    ReportInputsReader reader, ChangeReportStore reports, IReportGenerator reportGenerator, ILogger<LocalReportWriter> logger)
+    ReportInputsReader reader,
+    ChangeReportStore reports,
+    IReportGenerator reportGenerator,
+    MigrationGuideLookup migrationGuides,
+    ILogger<LocalReportWriter> logger)
 {
     public async Task<ReportWriteResult> WriteAsync(
         ReportWriteContext context, IReadOnlyList<VersionDelta> newDeltas, Activity? activity, CancellationToken ct)
@@ -35,6 +39,10 @@ internal sealed class UpdateReportWriter(
 
         var baselineStanding = context.ConcludedStanding(plan.FromVersion);
         var (row, verdict, baselineRow) = await BuildRowsAsync(plan, baselineStanding, ct).ConfigureAwait(false);
+        var guides = await migrationGuides
+            .ForAsync(inputs.Entry, plan.FromVersion, plan.ToVersion, online: context.CheckAdvisories, ct)
+            .ConfigureAwait(false);
+        row = row with { Content = row.Content with { MigrationGuides = guides } };
 
         var created = await UpsertAsync(inputs, row, baselineRow, ct).ConfigureAwait(false);
 

@@ -6,7 +6,6 @@ using Odyssey.Abstractions.Versioning;
 using Odyssey.OpenCli.Store;
 using Odyssey.Orchestration.Scanning;
 using Odyssey.Orchestration.Scanning.Models;
-using Odyssey.Reporting.Generators;
 
 namespace Odyssey.OpenCli.Reporting;
 
@@ -19,7 +18,7 @@ namespace Odyssey.OpenCli.Reporting;
 internal sealed class LocalReportWriter(
     ILocalStore localStore,
     ChangeReportStore reports,
-    IReportGenerator reportGenerator,
+    UpdateReportWriter updates,
     ReportInputsReader reader,
     ILogger<LocalReportWriter> logger) : IReportWriter
 {
@@ -42,7 +41,7 @@ internal sealed class LocalReportWriter(
             ? await new CurrentVersionReportWriter(reader, reports, logger)
                 .WriteAsync(context, activity, ct)
                 .ConfigureAwait(false)
-            : await new UpdateReportWriter(reader, reports, reportGenerator, logger)
+            : await updates
                 .WriteAsync(context, updateDeltas, activity, ct)
                 .ConfigureAwait(false);
     }

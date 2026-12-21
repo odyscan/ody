@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Advisories;
+using Odyssey.Abstractions.Scanner;
 using Odyssey.Reporting.Models;
 
 namespace Odyssey.OpenCli.Store;
@@ -30,6 +31,9 @@ internal sealed record ChangeReportContent(
     /// retirement can tell what the row stood on.
     /// </summary>
     public string Deprecation { get; init; } = string.Empty;
+
+    /// <summary>The maintainers' guides for the majors this update crosses, lowest first; empty when it crosses none.</summary>
+    public IReadOnlyList<MigrationGuide> MigrationGuides { get; init; } = [];
 
     /// <summary>One version the scan found between <c>from</c> and <c>to</c>, the to-version included.</summary>
     public sealed record IntermediateVersion(

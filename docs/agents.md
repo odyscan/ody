@@ -82,9 +82,10 @@ ody report show npm:commander --json
 - `notesGaps` counts the versions left without release notes, by reason, with the packages that have the
   most.
 
-`report show --json` gives each report a `digest`: the advisories, and the breaking changes, deprecations
-and compatibility notes with the `version` that brought each. The `more…` counts say what was left out;
-`report show --full --json` gives the whole report as `markdown`.
+`report show --json` gives each report a `digest`: the advisories, the maintainers' `migrationGuides` for
+each major the upgrade crosses (`major` is null for a guide that names none), and the breaking changes,
+deprecations and compatibility notes with the `version` that brought each. The `more…` counts say what was
+left out; `report show --full --json` gives the whole report as `markdown`.
 
 ## After the upgrade
 

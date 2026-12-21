@@ -6,6 +6,15 @@ below, so add each change under Unreleased as it lands.
 
 ## [Unreleased]
 
+### Added
+
+- A report whose upgrade crosses a major version shows the maintainers' migration guide for each major
+  crossed, before the breaking changes: a file in the package's GitHub repository whose name ties it to the
+  major, such as `docs/upgrading/version-16.md` or `13.0-Upgrade-Guide.md`. When none names a crossed major,
+  a root `MIGRATION.md` or `UPGRADING.md` is shown. `report show --json` carries them as
+  `digest.migrationGuides`. With a GitHub token, the repository's root and its `docs` folder are listed;
+  without one, only the root names are tried. Packages that share a repository share one lookup.
+
 ## [0.2.0] - 2026-12-21
 
 ### Breaking
