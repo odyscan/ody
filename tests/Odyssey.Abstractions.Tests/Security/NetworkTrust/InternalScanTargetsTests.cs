@@ -249,6 +249,25 @@ public sealed class InternalScanTargetsTests
         await Assert.That(provider.GetRequiredService<InternalScanTargets>().Count).IsEqualTo(0);
     }
 
+    [Test]
+    public async Task AddInternalScanTargets_BothAOneLineValueAndListedEntries_Throws()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+            [
+                new(InternalScanTargets.ConfigurationKey, "10.20.0.5/32"),
+                new($"{InternalScanTargets.ConfigurationKey}:0", "192.168.40.0/24"),
+            ])
+            .Build();
+
+        var refusal = await Assert
+            .That(() => new ServiceCollection().AddInternalScanTargets(configuration))
+            .Throws<ArgumentException>()
+            .Because("two sources quietly combined would open ranges the operator may think they replaced");
+
+        await Assert.That(refusal!.Message).Contains("one form");
+    }
+
     private static IConfiguration Configuration(string value) =>
         new ConfigurationBuilder()
             .AddInMemoryCollection([new(InternalScanTargets.ConfigurationKey, value)])
