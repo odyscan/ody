@@ -31,8 +31,18 @@ fails the release.
 | .NET tool | `NUGET_USER` variable | Logs in to nuget.org with [Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing) as that user and pushes `Odyscan.Ody`. No key is stored. NuGet versions are immutable, so pushing a version twice fails. |
 | Homebrew | `HOMEBREW_TAP_TOKEN` | Replaces `Formula/ody.rb` in [`odyscan/homebrew-tap`](https://github.com/odyscan/homebrew-tap). |
 | npm | `NPM_PUBLISH` variable set to `true` | Sets the version in [`npm/`](npm/) and publishes `@odyscan/ody` with [Trusted Publishing](https://docs.npmjs.com/trusted-publishers). No token is stored. The package holds only a downloader; it fetches the binary from the GitHub release on install. |
-| WinGet | `WINGET_TOKEN` | Opens a PR to `microsoft/winget-pkgs` with the new `odyscan.ody` manifest. It runs in its own job, after the release. |
+| WinGet | `WINGET_TOKEN` | Opens a PR to `microsoft/winget-pkgs` with the new `odyscan.ody` manifest. It runs in its own job, after the release. It only updates a package already in WinGet, so it submits nothing until the first version is accepted ([below](#winget-needs-a-first-version)). |
 | mise | none | mise reads the GitHub release directly, so there is nothing to publish. |
+
+## WinGet needs a first version
+
+The WinGet job submits updates only. The first version goes in by hand as a "New package" PR to
+`microsoft/winget-pkgs`, and a volunteer moderator must approve it. Until it merges, `odyscan.ody` is not in
+WinGet and the job has nothing to update. Once it merges, re-run the "Update the WinGet manifest" job of the
+latest release to submit that version; later releases go to WinGet on their own.
+
+`WINGET_TOKEN` is a classic personal access token with the `public_repo` scope, from the account whose fork of
+`winget-pkgs` opens the PRs.
 
 ## When a release fails halfway
 
