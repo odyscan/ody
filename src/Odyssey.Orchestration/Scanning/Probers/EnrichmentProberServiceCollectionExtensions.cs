@@ -6,6 +6,7 @@ using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.Abstractions.Security.NetworkTrust;
 using Odyssey.Abstractions.Scanner;
 using Odyssey.Orchestration.Scanning.GitHubTokens;
+using Odyssey.Orchestration.Scanning.MigrationGuides;
 
 namespace Odyssey.Orchestration.Scanning.Probers;
 
@@ -40,6 +41,12 @@ internal static class EnrichmentProberServiceCollectionExtensions
                 sp.GetRequiredService<IOptions<EnrichmentProberOptions>>(),
                 sp.GetRequiredService<ILogger<EnrichmentSourceProber>>(),
                 sp.GetRequiredService<IPublicAddressGuard>(),
+                sp.ResolveTenancy(),
+                sp.GetService<AmbientGitHubTokenReader>()));
+
+            services.TryAddSingleton(sp => new MigrationGuideFinder(
+                sp.GetRequiredService<IHttpClientFactory>(),
+                sp.GetRequiredService<ILogger<MigrationGuideFinder>>(),
                 sp.ResolveTenancy(),
                 sp.GetService<AmbientGitHubTokenReader>()));
 

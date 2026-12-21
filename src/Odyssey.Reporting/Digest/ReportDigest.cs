@@ -1,4 +1,5 @@
 using Odyssey.Abstractions.Advisories;
+using Odyssey.Abstractions.Scanner;
 using Odyssey.Reporting.Changelogs;
 using Odyssey.Reporting.Models;
 
@@ -31,6 +32,9 @@ public sealed record ReportDigest(
 
     /// <summary>The versions that brought a breaking change, newest first, the ones left out for room included.</summary>
     public IReadOnlyList<string> BreakingVersions { get; init; } = [];
+
+    /// <summary>The maintainers' guides for the majors the report crosses, lowest first.</summary>
+    public IReadOnlyList<MigrationGuide> MigrationGuides { get; init; } = [];
 
     /// <summary>The total of the changes left out for room.</summary>
     public int MoreChanges => MoreBreakingChanges + MoreDeprecations + MoreCompatibilityNotes;

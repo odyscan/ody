@@ -13,6 +13,9 @@ internal static class ChangeReportDigest
                 report.Content.Report.Metadata,
                 [.. report.Content.IntermediateVersions.Select(v => new DigestVersion(v.VersionString, v.ChangelogExcerpts, v.NoNotesReason))],
                 report.Content.SecurityAdvisories,
-                report.ToVersion);
+                report.ToVersion) with
+            {
+                MigrationGuides = report.Content.MigrationGuides,
+            };
     }
 }

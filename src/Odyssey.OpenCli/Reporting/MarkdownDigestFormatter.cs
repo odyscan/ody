@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Text;
+using Odyssey.Abstractions.Scanner;
 using Odyssey.ConsoleUi.Output;
 using Odyssey.OpenCli.Store;
 using Odyssey.Reporting.Digest;
@@ -17,6 +19,7 @@ internal static class MarkdownDigestFormatter
         var sb = MarkdownReportFormatter.Top(row, headingLevel);
         var digest = row.Digest();
         var sectionLevel = headingLevel + 1;
+        AppendGuides(sb, sectionLevel, digest.MigrationGuides);
         AppendSection(sb, sectionLevel, "Breaking changes", digest.BreakingChanges);
         AppendSection(sb, sectionLevel, "Deprecations", digest.Deprecations);
         AppendSection(sb, sectionLevel, "Compatibility notes", digest.CompatibilityNotes);
@@ -32,6 +35,23 @@ internal static class MarkdownDigestFormatter
         }
 
         return sb.ToString();
+    }
+
+    /// <summary>Each guide with the major it moves to, <c>—</c> for one that names none.</summary>
+    private static void AppendGuides(StringBuilder sb, int level, IReadOnlyList<MigrationGuide> guides)
+    {
+        if (guides.Count == 0)
+        {
+            return;
+        }
+
+        sb.AppendLine();
+        sb.Append(MarkdownReportFormatter.Heading(level)).AppendLine("Migration guides");
+        foreach (var guide in guides)
+        {
+            sb.Append("- ").Append(guide.Major?.ToString(CultureInfo.InvariantCulture) ?? "—").Append(": ")
+              .AppendLine(guide.Url.ToMarkdownCodeSpan());
+        }
     }
 
     private static void AppendSection(StringBuilder sb, int level, string title, IReadOnlyList<DigestEntry> entries)

@@ -98,5 +98,6 @@ public sealed class MarkdownDigestFormatterTests
         await Assert.That(markdown).Contains("- 1.1.0: Drop the old API");
         await Assert.That(markdown).DoesNotContain("Left out");
         await Assert.That(markdown).DoesNotContain("--full").Because("nothing is left out, so the full report adds nothing");
+        await Assert.That(markdown).DoesNotContain("Migration guides").Because("a report with no guide shows no empty heading");
     }
 }

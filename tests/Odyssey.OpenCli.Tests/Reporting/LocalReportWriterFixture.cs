@@ -2,9 +2,12 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.Abstractions.Advisories;
+using Odyssey.Abstractions.Security.NetworkTrust;
 using Odyssey.OpenCli.Reporting;
 using Odyssey.OpenCli.Store;
+using Odyssey.Orchestration.Scanning.MigrationGuides;
 using Odyssey.Orchestration.Scanning.Models;
+using Odyssey.Tests.Common;
 using Odyssey.Reporting.Generators;
 using Odyssey.Reporting.Models;
 using static Odyssey.OpenCli.Tests.Reporting.LocalReportWriterSetup;
@@ -19,11 +22,13 @@ internal sealed class LocalReportWriterFixture : IDisposable
     public LocalReportWriterFixture()
     {
         _temp.Workspace.EnsureCreated();
-        var connection = new SqliteWorkspaceConnection(_temp.Workspace);
-        LocalStore = new SqliteLocalStore(connection);
-        Reports = new ChangeReportStore(connection);
-        Versions = new IntegrationVersionStore(connection, NullLogger<IntegrationVersionStore>.Instance);
+        Connection = new SqliteWorkspaceConnection(_temp.Workspace);
+        LocalStore = new SqliteLocalStore(Connection);
+        Reports = new ChangeReportStore(Connection);
+        Versions = new IntegrationVersionStore(Connection, NullLogger<IntegrationVersionStore>.Instance);
     }
+
+    public SqliteWorkspaceConnection Connection { get; }
 
     public SqliteLocalStore LocalStore { get; }
 
@@ -88,8 +93,18 @@ internal sealed class LocalReportWriterFixture : IDisposable
         var advisories = new IntegrationAdvisoryCheck(
             AdvisoriesFrom(advisoryProvider), advisoryLogger ?? NullLogger<IntegrationAdvisoryCheck>.Instance);
         var reader = new ReportInputsReader(LocalStore, Reports, Versions, advisories, Comparers);
-        return new LocalReportWriter(
-            LocalStore, Reports, generator ?? Generator, reader, NullLogger<LocalReportWriter>.Instance);
+        var logger = NullLogger<LocalReportWriter>.Instance;
+        var updates = new UpdateReportWriter(reader, Reports, generator ?? Generator, OfflineMigrationGuides(), logger);
+        return new LocalReportWriter(LocalStore, Reports, updates, reader, logger);
+    }
+
+    /// <summary>Guides from the store alone: a seeded package has no GitHub source, so no lookup is sent.</summary>
+    private MigrationGuideLookup OfflineMigrationGuides()
+    {
+        var github = new SingleClientHttpClientFactory(
+            new HttpClient(new ThrowingHandler(new InvalidOperationException("a report test sent a guide lookup"))));
+        var finder = new MigrationGuideFinder(github, NullLogger<MigrationGuideFinder>.Instance, Tenancy.SingleTenant, gitHubToken: null);
+        return new MigrationGuideLookup(LocalStore, new MigrationGuideStore(Connection), finder, TimeProvider.System);
     }
 
     /// <summary>Stores <paramref name="version"/> with an npm bag stating whether the registry deprecated it.</summary>

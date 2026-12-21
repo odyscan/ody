@@ -1,5 +1,6 @@
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Advisories;
+using Odyssey.Abstractions.Scanner;
 using Odyssey.OpenCli.Store;
 using Odyssey.Reporting.Models;
 
@@ -50,6 +51,7 @@ internal static class ReportRows
                 row.Advisories ?? [])
             {
                 Standing = row.Standing,
+                MigrationGuides = row.MigrationGuides,
             },
         };
         await new ChangeReportStore(connection).UpsertAsync(record, [], CancellationToken.None);
@@ -72,5 +74,7 @@ internal static class ReportRows
         public RegistryStanding? Standing { get; init; }
 
         public bool Transitive { get; init; }
+
+        public IReadOnlyList<MigrationGuide> MigrationGuides { get; init; } = [];
     }
 }

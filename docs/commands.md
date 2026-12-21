@@ -128,9 +128,10 @@ ody report show -i <glob> [-p <path>] [-e <ecosystem>] [--full]
 `report list` shows the open reports, newest first. `--all` adds the reports hidden because their
 integration is frozen (see [the quickstart](quickstart.md#why-is-the-list-empty)).
 
-`report show` prints a digest of the open reports for the matching integrations: the advisories, then the
-breaking changes, deprecations and compatibility notes, each with the version that brought it, newest
-first. A digest stays near one screen, so it counts what it leaves out and gives the command for the rest.
+`report show` prints a digest of the open reports for the matching integrations: the advisories, the
+maintainers' migration guide for each major the upgrade crosses, then the breaking changes, deprecations
+and compatibility notes, each with the version that brought it, newest first. A digest stays near one
+screen, so it counts what it leaves out and gives the command for the rest.
 `--full` prints every version with its release notes instead. Name the package as `npm:aws-sdk`, as a bare
 name for every ecosystem, or with `-i` and `-e`; the name may be a glob.
 

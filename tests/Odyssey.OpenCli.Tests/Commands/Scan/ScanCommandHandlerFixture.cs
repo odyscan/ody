@@ -6,6 +6,7 @@ using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.Abstractions.Advisories;
 using Odyssey.Abstractions.Discovery;
 using Odyssey.Abstractions.Scanner;
+using Odyssey.Abstractions.Security.NetworkTrust;
 using Odyssey.Npm.Discovery;
 using Odyssey.NuGet.Discovery;
 using Odyssey.OpenCli.Commands.Scan;
@@ -14,6 +15,7 @@ using Odyssey.OpenCli.Reporting;
 using Odyssey.OpenCli.Store;
 using Odyssey.Orchestration.Discovery.Services;
 using Odyssey.Orchestration.Scanning.GitHubTokens;
+using Odyssey.Orchestration.Scanning.MigrationGuides;
 using Odyssey.Orchestration.Scanning;
 using Odyssey.Orchestration.Scanning.Models;
 using Odyssey.Reporting.Generators;
@@ -86,6 +88,16 @@ internal sealed class ScanCommandHandlerFixture : IDisposable
         services.AddSingleton(BuiltInEcosystems.Facts);
         services.AddSingleton<IntegrationAdvisoryCheck>();
         services.AddSingleton<ReportInputsReader>();
+        services.AddSingleton(new MigrationGuideLookup(
+            LocalStore,
+            new MigrationGuideStore(connection),
+            new MigrationGuideFinder(
+                new SingleClientHttpClientFactory(new HttpClient(new ThrowingHandler(new HttpRequestException("no network in scan tests")))),
+                NullLogger<MigrationGuideFinder>.Instance,
+                Tenancy.SingleTenant,
+                gitHubToken: null),
+            TimeProvider.System));
+        services.AddSingleton<UpdateReportWriter>();
         services.AddSingleton<IReportWriter, LocalReportWriter>();
         services.AddSingleton<IIntegrationScanner>(Scanner);
         services.AddScanPipeline();
