@@ -10,18 +10,26 @@ public static class InternalScanTargetsExtensions
     {
         /// <summary>
         /// Registers the ranges <see cref="InternalScanTargets.ConfigurationKey"/> names: an array, or one
-        /// comma-separated value such as <c>10.20.0.5/32,10.30.0.0/24</c>.
+        /// comma-separated value such as <c>10.20.0.5/32,10.30.0.0/24</c>, never both.
         /// </summary>
-        /// <exception cref="ArgumentException">An entry is not an allowed CIDR range.</exception>
+        /// <exception cref="ArgumentException">An entry is not an allowed CIDR range, or both forms are set.</exception>
         public IServiceCollection AddInternalScanTargets(IConfiguration configuration)
         {
             ArgumentNullException.ThrowIfNull(configuration);
 
             var section = configuration.GetSection(InternalScanTargets.ConfigurationKey);
-            var oneLine = (section.Value ?? "").Split(
-                ',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var oneLine = section.Value?.Split(
+                ',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
+            var listed = section.Get<string[]>() ?? [];
 
-            return services.AddInternalScanTargets([.. oneLine, .. section.Get<string[]>() ?? []]);
+            if (oneLine.Length > 0 && listed.Length > 0)
+            {
+                throw new ArgumentException(
+                    $"{InternalScanTargets.ConfigurationKey} is set both as one comma-separated value and as " +
+                    "a list. Use one form, so no range is opened from a source you meant to replace.");
+            }
+
+            return services.AddInternalScanTargets([.. oneLine, .. listed]);
         }
 
         /// <summary>Parses and registers <paramref name="entries"/>, so a bad entry fails startup.</summary>
