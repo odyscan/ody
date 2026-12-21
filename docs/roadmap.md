@@ -17,22 +17,20 @@ into comes first.
 - **Private feeds** with the credentials your NuGet and npm configs already hold.
 - **Install** from GitHub releases, Homebrew, WinGet, npm, the .NET tool and mise.
 
-## Next release
-
-Readable output for people and agents:
+In 0.2.0, readable output for people and agents, and more release notes:
 
 - Reports shown as a short digest by default: advisories and breaking changes first, counts for the rest.
 - `handoff` as an index the agent drills into, instead of every report at once.
 - Color, a one-line progress spinner, and logs written to a file instead of the console.
 - `scan` looks up release-note sources for every package, with no time limit; `discover` stays offline.
+- **Less noise**: no prereleases inside a report's range, and fewer requests per scan (odyscan/ody#50).
+- **More changelogs**: found by listing the repository, read as they were at each version's tag, and read
+  from inside the published package (odyscan/ody#51).
 
 ## Being built: more and better release notes
 
 The epic is odyscan/ody#60. In short:
 
-- **Less noise**: no prereleases inside a report's range, and fewer requests per scan (odyscan/ody#50).
-- **More changelogs**: found by listing the repository, read as they were at each version's tag, and read
-  from inside the published package (odyscan/ody#51).
 - **Migration guides**: each report that crosses a major version points to the maintainers' guide for it
   (odyscan/ody#52).
 - **Release notes that are only a link**, and notes published as HTML pages (odyscan/ody#53).

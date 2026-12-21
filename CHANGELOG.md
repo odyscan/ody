@@ -6,6 +6,8 @@ below, so add each change under Unreleased as it lands.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-21
+
 ### Breaking
 
 - `ody discover --no-enrichment` is removed. `discover` no longer looks for release-note and changelog
@@ -43,13 +45,11 @@ below, so add each change under Unreleased as it lands.
   later, or once `discover` sees a new version.
 - When a host rate-limits the changelog source lookups (answers 429), `scan` sends it no more lookups for its
   `Retry-After`, kept between a minute and an hour (ten minutes when it gives none), and says once which host
-  it was. The packages it held back are looked up on the next
-  scan.
+  it was. The packages it held back are looked up on the next scan.
 - A report lists stable versions only, unless the workspace runs a prerelease (its installed version is one, such
   as `2.0.0-rc.1`): betas and nightlies between the installed version and the target are left out, and their
-  notes are no longer looked up. A `typescript`
-  report from 5.7.3 to 7.0.2 listed 670 versions. Reports already written keep their versions until a scan
-  writes them again.
+  notes are no longer looked up. A `typescript` report from 5.7.3 to 7.0.2 listed 670 versions. Reports
+  already written keep their versions until a scan writes them again.
 - A version older than a repository's newest 100 GitHub releases is found on its older release pages, read
   once per repository, instead of by one request per tag spelling. Packages that share a repository, such as
   `@aws-sdk/*`, share those pages.
@@ -95,6 +95,7 @@ below, so add each change under Unreleased as it lands.
 - `ody skills install` writes guides for coding agents.
 - Install scripts for macOS, Linux and Windows, plus Homebrew, WinGet, npm, the .NET tool and mise.
 
-[Unreleased]: https://github.com/odyscan/ody/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/odyscan/ody/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/odyscan/ody/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/odyscan/ody/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/odyscan/ody/releases/tag/v0.1.0
