@@ -18,6 +18,11 @@ below, so add each change under Unreleased as it lands.
   packages it applies to. It shows the first 10 and names up to 3 packages for each; `handoff --json` carries
   them all as `migrationGuides`.
 
+### Security
+
+- A crafted `pnpm-lock.yaml` or `yarn.lock` can no longer crash `ody discover`. YamlDotNet is updated to 18.1.2,
+  which fixes [GHSA-r5w3-c3gf-w53h](https://github.com/advisories/GHSA-r5w3-c3gf-w53h).
+
 ## [0.2.0] - 2026-12-21
 
 ### Breaking

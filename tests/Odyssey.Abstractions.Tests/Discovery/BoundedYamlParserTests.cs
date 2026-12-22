@@ -52,6 +52,13 @@ public sealed class BoundedYamlParserTests
     }
 
     [Test]
+    [Arguments("? &a [*a]\n: x")]
+    [Arguments("? &a {k: *a}\n: x")]
+    public async Task Load_KeyThatContainsItself_DoesNotOverflowTheStack(string content) =>
+        await Assert.That(() => BoundedYamlParser.Load(content)).ThrowsNothing()
+            .Because("hashing a key that contains itself must not end the process, which no catch can stop");
+
+    [Test]
     public async Task Load_ManySiblingCollections_DoesNotAccumulateDepth()
     {
         var content = string.Join('\n', Enumerable.Range(0, 500).Select(i => $"pkg{i}: {{version: 1.0.0}}"));
