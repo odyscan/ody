@@ -9,19 +9,22 @@ namespace Odyssey.OpenCli.Reporting;
 
 /// <summary>
 /// The migration guides for an update that crosses a major: one per major crossed, or, when none names one, the
-/// guide that names no major. Guides come from the repository of the package's GitHub Releases source, and are kept
-/// per repository, so packages that share it share one listing.
+/// guide that names no major. A known guide wins; the rest come from the repository of the package's GitHub Releases
+/// source, and are kept per repository, so packages that share it share one listing.
 /// </summary>
 internal sealed class MigrationGuideLookup(
     ILocalStore localStore, MigrationGuideStore store, MigrationGuideFinder finder, TimeProvider time)
 {
     private static readonly TimeSpan ListAgainAfter = TimeSpan.FromDays(1);
 
-    /// <summary>How long a repository whose lookup failed is left alone, so its other packages don't repeat it.</summary>
+    /// <summary>How long a repository is left alone after a failed lookup, so its packages don't repeat it.</summary>
     private static readonly TimeSpan RetryFailedAfter = TimeSpan.FromMinutes(10);
 
     /// <summary>A version above this major is a date or a build number, not a major.</summary>
     private const int MaxMajor = 999;
+
+    /// <summary>.NET's release notes: no package is built there, so it has no package's guides.</summary>
+    private const string DotnetReleaseNotesRepository = "dotnet/core";
 
     private readonly ConcurrentDictionary<string, DateTime> _failedAt = new(StringComparer.OrdinalIgnoreCase);
 
@@ -35,11 +38,26 @@ internal sealed class MigrationGuideLookup(
             return [];
         }
 
+        var known = KnownMigrationGuides.Of(repository, crossed);
+        List<int> missing = [.. crossed.Where(major => known.All(g => g.Major != major))];
+        if (missing.Count == 0)
+        {
+            return known;
+        }
+
+        var listed = await ListedAsync(repository, missing, online, cancellationToken).ConfigureAwait(false);
+        return Picked([.. known, .. listed.Where(g => g.Major is not { } major || missing.Contains(major))]);
+    }
+
+    /// <summary>The guides in the repository, listed again when the kept ones miss a major.</summary>
+    private async Task<IReadOnlyList<MigrationGuide>> ListedAsync(
+        GitHubRepo repository, IReadOnlyList<int> majors, bool online, CancellationToken cancellationToken)
+    {
         var kept = await store.GetAsync(repository, cancellationToken).ConfigureAwait(false);
         var now = time.GetUtcNow().UtcDateTime;
         var guides = kept?.Guides ?? [];
         if (online
-            && (kept is null || (!NamesEvery(guides, crossed) && now - kept.Value.ListedAt >= ListAgainAfter))
+            && (kept is null || (!NamesEvery(guides, majors) && now - kept.Value.ListedAt >= ListAgainAfter))
             && !(_failedAt.TryGetValue(repository.FullName, out var failedAt) && now - failedAt < RetryFailedAfter))
         {
             var found = await finder.FindAsync(repository, cancellationToken).ConfigureAwait(false);
@@ -54,25 +72,26 @@ internal sealed class MigrationGuideLookup(
             }
         }
 
-        return Picked(guides, crossed);
+        return guides;
     }
 
     private async Task<GitHubRepo?> RepositoryOfAsync(InventoryEntry entry, CancellationToken cancellationToken) =>
         (await localStore.ListEnrichmentSourcesAsync(entry.Id, cancellationToken).ConfigureAwait(false))
             .Where(source => source.Type == ScanSourceType.GitHubReleases)
             .Select(source => GitHubRepo.Parse(source.Url))
-            .FirstOrDefault(repository => repository is not null);
+            .FirstOrDefault(repository => repository is not null
+                && !repository.FullName.Equals(DotnetReleaseNotesRepository, StringComparison.OrdinalIgnoreCase));
 
     private static bool NamesEvery(IReadOnlyList<MigrationGuide> guides, IReadOnlyList<int> majors) =>
         majors.All(major => guides.Any(g => g.Major == major));
 
-    private static IReadOnlyList<MigrationGuide> Picked(IReadOnlyList<MigrationGuide> guides, IReadOnlyList<int> crossed)
+    private static IReadOnlyList<MigrationGuide> Picked(IReadOnlyList<MigrationGuide> guides)
     {
-        List<MigrationGuide> named = [.. guides.Where(g => g.Major is { } major && crossed.Contains(major)).OrderBy(g => g.Major)];
-        return named.Count > 0 ? named : [.. guides.Where(g => g.Major is null)];
+        List<MigrationGuide> named = [.. guides.Where(g => g.Major is not null).OrderBy(g => g.Major)];
+        return named.Count > 0 ? named : guides;
     }
 
-    /// <summary>The majors above <paramref name="from"/>'s, up to <paramref name="to"/>'s; empty when either is unreadable.</summary>
+    /// <summary>The majors above the first version's, up to the second's; empty when either is unreadable.</summary>
     private static IReadOnlyList<int> CrossedMajors(string from, string to) =>
         MajorOf(from) is { } fromMajor && MajorOf(to) is { } toMajor && toMajor > fromMajor
             ? [.. Enumerable.Range(fromMajor + 1, toMajor - fromMajor)]
