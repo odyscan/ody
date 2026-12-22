@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using Odyssey.Abstractions.Scanner;
 using Odyssey.ConsoleUi.Output;
@@ -37,7 +36,6 @@ internal static class MarkdownDigestFormatter
         return sb.ToString();
     }
 
-    /// <summary>Each guide with the major it moves to, <c>—</c> for one that names none.</summary>
     private static void AppendGuides(StringBuilder sb, int level, IReadOnlyList<MigrationGuide> guides)
     {
         if (guides.Count == 0)
@@ -49,8 +47,7 @@ internal static class MarkdownDigestFormatter
         sb.Append(MarkdownReportFormatter.Heading(level)).AppendLine("Migration guides");
         foreach (var guide in guides)
         {
-            sb.Append("- ").Append(guide.Major?.ToString(CultureInfo.InvariantCulture) ?? "—").Append(": ")
-              .AppendLine(guide.Url.ToMarkdownCodeSpan());
+            sb.Append("- ").AppendLine(guide.ToMarkdown());
         }
     }
 

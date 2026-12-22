@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Odyssey.Abstractions.Advisories;
+using Odyssey.Abstractions.Scanner;
 using Odyssey.OpenCli.Tests.Commands.Report;
 
 namespace Odyssey.OpenCli.Tests.Commands.Handoff;
@@ -180,6 +181,21 @@ public sealed class HandoffCommandTests : IDisposable
     }
 
     [Test]
+    public async Task Handoff_JsonMode_ListsEachGuideOnceWithItsPackages()
+    {
+        MigrationGuide[] guides = [new(18, "https://example.test/v18.md"), new(null, "https://example.test/MIGRATION.md")];
+        await ReportRows.SeedAsync(_repoRoot, "npm", "@angular/core", ("17.0.0", "18.0.0"), new() { MigrationGuides = guides });
+        await ReportRows.SeedAsync(_repoRoot, "npm", "@angular/forms", ("17.0.0", "18.0.0"), new() { MigrationGuides = guides });
+
+        var (_, stdout, _) = await InvokeAsync("handoff", "--path", _repoRoot, "--json");
+
+        using var document = JsonDocument.Parse(stdout);
+        await Assert.That(document.RootElement.GetProperty("migrationGuides").GetRawText()).IsEqualTo(
+            """[{"major":18,"url":"https://example.test/v18.md","packages":["npm:@angular/core","npm:@angular/forms"]},"""
+            + """{"major":null,"url":"https://example.test/MIGRATION.md","packages":["npm:@angular/core","npm:@angular/forms"]}]""");
+    }
+
+    [Test]
     public async Task Handoff_JsonModeEmptyScope_EmitsEmptyArray()
     {
         var (exit, stdout, _) = await InvokeAsync("handoff", "--path", _repoRoot, "--json");
@@ -187,6 +203,7 @@ public sealed class HandoffCommandTests : IDisposable
         await Assert.That(exit).IsEqualTo(ExitCodes.Success);
         using var document = JsonDocument.Parse(stdout);
         await Assert.That(document.RootElement.GetProperty("reports").GetArrayLength()).IsEqualTo(0);
+        await Assert.That(document.RootElement.GetProperty("migrationGuides").GetArrayLength()).IsEqualTo(0);
     }
 
     [Test]
