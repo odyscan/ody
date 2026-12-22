@@ -1,0 +1,211 @@
+[
+  {
+    "repositories": ["angular/angular", "angular/angular-cli", "angular/components"],
+    "guides": {
+      "5-22": "https://angular.dev/update-guide?v={previous}.0-{major}.0&l=3"
+    }
+  },
+  {
+    "repositories": ["apollographql/apollo-client"],
+    "guides": {
+      "4": "https://www.apollographql.com/docs/react/migrating/apollo-client-4-migration"
+    }
+  },
+  {
+    "repositories": ["App-vNext/Polly"],
+    "guides": {
+      "8": "https://www.pollydocs.org/migration-v8.html"
+    }
+  },
+  {
+    "repositories": ["babel/babel"],
+    "guides": {
+      "7-8": "https://babeljs.io/docs/v{major}-migration"
+    }
+  },
+  {
+    "repositories": ["colinhacks/zod"],
+    "guides": {
+      "4": "https://zod.dev/v4/changelog"
+    }
+  },
+  {
+    "repositories": ["dotnet/aspnetcore"],
+    "guides": {
+      "3": "https://learn.microsoft.com/en-us/aspnet/core/migration/22-to-30",
+      "5": "https://learn.microsoft.com/en-us/aspnet/core/migration/31-to-50",
+      "6-11": "https://learn.microsoft.com/en-us/aspnet/core/migration/{previous}0-to-{major}0"
+    }
+  },
+  {
+    "repositories": ["dotnet/efcore"],
+    "guides": {
+      "3": "https://learn.microsoft.com/en-us/ef/core/what-is-new/ef-core-3.x/breaking-changes",
+      "5-11": "https://learn.microsoft.com/en-us/ef/core/what-is-new/ef-core-{major}.0/breaking-changes"
+    }
+  },
+  {
+    "repositories": ["dotnet/runtime"],
+    "guides": {
+      "3": "https://learn.microsoft.com/en-us/dotnet/core/compatibility/3.0",
+      "5-9": "https://learn.microsoft.com/en-us/dotnet/core/compatibility/{major}.0",
+      "10-11": "https://learn.microsoft.com/en-us/dotnet/core/compatibility/{major}"
+    }
+  },
+  {
+    "repositories": ["eslint/eslint"],
+    "packages": ["eslint", "@eslint/js"],
+    "guides": {
+      "7": "https://eslint.org/docs/latest/use/migrating-to-7.0.0",
+      "8-10": "https://eslint.org/docs/latest/use/migrate-to-{major}.0.0"
+    }
+  },
+  {
+    "repositories": ["expressjs/express"],
+    "guides": {
+      "4-5": "https://expressjs.com/en/guide/migrating-{major}/"
+    }
+  },
+  {
+    "repositories": ["facebook/react", "react/react"],
+    "guides": {
+      "18": "https://react.dev/blog/2022/03/08/react-18-upgrade-guide",
+      "19": "https://react.dev/blog/2024/04/25/react-19-upgrade-guide"
+    }
+  },
+  {
+    "repositories": ["fastify/fastify"],
+    "guides": {
+      "4-5": "https://fastify.dev/docs/latest/Guides/Migration-Guide-V{major}/"
+    }
+  },
+  {
+    "repositories": ["fluentassertions/fluentassertions"],
+    "guides": {
+      "6": "https://fluentassertions.com/upgradingtov6",
+      "8": "https://fluentassertions.com/upgradingtov8"
+    }
+  },
+  {
+    "repositories": ["jestjs/jest", "facebook/jest"],
+    "guides": {
+      "29": "https://jestjs.io/docs/29.7/upgrading-to-jest29",
+      "30": "https://jestjs.io/docs/upgrading-to-jest30"
+    }
+  },
+  {
+    "repositories": ["mui/material-ui"],
+    "guides": {
+      "5": "https://mui.com/material-ui/migration/migration-v4/",
+      "6-7": "https://mui.com/material-ui/migration/upgrade-to-v{major}/",
+      "9": "https://mui.com/material-ui/migration/upgrade-to-v9/"
+    }
+  },
+  {
+    "repositories": ["nuxt/nuxt"],
+    "guides": {
+      "4": "https://nuxt.com/docs/4.x/getting-started/upgrade"
+    }
+  },
+  {
+    "repositories": ["Particular/NServiceBus"],
+    "guides": {
+      "7-10": "https://docs.particular.net/nservicebus/upgrades/{previous}to{major}/"
+    }
+  },
+  {
+    "repositories": ["prisma/prisma", "prisma/orm"],
+    "guides": {
+      "3-7": "https://www.prisma.io/docs/guides/upgrade-prisma-orm/v{major}"
+    }
+  },
+  {
+    "repositories": ["reduxjs/redux"],
+    "guides": {
+      "5": "https://redux.js.org/usage/migrations/migrating-rtk-2"
+    }
+  },
+  {
+    "repositories": ["reduxjs/redux-toolkit"],
+    "packages": ["@reduxjs/toolkit"],
+    "guides": {
+      "2": "https://redux.js.org/usage/migrations/migrating-rtk-2"
+    }
+  },
+  {
+    "repositories": ["remix-run/react-router"],
+    "guides": {
+      "6-8": "https://reactrouter.com/v{major}/upgrading/v{previous}"
+    }
+  },
+  {
+    "repositories": ["storybookjs/storybook"],
+    "guides": {
+      "9-11": "https://storybook.js.org/docs/{major}/releases/migration-guide"
+    }
+  },
+  {
+    "repositories": ["sveltejs/kit"],
+    "packages": ["@sveltejs/kit"],
+    "guides": {
+      "2-3": "https://svelte.dev/docs/kit/migrating-to-sveltekit-{major}"
+    }
+  },
+  {
+    "repositories": ["sveltejs/svelte"],
+    "guides": {
+      "4-5": "https://svelte.dev/docs/svelte/v{major}-migration-guide"
+    }
+  },
+  {
+    "repositories": ["tailwindlabs/tailwindcss"],
+    "guides": {
+      "3": "https://v3.tailwindcss.com/docs/upgrade-guide"
+    }
+  },
+  {
+    "repositories": ["twbs/bootstrap"],
+    "guides": {
+      "4-5": "https://getbootstrap.com/docs/{major}.0/migration/"
+    }
+  },
+  {
+    "repositories": ["vercel/next.js"],
+    "guides": {
+      "9-13": "https://nextjs.org/docs/pages/guides/upgrading/version-{major}",
+      "14-16": "https://nextjs.org/docs/app/guides/upgrading/version-{major}"
+    }
+  },
+  {
+    "repositories": ["vitejs/vite"],
+    "packages": ["vite"],
+    "guides": {
+      "3-8": "https://v{major}.vite.dev/guide/migration"
+    }
+  },
+  {
+    "repositories": ["vitest-dev/vitest"],
+    "guides": {
+      "1-5": "https://v{major}.vitest.dev/guide/migration"
+    }
+  },
+  {
+    "repositories": ["vuejs/core"],
+    "guides": {
+      "3": "https://v3-migration.vuejs.org/"
+    }
+  },
+  {
+    "repositories": ["webpack/webpack"],
+    "guides": {
+      "4-5": "https://webpack.js.org/migrate/{major}/"
+    }
+  },
+  {
+    "repositories": ["withastro/astro"],
+    "packages": ["astro"],
+    "guides": {
+      "2-7": "https://docs.astro.build/en/guides/upgrade-to/v{major}/"
+    }
+  }
+]

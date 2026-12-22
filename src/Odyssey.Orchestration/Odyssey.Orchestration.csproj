@@ -8,6 +8,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Scanning\MigrationGuides\known-migration-guides.json" LogicalName="known-migration-guides.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Http" />
   </ItemGroup>
 
