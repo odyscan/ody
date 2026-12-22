@@ -43,7 +43,7 @@ internal sealed class MigrationGuideLookup(
         }
 
         var repository = await RepositoryOfAsync(entry, cancellationToken).ConfigureAwait(false);
-        var known = repository is null ? [] : KnownMigrationGuides.Of(repository, crossed);
+        var known = repository is null ? [] : KnownMigrationGuides.Of(repository, entry.Identifier, crossed);
         List<MigrationGuide> guides = [.. known, .. LinkedMigrationGuides.Of(Missing(crossed, known), versions)];
 
         var missing = Missing(crossed, guides);

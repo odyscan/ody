@@ -14,14 +14,45 @@ written is in [`CODING_STANDARDS.md`](CODING_STANDARDS.md).
 ## What pull requests we take
 
 - **Bug fixes and tests in `Odyssey.OpenCli`, and docs**: welcome. Open the PR directly.
+- **Migration guides**: welcome. See [Add a migration guide](#add-a-migration-guide).
 - **New features, new commands or options, and new ecosystems**: open an issue first and wait until a
   maintainer agrees to it. A PR without one may be closed with a link back here.
 - **Any change to the shared projects**: `Odyssey.Abstractions`, `Odyssey.ConsoleUi`, `Odyssey.NuGet`,
   `Odyssey.Npm`, `Odyssey.Orchestration`, `Odyssey.Reporting` and the `Odyssey.Tests.Common*` projects.
-  Issue first, bug fixes included. Code outside this repo builds on these projects, so a change there
-  needs more care than it looks.
+  Issue first, bug fixes included; the migration guide list is the one exception. Code outside this repo
+  builds on these projects, so a change there needs more care than it looks.
 
 Keep each PR to one change. A small PR gets reviewed sooner.
+
+## Add a migration guide
+
+`ody` shows the maintainers' migration guide when an upgrade crosses a major version. It finds many of them by
+itself: linked in the release notes, or as a file in the package's repository. The rest come from a list you
+can edit, [`known-migration-guides.json`](src/Odyssey.Orchestration/Scanning/MigrationGuides/known-migration-guides.json).
+The file is one array. Add an object like this inside it, and keep the objects sorted by their first repository:
+
+```json
+{
+  "repositories": ["vercel/next.js"],
+  "guides": {
+    "9-13": "https://nextjs.org/docs/pages/guides/upgrading/version-{major}",
+    "14-16": "https://nextjs.org/docs/app/guides/upgrading/version-{major}"
+  }
+}
+```
+
+- `repositories` are the GitHub repositories the packages are built in. Add the old name too when a repository
+  was renamed.
+- Each key in `guides` is the major the guide leads **to**, or a range of them. `{major}` becomes that number and
+  `{previous}` the one before it.
+- Link only the maintainers' own page, over `https`. Open the page for every major you list; skip a major that
+  has none.
+- Prefer an address that names the version. A "latest" page changes when the next major comes out.
+- Every package built in the repository gets the guide. When some have version numbers of their own, name the
+  packages the guide is for: `"packages": ["vite"]` keeps the Vite guides off `create-vite`.
+
+No other code changes are needed: run the tests and open the PR. If you would rather not, open an issue with the
+package, the major and the link, and we add it.
 
 ## Build and test
 
