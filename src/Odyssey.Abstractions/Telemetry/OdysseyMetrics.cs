@@ -146,8 +146,8 @@ public static class OdysseyMetrics
     /// <summary>
     /// Untrusted documents a limit refused before parsing, so a repository whose manifests were all dropped does not
     /// look empty. Tag <c>document</c> = <c>manifest</c> | <c>spec</c>; <c>reason</c> = <c>too_large</c> |
-    /// <c>too_deep</c> | <c>too_many_nodes</c> | <c>reparse_point</c> for a manifest, <c>unbounded_shape</c> for a
-    /// spec; <c>outcome</c> splits <c>too_large</c> into <c>declared</c> and <c>read</c>.
+    /// <c>too_deep</c> | <c>too_many_nodes</c> | <c>unsupported_key</c> | <c>reparse_point</c> for a manifest,
+    /// <c>unbounded_shape</c> for a spec; <c>outcome</c> splits <c>too_large</c> into <c>declared</c> and <c>read</c>.
     /// </summary>
     public static readonly Counter<long> DocumentRefusals =
         Meter.CreateCounter<long>(
