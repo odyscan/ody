@@ -40,8 +40,10 @@ ody scan            # record change reports (see ody-scan skill)
    ody report show npm:aws-sdk --full           # every version and its release notes
    ```
    Run `report show` when you take a report on, not for every entry up front. Its **Declared in** paths
-   name the manifests to edit. A long index ends with one line naming the upgrades with no known breaking
-   change; `ody report show <name>` works for those too. Work top-down.
+   name the manifests to edit. Its **Migration guides** are the maintainers' own steps for each major version
+   crossed: read them before you edit. The index lists each guide once, with the packages it applies to. A
+   long index ends with one line naming the upgrades with no known breaking change; `ody report show <name>`
+   works for those too. Work top-down.
 
 2. **Adopt the target version** the way the manifest declares it.
    - NuGet: edit the `PackageReference Version` (or `Directory.Packages.props` central version).

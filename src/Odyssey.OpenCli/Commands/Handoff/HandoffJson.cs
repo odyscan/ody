@@ -6,7 +6,8 @@ namespace Odyssey.OpenCli.Commands.Handoff;
 
 /// <summary>
 /// <c>ody handoff --json</c>: the index as data. Each entry is a <c>report list</c> row plus why it matters and the
-/// command that shows it; <c>more</c> names the upgrades the text shrank; <c>document</c> is the text itself.
+/// command that shows it; <c>migrationGuides</c> has each guide once with its packages; <c>more</c> names the upgrades
+/// the text shrank; <c>document</c> is the text itself.
 /// </summary>
 internal static class HandoffJson
 {
@@ -39,6 +40,12 @@ internal static class HandoffJson
             row["show"] = entry.ShowCommand;
         }
 
+        envelope["migrationGuides"] = new JsonArray([.. document.Guides.Select(g => (JsonNode)new JsonObject
+        {
+            ["major"] = g.Guide.Major,
+            ["url"] = g.Guide.Url,
+            ["packages"] = new JsonArray([.. g.Packages.Select(p => (JsonNode)p)]),
+        })]);
         envelope["more"] = new JsonObject
         {
             ["count"] = document.Shrunk.Count,

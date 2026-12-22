@@ -14,6 +14,9 @@ below, so add each change under Unreleased as it lands.
   a root `MIGRATION.md` or `UPGRADING.md` is shown. `report show --json` carries them as
   `digest.migrationGuides`. With a GitHub token, the repository's root and its `docs` folder are listed;
   without one, only the root names are tried. Packages that share a repository share one lookup.
+- `ody handoff` lists the migration guides of the open reports before its entries, each guide once with the
+  packages it applies to. It shows the first 10 and names up to 3 packages for each; `handoff --json` carries
+  them all as `migrationGuides`.
 
 ## [0.2.0] - 2026-12-21
 

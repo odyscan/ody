@@ -114,9 +114,10 @@ in CI:
 `severity` is `Critical`, `High`, `Medium` or `Low`; see [the quickstart](quickstart.md#read-the-reports).
 
 `ody handoff --json` lists the reports the index keeps, each with `advisories`, `breakingChanges`,
-`deprecations`, `compatibilityNotes` and `show`, the command for its digest. `more` names the upgrades the
-index shrank, and `document` holds the index as Markdown. `summary.total` counts every report in scope, so it is
-`reports` plus `more.count`.
+`deprecations`, `compatibilityNotes` and `show`, the command for its digest. `migrationGuides` lists each
+guide once, with its `major` (`null` when it names none), its `url` and the `packages` it applies to. `more`
+names the upgrades the index shrank, and `document` holds the index as Markdown. `summary.total` counts every
+report in scope, so it is `reports` plus `more.count`.
 
 Field names are not yet a stable interface. Until 1.0, check the [changelog](https://github.com/odyscan/ody/blob/main/CHANGELOG.md)
 when you update ody.

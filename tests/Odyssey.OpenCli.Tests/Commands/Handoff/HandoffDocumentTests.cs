@@ -1,5 +1,6 @@
 using Odyssey.Abstractions.Advisories;
 using Odyssey.Abstractions.Discovery;
+using Odyssey.Abstractions.Scanner;
 using Odyssey.OpenCli.Commands.Handoff;
 using Odyssey.OpenCli.Store;
 using Odyssey.Reporting.Models;
@@ -210,6 +211,79 @@ public sealed class HandoffDocumentTests
         await Assert.That(document.Text).Contains(", 1 breaking change (2.0.0)\n");
         await Assert.That(document.Entries[0].BreakingVersions).IsEquivalentTo(["2.0.0"]);
     }
+
+    [Test]
+    public async Task Build_PackagesSharingGuides_ShowEachGuideOnceBeforeTheEntries()
+    {
+        MigrationGuide[] guides = [Guide(17), Guide(18)];
+        var document = Build(
+        [
+            WithGuides(Report("npm", "@angular/core"), guides),
+            WithGuides(Report("npm", "@angular/forms"), guides),
+            Report("npm", "zod"),
+        ]);
+
+        await Assert.That(document.Text).Contains(
+            "\n## Migration guides\n"
+            + "- 17: `https://example.test/v17.md` (2 packages: npm:@angular/core, npm:@angular/forms)\n"
+            + "- 18: `https://example.test/v18.md` (2 packages: npm:@angular/core, npm:@angular/forms)\n"
+            + "\n## npm @angular/core ");
+        await Assert.That(document.Text).Contains(
+            " UTC for every integration. Migration guides come first, by the major version they move to; "
+            + "`ody handoff --json` names every package a guide applies to. Each entry below ");
+    }
+
+    [Test]
+    public async Task Build_TwoReportsForOnePackage_NameItOnceOnTheGuide()
+    {
+        var report = WithGuides(Report("npm", "zod"), Guide(2));
+
+        var document = Build([report, report with { FromVersion = "1.5.0" }]);
+
+        await Assert.That(document.Text).Contains("\n- 2: `https://example.test/v2.md` (npm:zod)\n");
+    }
+
+    [Test]
+    public async Task Build_GuideForManyPackages_NamesThreeAndCountsTheRest()
+    {
+        var document = Build([.. Enumerable.Range(1, 12).Select(i => WithGuides(Report("npm", $"pkg-{i}"), Guide(17)))]);
+
+        await Assert.That(document.Text).Contains("(12 packages: npm:pkg-1, npm:pkg-2, npm:pkg-3, …)\n");
+        await Assert.That(document.Guides[0].Packages.Count).IsEqualTo(12);
+    }
+
+    [Test]
+    public async Task Build_GuideNamingNoMajor_ShowsADash()
+    {
+        var document = Build([WithGuides(Report("npm", "zod"), new MigrationGuide(null, "https://example.test/MIGRATION.md"))]);
+
+        await Assert.That(document.Text).Contains("\n- —: `https://example.test/MIGRATION.md` (npm:zod)\n");
+    }
+
+    [Test]
+    public async Task Build_MoreGuidesThanShown_CountsTheRestAndStaysUnderTheLimit()
+    {
+        var document = Build([.. Enumerable.Range(1, 300).Select(i => WithGuides(Report("npm", $"pkg-{i}"), Guide(i)))]);
+
+        await Assert.That(document.Text).Contains("\n- 10: ");
+        await Assert.That(document.Text).DoesNotContain("\n- 11: ");
+        await Assert.That(document.Text).Contains("\n+290 more guides; `ody handoff --json` lists them.\n");
+        await Assert.That(document.Guides.Count).IsEqualTo(300);
+        await Assert.That(Tokens(document.Text)).IsLessThanOrEqualTo(HandoffDocument.TokenLimit);
+    }
+
+    [Test]
+    public async Task Build_NoGuides_ShowsNoEmptyHeading()
+    {
+        var document = Build([Report("nuget", "Polly")]);
+
+        await Assert.That(document.Text).DoesNotContain("igration guide");
+    }
+
+    private static MigrationGuide Guide(int major) => new(major, $"https://example.test/v{major}.md");
+
+    private static ChangeReportRecord WithGuides(ChangeReportRecord report, params MigrationGuide[] guides) =>
+        report with { Content = report.Content with { MigrationGuides = guides } };
 
     private static int Tokens(string text) => (text.Length + 3) / 4;
 
