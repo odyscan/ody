@@ -12,12 +12,12 @@ namespace Odyssey.OpenCli.Tests.Reporting;
 
 public sealed class MigrationGuideLookupTests : IDisposable
 {
-    private const string Tree = "https://api.github.com/repos/owner/repo/git/trees/HEAD";
     private const string Blob = "https://github.com/owner/repo/blob/HEAD/";
 
     private readonly LocalReportWriterFixture _fixture = new();
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 21, 12, 0, 0, TimeSpan.Zero));
     private string[] _paths = ["UPGRADING-16.md", "UPGRADING-17.md", "UPGRADING.md"];
+    private string _tree = "https://api.github.com/repos/owner/repo/git/trees/HEAD";
     private bool _down;
     private readonly StubHandler _github;
 
@@ -30,7 +30,7 @@ public sealed class MigrationGuideLookupTests : IDisposable
             return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
         }
 
-        return request.RequestUri!.AbsoluteUri == Tree
+        return request.RequestUri!.AbsoluteUri == _tree
             ? new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(
@@ -55,13 +55,17 @@ public sealed class MigrationGuideLookupTests : IDisposable
         return new MigrationGuideLookup(_fixture.LocalStore, new MigrationGuideStore(_fixture.Connection), finder, _clock);
     }
 
-    private async Task<InventoryEntry> PackageAsync(string? releasesUrl = "https://api.github.com/repos/owner/repo/releases")
+    private Task<InventoryEntry> PackageAsync(string? releasesUrl = "https://api.github.com/repos/owner/repo/releases") =>
+        PackageFromAsync(releasesUrl is null ? [] : [releasesUrl]);
+
+    private async Task<InventoryEntry> PackageFromAsync(params string[] releasesUrls)
     {
         var entry = await _fixture.SeedAsync("npm", "next", "15.0.0", "package.json");
-        if (releasesUrl is not null)
+        if (releasesUrls.Length > 0)
         {
             await _fixture.LocalStore.SaveEnrichmentSourcesAsync(
-                entry.Id, [new DiscoveredEnrichmentSource(ScanSourceType.GitHubReleases, releasesUrl, "GitHub Releases", "", false)],
+                entry.Id,
+                [.. releasesUrls.Select(url => new DiscoveredEnrichmentSource(ScanSourceType.GitHubReleases, url, "GitHub Releases", "", false))],
                 _clock.GetUtcNow().UtcDateTime, CancellationToken.None);
         }
 
@@ -144,6 +148,74 @@ public sealed class MigrationGuideLookupTests : IDisposable
         var guides = await Lookup().ForAsync(package, "15.0.0", "17.0.0", online, CancellationToken.None);
 
         await Assert.That(guides).IsEmpty();
+        await Assert.That(_github.SendCount).IsEqualTo(0);
+    }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task ForAsync_EveryMajorHasAKnownGuide_SendsNothing(bool online)
+    {
+        var package = await PackageAsync("https://api.github.com/repos/angular/angular/releases");
+
+        var guides = await Lookup().ForAsync(package, "16.0.0", "18.0.0", online, CancellationToken.None);
+
+        await Assert.That(guides.Select(g => g.Url)).IsEquivalentTo(
+        [
+            "https://angular.dev/update-guide?v=16.0-17.0&l=3",
+            "https://angular.dev/update-guide?v=17.0-18.0&l=3",
+        ]);
+        await Assert.That(_github.SendCount).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task ForAsync_SomeMajorsHaveAKnownGuide_TakesOnlyTheOthersFromTheRepository()
+    {
+        _tree = "https://api.github.com/repos/angular/angular/git/trees/HEAD";
+        _paths = ["UPGRADING-22.md", "UPGRADING-23.md", "UPGRADING.md"];
+        var package = await PackageAsync("https://api.github.com/repos/angular/angular/releases");
+
+        var guides = await Lookup().ForAsync(package, "21.0.0", "23.0.0", online: true, CancellationToken.None);
+
+        await Assert.That(guides.Select(g => g.Url)).IsEquivalentTo(
+        [
+            "https://angular.dev/update-guide?v=21.0-22.0&l=3",
+            "https://github.com/angular/angular/blob/HEAD/UPGRADING-23.md",
+        ]);
+    }
+
+    [Test]
+    public async Task ForAsync_DotnetReleaseNotesRepositoryListedFirst_UsesTheRepositoryThePackageIsBuiltIn()
+    {
+        var package = await PackageFromAsync(
+            "https://api.github.com/repos/dotnet/core/releases", "https://api.github.com/repos/dotnet/efcore/releases");
+
+        var guides = await Lookup().ForAsync(package, "9.0.0", "10.0.0", online: true, CancellationToken.None);
+
+        await Assert.That(guides).IsEquivalentTo(
+            [new MigrationGuide(10, "https://learn.microsoft.com/en-us/ef/core/what-is-new/ef-core-10.0/breaking-changes")]);
+    }
+
+    [Test]
+    public async Task ForAsync_OnlyTheDotnetReleaseNotesRepository_SendsNothing()
+    {
+        var package = await PackageAsync("https://api.github.com/repos/dotnet/core/releases");
+
+        var guides = await Lookup().ForAsync(package, "9.0.0", "10.0.0", online: true, CancellationToken.None);
+
+        await Assert.That(guides).IsEmpty();
+        await Assert.That(_github.SendCount).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task ForAsync_OfflineAndSomeMajorsHaveAKnownGuide_ShowsTheKnownOnes()
+    {
+        var package = await PackageAsync("https://api.github.com/repos/angular/angular/releases");
+
+        var guides = await Lookup().ForAsync(package, "21.0.0", "23.0.0", online: false, CancellationToken.None);
+
+        await Assert.That(guides).IsEquivalentTo(
+            [new MigrationGuide(22, "https://angular.dev/update-guide?v=21.0-22.0&l=3")]);
         await Assert.That(_github.SendCount).IsEqualTo(0);
     }
 }
