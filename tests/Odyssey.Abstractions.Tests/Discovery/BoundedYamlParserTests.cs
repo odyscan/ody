@@ -54,9 +54,35 @@ public sealed class BoundedYamlParserTests
     [Test]
     [Arguments("? &a [*a]\n: x")]
     [Arguments("? &a {k: *a}\n: x")]
-    public async Task Load_KeyThatContainsItself_DoesNotOverflowTheStack(string content) =>
-        await Assert.That(() => BoundedYamlParser.Load(content)).ThrowsNothing()
-            .Because("hashing a key that contains itself must not end the process, which no catch can stop");
+    [Arguments("? [1]\n: x")]
+    [Arguments("a: 1\n? {b: 1}\n: x")]
+    [Arguments("a: [1, {b: {c: 1}}]\n? [1]\n: x")]
+    [Arguments("s: &s text\nl: [{*s : 1}]")]
+    [Arguments("[[1]: 2]")]
+    [Arguments("{a, [1]: 2}")]
+    [Arguments("a:\nb:\n? [1]\n: x")]
+    [Arguments("a: 1\n---\n? [1]\n: x")]
+    public async Task Load_KeyThatIsNotPlainText_IsRefusedAndCounted(string content)
+    {
+        using var refusals = MeterOutcomeCapture.OnThisFlow(OdysseyMetrics.DocumentRefusals);
+
+        await Assert.That(() => BoundedYamlParser.Load(content)).Throws<YamlException>()
+            .Because("the reader hashes every key, which such a key can make slow or endless");
+        await Assert.That(refusals.Select(m => m.JoinTags("document", "reason")))
+            .IsEquivalentTo(["manifest:unsupported_key"]);
+    }
+
+    [Test]
+    [Arguments("a: &a [1]\nb: *a\nc: [*a, {d: *a}]")]
+    [Arguments("a: &a {k: 1}\nb:\n  <<: *a\n  c: 1")]
+    [Arguments("? a long key\n: 1\n'quoted': 2\n3: {4: [5]}")]
+    [Arguments("a:\nb: {}\nc: []\nd: 1")]
+    [Arguments("[a: 1, b: [c: 2]]")]
+    [Arguments("a: 1\n---\nb: 2")]
+    [Arguments("{a, b: 1}")]
+    [Arguments("? a\n? b\n")]
+    public async Task Load_PlainTextKeysAndAliasedValues_Succeeds(string content) =>
+        await Assert.That(() => BoundedYamlParser.Load(content)).ThrowsNothing();
 
     [Test]
     public async Task Load_ManySiblingCollections_DoesNotAccumulateDepth()

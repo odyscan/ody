@@ -26,6 +26,8 @@ below, so add each change under Unreleased as it lands.
 
 - A crafted `pnpm-lock.yaml` or `yarn.lock` can no longer crash `ody discover`. YamlDotNet is updated to 18.1.2,
   which fixes [GHSA-r5w3-c3gf-w53h](https://github.com/advisories/GHSA-r5w3-c3gf-w53h).
+- A crafted `pnpm-lock.yaml` or `yarn.lock` can no longer keep `ody discover` busy for minutes: a lock file with
+  a mapping key that is a list, a mapping or an alias is skipped with a warning.
 
 ## [0.2.0] - 2026-12-21
 
