@@ -40,7 +40,7 @@ internal sealed class UpdateReportWriter(
         var baselineStanding = context.ConcludedStanding(plan.FromVersion);
         var (row, verdict, baselineRow) = await BuildRowsAsync(plan, baselineStanding, ct).ConfigureAwait(false);
         var guides = await migrationGuides
-            .ForAsync(inputs.Entry, plan.FromVersion, plan.ToVersion, online: context.CheckAdvisories, ct)
+            .ForAsync(inputs.Entry, plan.FromVersion, plan.Deltas, online: context.CheckAdvisories, ct)
             .ConfigureAwait(false);
         row = row with { Content = row.Content with { MigrationGuides = guides } };
 

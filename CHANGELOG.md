@@ -18,6 +18,9 @@ below, so add each change under Unreleased as it lands.
   update guide. These come from a built-in list, so they need no token and no request; a major that is not
   on the list is looked up in the repository. For Angular Material and the CDK, tick "Angular Material" on
   the update guide to see their steps.
+- A migration or upgrade guide that a major's release notes link to is shown too, such as the ones on the React,
+  Tailwind CSS and FluentValidation docs sites. It needs no request. The built-in list comes first, then these
+  links, then the files in the repository.
 - `ody handoff` lists the migration guides of the open reports before its entries, each guide once with the
   packages it applies to. It shows the first 10 and names up to 3 packages for each; `handoff --json` carries
   them all as `migrationGuides`.

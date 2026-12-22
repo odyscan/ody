@@ -21,7 +21,8 @@ public sealed record VersionEnrichment(
     /// </summary>
     public string Url { get; init => field = Linkable(value); } = Linkable(Url);
 
-    private static string Linkable(string? url) =>
+    /// <summary><paramref name="url"/> when a report can show it as a link, or empty.</summary>
+    public static string Linkable(string? url) =>
         url is { Length: > 0 and <= VersionBounds.MaxReleaseNotesUrlLength }
         && !url.Any(c => char.IsWhiteSpace(c) || char.IsControl(c))
         && !url.CarriesPairCredential
