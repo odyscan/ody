@@ -28,6 +28,9 @@ below, so add each change under Unreleased as it lands.
   public hosts only, with no credential.
 - NuGet release notes that only point to a web page, such as xunit's, MySqlConnector's and NUnit's, now give what that
   page says about the version. A page about one release counts only for the version it names.
+- A package whose link redirects to its GitHub repository, such as SkiaSharp's `go.microsoft.com` link, now gets that
+  repository's releases and changelog. Only the package's most trusted link counts: its repository link, or its
+  homepage when it has none.
 - "Notable Behavioral Changes" and headings that end in "breaking changes" are read as breaking changes. When such a
   section has subheadings and no list, each subheading is listed.
 - `ody handoff` lists the migration guides of the open reports before its entries, each guide once with the
@@ -76,6 +79,7 @@ below, so add each change under Unreleased as it lands.
   not as migration steps.
 - A NuGet package whose release notes link to its whole changelog file no longer has the breaking changes of older
   versions listed for each new one, once the version's own section is found.
+- A package link to one of GitHub's own pages, such as `github.com/topics/dotnet`, is no longer read as a repository.
 - `ody` writes UTF-8, to the console and to a pipe or file, and puts the console's encoding back when it exits.
   On Windows an arrow such as the one in `1.0.0 → 2.0.0` printed as a wrong character, and the spinner fell
   back to ASCII.

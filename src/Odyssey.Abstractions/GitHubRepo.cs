@@ -16,6 +16,14 @@ public sealed record GitHubRepo(string Owner, string Name)
     private static readonly SearchValues<char> AllowedSegmentChars = SearchValues.Create(
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.");
 
+    /// <summary>First segments of GitHub's own pages, such as <c>github.com/topics/dotnet</c>. No account has these names.</summary>
+    private static readonly HashSet<string> ReservedOwners = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "about", "apps", "codespaces", "collections", "contact", "enterprise", "events", "explore", "features", "learn",
+        "login", "marketplace", "notifications", "organizations", "orgs", "partners", "readme", "resources", "search",
+        "security", "settings", "site", "solutions", "sponsors", "stars", "topics", "trending", "users",
+    };
+
     /// <summary><c>owner/repo</c>.</summary>
     public string FullName => $"{Owner}/{Name}";
 
@@ -61,9 +69,9 @@ public sealed record GitHubRepo(string Owner, string Name)
         return segments.Length >= 2 ? Of(segments[0], StripGitSuffix(segments[1])) : null;
     }
 
-    /// <summary>The repository, or null unless both names keep to GitHub's grammar.</summary>
+    /// <summary>The repository, or null unless both names keep to GitHub's grammar and the owner can be an account.</summary>
     internal static GitHubRepo? Of(string owner, string name) =>
-        IsValidSegment(owner) && IsValidSegment(name) ? new GitHubRepo(owner, name) : null;
+        IsValidSegment(owner) && IsValidSegment(name) && !ReservedOwners.Contains(owner) ? new GitHubRepo(owner, name) : null;
 
     internal static bool IsValidSegment(string segment) =>
         segment.Length > 0

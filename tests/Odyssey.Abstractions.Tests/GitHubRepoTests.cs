@@ -38,6 +38,8 @@ public sealed class GitHubRepoTests
     [Arguments("https://gitlab.com/dotnet/runtime")]
     [Arguments("https://api.github.com/repos/dotnet")]
     [Arguments("https://github.com/dotnet")]
+    [Arguments("https://github.com/topics/dotnet")]
+    [Arguments("https://github.com/Marketplace/actions")]
     [Arguments("https://api.github.com/orgs/dotnet/runtime")]
     [Arguments("file:///dotnet/runtime")]
     [Arguments("/dotnet/runtime/extra")]

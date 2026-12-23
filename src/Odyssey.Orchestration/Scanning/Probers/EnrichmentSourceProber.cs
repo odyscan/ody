@@ -9,10 +9,10 @@ using Odyssey.Orchestration.Scanning.GitHubTokens;
 namespace Odyssey.Orchestration.Scanning.Probers;
 
 /// <summary>
-/// Turns the candidate URLs in an <see cref="EnrichmentHint"/> into enrichment sources: a GitHub repository
-/// gives Releases and a changelog probe, any other page is searched for an RSS feed. Candidates come from
-/// untrusted metadata, so they are deduplicated and capped. With <paramref name="gitHubToken"/>, a repository's
-/// changelog is found by listing its folder instead of guessing names.
+/// Turns the candidate URLs in an <see cref="EnrichmentHint"/> into enrichment sources: a GitHub repository gives
+/// Releases and a changelog probe, any other page is searched for an RSS feed. When none names a repository, one
+/// that the most trusted page redirects to is used. Candidates are untrusted, so they are deduplicated and capped. With
+/// <paramref name="gitHubToken"/>, a changelog is found by listing its folder instead of guessing names.
 /// </summary>
 internal sealed partial class EnrichmentSourceProber(
     IHttpClientFactory httpClientFactory,
@@ -53,19 +53,22 @@ internal sealed partial class EnrichmentSourceProber(
 
         gitHubRepos = OnePerRepository(resolved);
 
-        var probeTasks = new List<Task<ProbeOutcome>>();
-        foreach (var target in gitHubRepos)
-        {
-            probeTasks.Add(Task.FromResult(new ProbeOutcome(GitHubReleasesSource(target))));
-            probeTasks.AddRange(ProbeChangelogs(target, ct));
-        }
-
-        probeTasks.AddRange(pageUrls.Select(url => ProbeRssLinkTagAsync(url, ct)));
+        List<Task<ProbeOutcome>> probeTasks =
+        [
+            .. gitHubRepos.SelectMany(target => ProbeRepository(target, ct)),
+            .. pageUrls.Select(url => ProbePageAsync(url, ct)),
+        ];
 
         OperationCanceledException? timedOut = null;
         try
         {
-            await Task.WhenAll(probeTasks);
+            var outcomes = await Task.WhenAll(probeTasks);
+            var mostTrustedLinkLedTo = gitHubRepos.Count == 0 ? outcomes.FirstOrDefault()?.RedirectedTo : null;
+            if (mostTrustedLinkLedTo is not null && outcomes.All(o => o.Failure is null))
+            {
+                probeTasks.AddRange(ProbeRepository(mostTrustedLinkLedTo, ct));
+                await Task.WhenAll(probeTasks);
+            }
         }
         catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
@@ -131,6 +134,9 @@ internal sealed partial class EnrichmentSourceProber(
 
     private static bool IsTransient(Exception ex, CancellationToken callerToken) =>
         IsRetryable(ex) || ex is OperationCanceledException && !callerToken.IsCancellationRequested;
+
+    private IEnumerable<Task<ProbeOutcome>> ProbeRepository(RepoTarget target, CancellationToken ct) =>
+        [Task.FromResult(new ProbeOutcome(GitHubReleasesSource(target))), .. ProbeChangelogs(target, ct)];
 
     private static DiscoveredEnrichmentSource GitHubReleasesSource(RepoTarget target) =>
         new(

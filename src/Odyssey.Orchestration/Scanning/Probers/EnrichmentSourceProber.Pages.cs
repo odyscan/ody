@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
+using Odyssey.Abstractions;
 using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.Abstractions.Security.NetworkTrust;
 using Odyssey.Abstractions.Scanner;
@@ -14,14 +15,14 @@ internal sealed partial class EnrichmentSourceProber
         RegexOptions.IgnoreCase | RegexOptions.Singleline)]
     private static partial Regex RssLinkTagRegex();
 
-    private Task<ProbeOutcome> ProbeRssLinkTagAsync(string projectUrl, CancellationToken budget) =>
-        SendProbeAsync("RSS link-tag probe", projectUrl, onRefusal: ProbeOutcome.Nothing, onFinalFailure: ProbeOutcome.Nothing, async ct =>
+    private Task<ProbeOutcome> ProbePageAsync(string projectUrl, CancellationToken budget) =>
+        SendProbeAsync("Page probe", projectUrl, onRefusal: ProbeOutcome.Nothing, onFinalFailure: ProbeOutcome.Nothing, async ct =>
         {
             var screening = await addressGuard.ScreenUrlAsync(projectUrl, _screeningLevel, ct);
             if (screening is not AddressScreeningOutcome.Allowed)
             {
                 logger.LogDebug(
-                    "Skipping RSS probe of '{Url}': the address check returned {Outcome}", projectUrl.ToCredentialSafeUrl(), screening);
+                    "Skipping page probe of '{Url}': the address check returned {Outcome}", projectUrl.ToCredentialSafeUrl(), screening);
                 return Unscreened(screening, projectUrl);
             }
 
@@ -31,6 +32,9 @@ internal sealed partial class EnrichmentSourceProber
 
             if (!response.IsSuccessStatusCode)
                 return new ProbeOutcome(null, RetryableStatusFailure(response, projectUrl));
+
+            if (response.RequestMessage?.RequestUri?.AbsoluteUri is { } landedOn && GitHubRepo.Parse(landedOn) is (var owner, var repo))
+                return ProbeOutcome.Redirect(new RepoTarget(owner, repo, GitHubUrl.TreeFolder(landedOn), null));
 
             var html = await ReadPrefixAsync(response, ct);
 
