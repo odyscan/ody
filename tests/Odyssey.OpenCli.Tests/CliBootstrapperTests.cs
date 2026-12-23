@@ -7,11 +7,17 @@ namespace Odyssey.OpenCli.Tests;
 
 public sealed class CliBootstrapperTests
 {
-    private static (int ExitCode, string Stdout, string Stderr) Invoke(params string[] args)
+    private static (int ExitCode, string Stdout, string Stderr) Invoke(params string[] args) =>
+        Invoke(CliBootstrapper.BuildRootCommand(TestLogFolder.Path), args);
+
+    private static (int ExitCode, string Stdout, string Stderr) InvokeInShell(params string[] args) =>
+        Invoke(CliBootstrapper.BuildRootCommand(replLauncher: null, TestLogFolder.Path, interactive: true), args);
+
+    private static (int ExitCode, string Stdout, string Stderr) Invoke(RootCommand root, string[] args)
     {
         var stdout = new StringWriter();
         var stderr = new StringWriter();
-        var exitCode = CliBootstrapper.BuildRootCommand(TestLogFolder.Path)
+        var exitCode = root
             .Parse(args)
             .Invoke(new InvocationConfiguration { Output = stdout, Error = stderr });
         return (exitCode, stdout.ToString(), stderr.ToString());
@@ -164,5 +170,47 @@ public sealed class CliBootstrapperTests
         var (exitCode, _, _) = Invoke("--definitely-not-an-option");
 
         await Assert.That(exitCode).IsNotEqualTo(ExitCodes.Success);
+    }
+
+    [Test]
+    [Arguments("--help", "[command] [options]")]
+    [Arguments("scan --help", "scan [options]")]
+    [Arguments("report", "report [command] [options]")]
+    [Arguments("scan --bogus", "scan [options]")]
+    public async Task BuildRootCommand_HelpText_NamesTheToolOnlyOutsideTheShell(string line, string usage)
+    {
+        var args = line.Split(' ');
+
+        var shell = InvokeInShell(args).Stdout;
+        var terminal = Invoke(args).Stdout;
+
+        await Assert.That(shell.Split(Environment.NewLine)).Contains($"  {usage}");
+        await Assert.That(terminal.Split(Environment.NewLine)).Contains($"  {RootCommand.ExecutableName} {usage}");
+    }
+
+    [Test]
+    public async Task BuildRootCommand_RootHelpInShell_KeepsTheProductNameInTheDescription()
+    {
+        var (_, stdout, _) = InvokeInShell("--help");
+
+        await Assert.That(stdout).Contains($"  {CliBootstrapper.Description}");
+    }
+
+    [Test]
+    public async Task BuildRootCommand_StatusText_NamesTheToolOnlyOutsideTheShell()
+    {
+        await Assert.That(InvokeInShell().Stdout).Contains("Run '--help' for usage.");
+        await Assert.That(Invoke().Stdout).Contains("Run 'ody --help' for usage.");
+    }
+
+    [Test]
+    [Arguments("--json")]
+    [Arguments("--help --json")]
+    [Arguments("scan --help --json")]
+    public async Task BuildRootCommand_JsonInShell_IsTheSameAsOutside(string line)
+    {
+        var args = line.Split(' ');
+
+        await Assert.That(InvokeInShell(args).Stdout).IsEqualTo(Invoke(args).Stdout);
     }
 }

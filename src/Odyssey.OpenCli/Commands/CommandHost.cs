@@ -179,8 +179,10 @@ internal sealed class CommandHost
     }
 
     /// <summary>Each stream is colored on its own: stdout when it is a terminal, stderr when it is a status line.</summary>
-    private OutputContext CreateContext(ParseResult parseResult)
+    public OutputContext CreateContext(ParseResult parseResult)
     {
+        ArgumentNullException.ThrowIfNull(parseResult);
+
         var format = Format(parseResult);
         var colorAllowed = format == OutputFormat.Text && !NoColor(parseResult);
         var error = parseResult.InvocationConfiguration.Error;
