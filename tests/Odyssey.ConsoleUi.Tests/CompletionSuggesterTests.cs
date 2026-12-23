@@ -29,6 +29,23 @@ public sealed class CompletionSuggesterTests
     }
 
     [Test]
+    [Arguments("echo ", "echo npm:express|echo npm:zod|echo --path|echo --times")]
+    [Arguments("echo NPM:z", "echo npm:zod")]
+    [Arguments("echo npm:zod ", "echo --path|echo --times")]
+    [Arguments("echo --path ", "echo --times")]
+    [Arguments("echo --path . np", "")]
+    [Arguments("echo --", "echo --path|echo --times")]
+    [Arguments("greet ", "")]
+    public async Task Suggest_CommandWhoseArgumentHasKnownValues_OffersThemFirstAndOnlyAsItsFirstWord(string typed, string expected)
+    {
+        var registry = CommandRegistryFactory.Create(SyntheticCli.BuildRoot(), includeWorkspaceCommands: true);
+        registry.ArgumentValues = command => command == "echo" ? ["npm:express", "npm:zod"] : [];
+
+        await Assert.That(string.Join('|', new CompletionSuggester(registry).Suggest(typed))).IsEqualTo(expected)
+            .Because("the argument takes one value, and a word after a flag may be that flag's own value");
+    }
+
+    [Test]
     public async Task Suggest_UsedFlag_IsExcluded()
     {
         await Assert.That(Suggester().Suggest("echo --path . "))
