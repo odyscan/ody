@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Odyssey.Abstractions.Scanner;
 using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.Abstractions.Security.NetworkTrust;
 using Odyssey.Abstractions.Security;
@@ -6,7 +7,7 @@ using Odyssey.Abstractions;
 
 namespace Odyssey.NuGet.Scanner;
 
-/// <summary>Reads a version's <c>releaseNotes</c> from its catalog entry, fetching the file when it is a URL.</summary>
+/// <summary>Reads a version's <c>releaseNotes</c> from its catalog entry, or the web page or file they point to.</summary>
 /// <remarks>
 /// The feed can name any host in these values, so the credential goes only to the service index's origin. A private
 /// feed that serves its catalog from another host therefore yields no release notes.
@@ -14,6 +15,7 @@ namespace Odyssey.NuGet.Scanner;
 internal sealed class NuGetReleaseNotesProvider(
     IHttpClientFactory httpClientFactory,
     INuGetServiceIndex serviceIndex,
+    ILinkedNotesReader linkedNotes,
     ILogger<NuGetReleaseNotesProvider> logger) : INuGetReleaseNotesProvider
 {
     /// <summary>
@@ -59,6 +61,8 @@ internal sealed class NuGetReleaseNotesProvider(
             return null;
 
         var trimmed = entry.ReleaseNotes.Trim();
+        if (await linkedNotes.ReadAsync(trimmed, version, cancellationToken) is { } linked)
+            return new NuGetReleaseNotes(linked.Text, linked.Url, EnrichmentKind.ChangelogSection);
 
         if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var notesUri) || !notesUri.IsHttpOrHttps())
         {

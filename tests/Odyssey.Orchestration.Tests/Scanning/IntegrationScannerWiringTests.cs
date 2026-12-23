@@ -6,6 +6,7 @@ using Odyssey.Abstractions;
 using Odyssey.Abstractions.Scanner;
 using Odyssey.Orchestration.Discovery;
 using Odyssey.Orchestration.Enrichers;
+using Odyssey.Orchestration.ReleasePages;
 using Odyssey.Orchestration.Scanning;
 
 namespace Odyssey.Orchestration.Tests.Scanning;
@@ -32,6 +33,15 @@ public sealed class IntegrationScannerWiringTests
             .IsTypeOf<GitHubChangelogEnricher>();
         await Assert.That(provider.GetRequiredKeyedService<IVersionEnricher>(ScanSourceType.GitHubReleases))
             .IsTypeOf<GitHubReleasesEnricher>();
+    }
+
+    [Test]
+    public async Task AddIntegrationScanner_GivesTheNuGetEnricherItsPageReader()
+    {
+        using var provider = BuildProvider(new ServiceCollection());
+
+        await Assert.That(provider.GetRequiredKeyedService<IVersionEnricher>(ScanSourceType.NuGet)).IsNotNull();
+        await Assert.That(provider.GetRequiredService<ILinkedNotesReader>()).IsTypeOf<LinkedNotesReader>();
     }
 
     [Test]

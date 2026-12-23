@@ -23,6 +23,7 @@ public static class NuGetScannerServiceCollectionExtensions
 
     extension(IServiceCollection services)
     {
+        /// <summary>Adds the NuGet detector and enricher. The host registers the <see cref="ILinkedNotesReader"/> they use.</summary>
         public IServiceCollection AddNuGetScanner()
         {
             services.AddOdysseyTelemetry(NuGetTelemetry.Source);

@@ -30,6 +30,14 @@ internal static partial class ReleasePageLink
             ?? pages.Find(p => SaysNotes(LineOf(body, p.Link.Index))).Page;
     }
 
+    /// <summary><paramref name="address"/> as a page that may be fetched, or null.</summary>
+    public static Uri? Readable(string address) =>
+        Uri.TryCreate(VersionEnrichment.Linkable(address), UriKind.Absolute, out var page) && IsReadable(page) ? page : null;
+
+    /// <summary>Whether <paramref name="body"/> has a word besides its links and "see the release notes at".</summary>
+    public static bool SaysMoreThanWhereToLook(string body) =>
+        PointerWordRegex().Replace(LinkRegex().Replace(body, ""), "").Any(char.IsLetter);
+
     /// <summary>Whether the page may be fetched: over HTTPS on its usual port, and not from a host that is read another way.</summary>
     public static bool IsReadable(Uri page) =>
         page.Scheme == Uri.UriSchemeHttps
@@ -47,7 +55,7 @@ internal static partial class ReleasePageLink
         var address = link.Groups["bare"].Success
             ? link.Value.TrimEnd('.', ',', ';', ':', '!', '?', '*', '_')
             : link.Groups["url"].Value;
-        return Uri.TryCreate(VersionEnrichment.Linkable(address), UriKind.Absolute, out var page) && IsReadable(page) ? page : null;
+        return Readable(address);
     }
 
     private static bool SaysNotes(string text) => NotesWordRegex().IsMatch(text);
@@ -73,6 +81,14 @@ internal static partial class ReleasePageLink
         RegexOptions.IgnoreCase,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex NotesWordRegex();
+
+    [GeneratedRegex(
+        @"\b(?:a|all|and|are|at|available|be|can|changes?|change-?log|check|complete|details|find|for|found|full|here|in"
+        + @"|information|is|list|more|notes|of|on|our|out|please|read|release|releases|see|the|this|to|version|view|visit"
+        + @"|website|what'?s|new)\b",
+        RegexOptions.IgnoreCase,
+        matchTimeoutMilliseconds: 1000)]
+    private static partial Regex PointerWordRegex();
 
     [GeneratedRegex(
         "release|change-?log|announc|whats-?new|version-?history",

@@ -67,6 +67,18 @@ public sealed class NuGetMetadataEnricherReleaseNotesTests
     }
 
     [Test]
+    public async Task EnrichVersionAsync_NotesFromTheVersionsPlaceOnAPage_KeepTheirKind()
+    {
+        var enricher = CreateEnricher(
+            new FakeReleaseNotesProvider("### 1.0.0", "https://example.com/history", EnrichmentKind.ChangelogSection));
+
+        var result = await enricher.EnrichVersionAsync(MakeSource(), "1.0.0", null, CancellationToken.None);
+
+        await Assert.That(result?.Kind).IsEqualTo(EnrichmentKind.ChangelogSection)
+            .Because("weaker notes would be asked for again on every scan");
+    }
+
+    [Test]
     public async Task EnrichVersionAsync_ReleaseNotesAbsentNonDeprecated_ReturnsNull()
     {
         var client = new FakeRegistrationClient([MakeVersion("1.0.0", isDeprecated: false)]);

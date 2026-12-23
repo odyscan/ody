@@ -37,7 +37,7 @@ internal sealed class NuGetMetadataEnricher(
         }
 
         if (releaseNotes is not null)
-            return new VersionEnrichment(ScanSourceType.NuGet, releaseNotes.Text, releaseNotes.Url, EnrichmentKind.RegistryMetadata);
+            return new VersionEnrichment(ScanSourceType.NuGet, releaseNotes.Text, releaseNotes.Url, releaseNotes.Kind);
 
         NuGetVersionMetadata? meta;
         try
