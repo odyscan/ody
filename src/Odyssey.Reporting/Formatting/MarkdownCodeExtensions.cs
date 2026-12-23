@@ -54,15 +54,15 @@ public static class MarkdownCodeExtensions
 
     /// <summary>
     /// Drops the characters a terminal acts on instead of printing: C0 and C1 controls (where ESC and
-    /// the 8-bit CSI live) and bidi controls. Tabs and line breaks stay. Without its introducer, an
-    /// escape sequence is inert text.
+    /// the 8-bit CSI live) and bidi controls. Tabs and line breaks stay, but not a lone carriage return, which
+    /// lets text overwrite the start of its line. Without its introducer, an escape sequence is inert text.
     /// </summary>
     private static string StripControlSequences(string payload)
     {
         var first = -1;
         for (var index = 0; index < payload.Length; index++)
         {
-            if (IsStrippedFromFence(payload[index]))
+            if (IsStrippedFromFence(payload, index))
             {
                 first = index;
                 break;
@@ -78,7 +78,7 @@ public static class MarkdownCodeExtensions
         builder.Append(payload, 0, first);
         for (var index = first; index < payload.Length; index++)
         {
-            if (!IsStrippedFromFence(payload[index]))
+            if (!IsStrippedFromFence(payload, index))
             {
                 builder.Append(payload[index]);
             }
@@ -87,9 +87,12 @@ public static class MarkdownCodeExtensions
         return builder.ToString();
     }
 
-    private static bool IsStrippedFromFence(char character) =>
-        (char.IsControl(character) && character is not ('\n' or '\r' or '\t'))
-        || MarkdownEscapeExtensions.IsBidiControl(character);
+    private static bool IsStrippedFromFence(string payload, int index) => payload[index] switch
+    {
+        '\n' or '\t' => false,
+        '\r' => index + 1 == payload.Length || payload[index + 1] != '\n',
+        var character => char.IsControl(character) || MarkdownEscapeExtensions.IsBidiControl(character),
+    };
 
     private static int LongestBacktickRun(string value)
     {

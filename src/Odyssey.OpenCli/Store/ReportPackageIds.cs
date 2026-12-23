@@ -1,5 +1,4 @@
 using Microsoft.Data.Sqlite;
-using Odyssey.OpenCli.Commands.Report;
 
 namespace Odyssey.OpenCli.Store;
 
@@ -22,7 +21,7 @@ internal static class ReportPackageIds
 
         try
         {
-            packages = [.. Read(workspace.DatabasePath).Where(ReportListTextWriter.IsSafeToType)];
+            packages = [.. Read(workspace.DatabasePath).Where(ChangeReportRecord.IsSafeToType)];
             return true;
         }
         catch (SqliteException)

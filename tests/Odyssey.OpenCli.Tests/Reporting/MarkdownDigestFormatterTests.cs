@@ -82,6 +82,16 @@ public sealed class MarkdownDigestFormatterTests
     }
 
     [Test]
+    public async Task ToDigestMarkdown_APackageNameAShellWouldRun_CountsWhatItLeavesOutWithoutACommand()
+    {
+        var markdown = (Large() with { Identifier = "x; echo hi" }).ToDigestMarkdown("ody report show --full");
+
+        await Assert.That(markdown).Contains(
+            "1 migration step. No command for the full report: the package name is not safe to paste into a shell.");
+        await Assert.That(markdown).DoesNotContain("ody report show");
+    }
+
+    [Test]
     public async Task ToDigestMarkdown_NeverWritesALinePerVersion()
     {
         var markdown = Large().ToDigestMarkdown("ody report show --full");

@@ -181,6 +181,21 @@ public sealed class HandoffCommandTests : IDisposable
     }
 
     [Test]
+    public async Task Handoff_APackageNameAShellWouldRun_GetsNoCommand()
+    {
+        await ReportRows.SeedAsync(_repoRoot, "npm", "x; echo hi", ("1.0.0", "2.0.0"), new() { Severity = "Low" });
+
+        var (_, text, _) = await InvokeAsync("handoff", "--path", _repoRoot);
+        var (_, json, _) = await InvokeAsync("handoff", "--path", _repoRoot, "--json");
+
+        await Assert.That(text).Contains("→ no command: the package name is not safe to paste into a shell\n");
+        await Assert.That(text).DoesNotContain("report show npm:");
+        using var document = JsonDocument.Parse(json);
+        await Assert.That(document.RootElement.GetProperty("reports")[0].GetProperty("show").ValueKind)
+            .IsEqualTo(JsonValueKind.Null);
+    }
+
+    [Test]
     public async Task Handoff_JsonMode_ListsEachGuideOnceWithItsPackages()
     {
         MigrationGuide[] guides = [new(18, "https://example.test/v18.md"), new(null, "https://example.test/MIGRATION.md")];

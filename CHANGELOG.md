@@ -58,6 +58,7 @@ below, so add each change under Unreleased as it lands.
   shows one report. `--json` keeps the timestamp and the status.
 - The shell's status bar is erased when you enter a line, so the scrollback holds your commands and their
   output, not one bar for each command. `cd <path>` prints nothing, because the bar shows the new workspace.
+- `show` in `ody handoff --json` can be null: see the package names under Security.
 
 ### Fixed
 
@@ -94,6 +95,13 @@ below, so add each change under Unreleased as it lands.
   which fixes [GHSA-r5w3-c3gf-w53h](https://github.com/advisories/GHSA-r5w3-c3gf-w53h).
 - A crafted `pnpm-lock.yaml` or `yarn.lock` can no longer keep `ody discover` busy for minutes: a lock file with
   a mapping key that is a list, a mapping or an alias is skipped with a warning.
+- `ody handoff` and `ody report show` no longer print a command for a package whose name a shell could run as code,
+  such as `x; echo hi`. The name comes from the scanned repository, so a crafted one could run a command when a
+  person or an agent pasted the line. They now say there is no command, also under "How to fix", and `show` in
+  `handoff --json` is null. Such a package always keeps its own entry in the handoff. Run
+  `ody skills install --force` to update the skills: `ody-apply` tells the agent to skip such a package.
+- A carriage return in release notes can no longer overwrite the start of its line on a terminal in
+  `ody report show --full`.
 
 ## [0.2.0] - 2026-12-21
 

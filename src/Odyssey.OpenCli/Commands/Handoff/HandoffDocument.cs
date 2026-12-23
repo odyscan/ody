@@ -11,7 +11,7 @@ namespace Odyssey.OpenCli.Commands.Handoff;
 /// The index <c>ody handoff</c> writes: a title, a short preamble, the migration guides, then one entry per report,
 /// most urgent first.
 /// Past <see cref="TokenLimit"/>, upgrades with no finding and no breaking change shrink, from the last, to
-/// names in one closing line. Findings always keep their entries, even past the limit.
+/// names in one closing line. Findings and unsafe names always keep their entries, even past the limit.
 /// </summary>
 internal sealed record HandoffDocument(
     string Text, IReadOnlyList<HandoffGuide> Guides, IReadOnlyList<HandoffEntry> Entries, IReadOnlyList<HandoffEntry> Shrunk)
@@ -181,8 +181,8 @@ internal sealed record HandoffDocument(
           .Append('.')
           .Append(guidesNote)
           .AppendLine(" Each entry below is one open change report, most urgent first. When you take one on, run "
-              + "its `ody report show` command to read its digest. Apply them as the `ody-apply` skill describes: one "
-              + "dependency per branch and pull request. This document changes nothing; the next "
+              + "its `ody report show` command, if it has one, to read its digest. Apply them as the `ody-apply` skill "
+              + "describes: one dependency per branch and pull request. This document changes nothing; the next "
               + "`ody discover && ody scan` replaces it.");
         return sb.ToString();
     }

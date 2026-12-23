@@ -222,6 +222,19 @@ public sealed class HandoffDocumentTests
     }
 
     [Test]
+    public async Task Build_UnsafeNameOverTheLimit_KeepsItsEntry()
+    {
+        var upgrades = Enumerable.Range(0, 300).Select(i => Report("npm", $"upgrade-{i:D3}"));
+
+        var document = Build([.. upgrades, Report("npm", "x; echo hi")]);
+
+        await Assert.That(document.Shrunk).IsNotEmpty();
+        await Assert.That(document.Shrunk.Select(e => e.Report.Identifier)).DoesNotContain("x; echo hi")
+            .Because("the closing line has no room to say the name is unsafe");
+        await Assert.That(document.Entries.Select(e => e.Report.Identifier)).Contains("x; echo hi");
+    }
+
+    [Test]
     public async Task Build_ManyAdvisories_StillNamesTheBreakingVersions()
     {
         SecurityAdvisory[] advisories = [.. Enumerable.Range(0, 35).Select(i => new SecurityAdvisory($"GHSA-{i:D3}", "Low", null, "", "", ""))];

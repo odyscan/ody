@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
 using Odyssey.ConsoleUi.Output;
 using Odyssey.OpenCli.Output;
 using Odyssey.OpenCli.Store;
@@ -8,7 +7,7 @@ using Spectre.Console;
 namespace Odyssey.OpenCli.Commands.Report;
 
 /// <summary>Renders the <c>ody report list</c> result as a table.</summary>
-internal static partial class ReportListTextWriter
+internal static class ReportListTextWriter
 {
     private const string NoUpgrade = "—";
 
@@ -45,19 +44,10 @@ internal static partial class ReportListTextWriter
 
         console.Write(table);
         console.WriteLine($"Total: {reports.Count} report(s)", context.StyleFor(Ink.Dim));
-        var example = reports.Select(r => r.Package).FirstOrDefault(IsSafeToType) ?? "<ecosystem:name>";
+        var example = reports.Select(r => r.TypedPackage).FirstOrDefault(p => p is not null) ?? "<ecosystem:name>";
         console.WriteLine($"Show one: {context.Invocation($"report show {example}")}", context.StyleFor(Ink.Dim));
         context.Out.Flush();
     }
-
-    public static bool IsSafeToType(string package) => SafeToType().IsMatch(package);
-
-    /// <summary>
-    /// A package a shell reads as one plain word. The name comes from the scanned repository and the line is
-    /// there to be copied, so any other name is never shown as a command.
-    /// </summary>
-    [GeneratedRegex(@"^[A-Za-z0-9@][A-Za-z0-9@._/:+-]*$")]
-    private static partial Regex SafeToType();
 
     private static IEnumerable<Text> Cells(OutputContext context, ChangeReportRecord report, bool withStatus, DateTime now)
     {

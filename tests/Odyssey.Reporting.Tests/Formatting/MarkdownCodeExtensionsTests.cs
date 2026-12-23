@@ -59,6 +59,16 @@ public sealed class MarkdownCodeExtensionsTests
     }
 
     [Test]
+    [Arguments("safe\rfake", "safefake")]
+    [Arguments("one\r\ntwo\r", "one\r\ntwo")]
+    [Arguments("one\r\r\ntwo", "one\r\ntwo")]
+    public async Task ToFencedMarkdownBlock_ACarriageReturn_StaysOnlyInALineBreak(string payload, string expected)
+    {
+        await Assert.That(payload.ToFencedMarkdownBlock()).IsEqualTo(
+            $"```text{Environment.NewLine}{expected}{Environment.NewLine}```");
+    }
+
+    [Test]
     public async Task ToFencedMarkdownBlock_PutsTheFencesOnTheirOwnLines()
     {
         var block = "payload".ToFencedMarkdownBlock();
