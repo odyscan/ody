@@ -131,7 +131,7 @@ public sealed class ManageCommandHandlerTests : IDisposable
         var exitCode = await RunAsync(OutputFormat.Text, error: error, prompt: prompt, interactive: true, logger: logger);
 
         await Assert.That(exitCode).IsEqualTo(ExitCodes.IoError);
-        await Assert.That(error.ToString()).StartsWith("ody manage: failed to update tracking state: ");
+        await Assert.That(error.ToString()).StartsWith("manage: failed to update tracking state: ");
         await Assert.That(logger.Messages(LogLevel.Error)).IsEquivalentTo(
             [$"Store step 'update tracking state' failed for manage at '{_workspace.RepositoryRoot}'."]);
     }

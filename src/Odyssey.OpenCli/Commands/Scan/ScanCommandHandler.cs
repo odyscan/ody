@@ -60,7 +60,7 @@ internal sealed class ScanCommandHandler(
         }
         finally
         {
-            ScanProgressLines.ClearStatus(context.Error);
+            ScanProgressLines.ClearStatus(context);
         }
     }
 
@@ -105,11 +105,11 @@ internal sealed class ScanCommandHandler(
         var transitive = UncoveredTransitive(inventory.Transitive, inventory.Entries, filter);
 
         var request = new TrackedIntegrationScan.Request(inventory.Entries, tracked, transitive, online);
-        var scanned = await trackedScan.RunAsync(request, context.Error, cancellationToken).ConfigureAwait(false);
+        var scanned = await trackedScan.RunAsync(request, context, cancellationToken).ConfigureAwait(false);
 
         if (online && transitive.Count > 0)
         {
-            ScanProgressLines.CheckingTransitive(context.Error);
+            ScanProgressLines.CheckingTransitive(context);
         }
 
         var (transitiveFailure, transitiveResult) = await steps.TryStoreBeforeResultAsync(
@@ -124,11 +124,11 @@ internal sealed class ScanCommandHandler(
 
         var (reportsFailure, openReports) = await steps.TryStoreBeforeResultAsync(
             workspace, "read open reports", changeReports.ListAsync, cancellationToken).ConfigureAwait(false);
-        ScanProgressLines.ClearStatus(context.Error);
+        ScanProgressLines.ClearStatus(context);
         WriteResult(context, ToScanOutcome(scanned, transitiveSummary) with { OpenReports = openReports });
         var counts = ScanSummaryCounts.From(scanned.Results);
         ScanProgressLines.Done(
-            context.Error,
+            context,
             counts.Scanned,
             counts.TotalReports + transitiveSummary.Result.Written,
             counts.Failed + (transitiveWritten ? 0 : 1));

@@ -1,6 +1,7 @@
 using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.ConsoleUi.Output;
 using Odyssey.NuGet;
+using Odyssey.OpenCli.Commands.Trust;
 using Odyssey.OpenCli.Output;
 using Spectre.Console;
 
@@ -22,23 +23,23 @@ internal static class ScanTextWriter
         WriteRows(context, console, table.Rows);
         if (table.MoreRows > 0)
         {
-            var failed = table.MoreFailed > 0 ? $"; {Counted.Of(table.MoreFailed, "failed scan")}: ody scan --json" : string.Empty;
-            Line(console, $"and {table.MoreRows} more that need action: ody report list{failed}");
+            var failed = table.MoreFailed > 0 ? $"; {Counted.Of(table.MoreFailed, "failed scan")}: {context.Invocation("scan --json")}" : string.Empty;
+            Line(console, $"and {table.MoreRows} more that need action: {context.Invocation("report list")}{failed}");
         }
 
         if (Counted.IfAny(table.Upgrades, "other upgrade") is { } upgrades)
         {
-            Note(context, console, $"{upgrades} with no known breaking change: ody report list");
+            Note(context, console, $"{upgrades} with no known breaking change: {context.Invocation("report list")}");
         }
 
         if (table.Frozen > 0)
         {
-            Note(context, console, $"{table.Frozen} frozen with an upgrade held back: ody report list --all");
+            Note(context, console, $"{table.Frozen} frozen with an upgrade held back: {context.Invocation("report list --all")}");
         }
 
         if (table.Notices > 0)
         {
-            Note(context, console, $"{table.Notices} with a notice on its current version: ody report list");
+            Note(context, console, $"{table.Notices} with a notice on its current version: {context.Invocation("report list")}");
         }
 
         if (table.UpToDate > 0)
@@ -86,7 +87,7 @@ internal static class ScanTextWriter
 
         if (outcome.Results.Count == 0)
         {
-            Line(console, "No integrations found. Run 'ody discover' first.");
+            Line(console, $"No integrations found. Run '{context.Invocation("discover")}' first.");
             WriteTransitive(context, console, outcome.Transitive);
             context.Out.Flush();
             return;
@@ -222,7 +223,7 @@ internal static class ScanTextWriter
                 Line(console, $"    affected: {FormatAffected(report.Identifiers)}");
             }
 
-            Fix(context, console, report.Remedy);
+            Fix(context, console, report.RemedyWith(context.Invocation(TrustCommand.AddLabel)));
         }
     }
 

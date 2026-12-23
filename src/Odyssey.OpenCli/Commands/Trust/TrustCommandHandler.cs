@@ -112,7 +112,7 @@ internal sealed class TrustCommandHandler(
         if (entries.Count == 0)
         {
             console.WriteLine("No hosts are trusted.");
-            console.WriteLine($"  add one with 'ody {TrustCommand.AddLabel} <host>' ({file.FilePath})");
+            console.WriteLine($"  add one with '{context.Invocation(TrustCommand.AddLabel)} <host>' ({file.FilePath})");
             context.Out.Flush();
             return ExitCodes.Success;
         }

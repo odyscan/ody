@@ -44,7 +44,7 @@ public sealed class MarkdownDigestFormatterTests
     [Test]
     public async Task ToDigestMarkdown_LargeReport_StaysInsideTheLimits()
     {
-        var markdown = Large().ToDigestMarkdown();
+        var markdown = Large().ToDigestMarkdown("ody report show --full");
 
         await Assert.That(markdown.Split('\n').Length).IsLessThanOrEqualTo(MaxLines);
         await Assert.That(markdown.Length).IsLessThanOrEqualTo(MaxChars).Because("a digest is about 2k tokens");
@@ -53,7 +53,7 @@ public sealed class MarkdownDigestFormatterTests
     [Test]
     public async Task ToDigestMarkdown_LargeReport_ShowsEveryAdvisoryAndChangesWithTheirVersions()
     {
-        var markdown = Large().ToDigestMarkdown();
+        var markdown = Large().ToDigestMarkdown("ody report show --full");
 
         foreach (var id in new[] { "GHSA-0001", "GHSA-0002", "GHSA-0003" })
         {
@@ -66,7 +66,7 @@ public sealed class MarkdownDigestFormatterTests
     [Test]
     public async Task ToDigestMarkdown_LargeReport_CountsWhatItLeavesOutWithTheCommand()
     {
-        var markdown = Large().ToDigestMarkdown();
+        var markdown = Large().ToDigestMarkdown("ody report show --full");
 
         await Assert.That(markdown).Contains("200 versions, 3 with notes. Without notes: 197 no source configured.");
         await Assert.That(markdown).Contains("Left out: 73 breaking changes, 1 other change, 1 new feature, 1 migration step.");
@@ -74,9 +74,17 @@ public sealed class MarkdownDigestFormatterTests
     }
 
     [Test]
+    public async Task ToDigestMarkdown_ForTheShell_NamesTheFullReportAsTypedThere()
+    {
+        var markdown = Large().ToDigestMarkdown("report show --full");
+
+        await Assert.That(markdown).Contains("Full report: `report show --full npm:big`");
+    }
+
+    [Test]
     public async Task ToDigestMarkdown_NeverWritesALinePerVersion()
     {
-        var markdown = Large().ToDigestMarkdown();
+        var markdown = Large().ToDigestMarkdown("ody report show --full");
 
         await Assert.That(markdown).DoesNotContain("No release notes");
         await Assert.That(markdown).DoesNotContain("### 1.3.0");
@@ -93,7 +101,7 @@ public sealed class MarkdownDigestFormatterTests
                 new ChangeReportResult("Severity: Critical", Severity.Critical, metadata),
                 [Version(1, "### Breaking Changes\n- Drop the old API")],
                 [],
-                [])).ToDigestMarkdown();
+                [])).ToDigestMarkdown("ody report show --full");
 
         await Assert.That(markdown).Contains("- 1.1.0: Drop the old API");
         await Assert.That(markdown).DoesNotContain("Left out");

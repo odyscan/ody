@@ -5,6 +5,7 @@ using Odyssey.Abstractions.Advisories;
 using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.ConsoleUi.Output;
 using Odyssey.OpenCli.Advisories;
+using Odyssey.OpenCli.Output;
 using Odyssey.OpenCli.Store;
 using Odyssey.Orchestration.Scanning;
 using Odyssey.Orchestration.Scanning.GitHubTokens;
@@ -52,16 +53,16 @@ internal sealed class TrackedIntegrationScan(
         IReadOnlyList<TransitivePackageRecord> Transitive,
         bool Online);
 
-    public async Task<Outcome> RunAsync(Request request, TextWriter error, CancellationToken cancellationToken)
+    public async Task<Outcome> RunAsync(Request request, OutputContext context, CancellationToken cancellationToken)
     {
         var (inventory, tracked, transitive, online) = request;
         await credentialResolver.ResolveFeedsAsync(tracked, store.ListOccurrencesAsync, cancellationToken).ConfigureAwait(false);
         if (online)
         {
-            await RunOnlinePrePassAsync(tracked, transitive, error, cancellationToken).ConfigureAwait(false);
+            await RunOnlinePrePassAsync(tracked, transitive, context, cancellationToken).ConfigureAwait(false);
         }
 
-        var results = await ScanAllAsync(tracked, checkAdvisories: online, error, cancellationToken).ConfigureAwait(false);
+        var results = await ScanAllAsync(tracked, checkAdvisories: online, context, cancellationToken).ConfigureAwait(false);
 
         var denials = credentialResolver.Denials;
         var denialReports = BuildDenialReports(denials, tracked);
@@ -76,15 +77,15 @@ internal sealed class TrackedIntegrationScan(
     }
 
     private async Task<List<ScanIntegrationResult>> ScanAllAsync(
-        IReadOnlyList<InventoryEntry> tracked, bool checkAdvisories, TextWriter error, CancellationToken cancellationToken)
+        IReadOnlyList<InventoryEntry> tracked, bool checkAdvisories, OutputContext context, CancellationToken cancellationToken)
     {
         var results = new List<ScanIntegrationResult>(tracked.Count);
 
         foreach (var (index, entry) in tracked.Index())
         {
             cancellationToken.ThrowIfCancellationRequested();
-            ScanProgressLines.Integration(error, index + 1, tracked.Count, entry);
-            var result = await ScanOneAsync(entry, checkAdvisories, error, cancellationToken).ConfigureAwait(false);
+            ScanProgressLines.Integration(context, index + 1, tracked.Count, entry);
+            var result = await ScanOneAsync(entry, checkAdvisories, context, cancellationToken).ConfigureAwait(false);
             results.Add(result);
         }
 
@@ -97,17 +98,17 @@ internal sealed class TrackedIntegrationScan(
     private async Task RunOnlinePrePassAsync(
         IReadOnlyList<InventoryEntry> tracked,
         IReadOnlyList<TransitivePackageRecord> transitive,
-        TextWriter error,
+        OutputContext context,
         CancellationToken cancellationToken)
     {
         await enrichmentBackfill.RunAsync(
             tracked,
             DateTime.UtcNow,
             (entry, ct) => credentialResolver.ResolveForAsync(entry, store.ListOccurrencesAsync, ct),
-            error,
+            context,
             cancellationToken).ConfigureAwait(false);
 
-        ScanProgressLines.CheckingAdvisories(error);
+        ScanProgressLines.CheckingAdvisories(context);
         using var advisoryScope = scopeFactory.CreateScope();
         var advisoryPass = advisoryScope.ServiceProvider.GetRequiredService<AdvisoryScanPass>();
         await advisoryPass.RunAsync(tracked, transitive, DateTime.UtcNow, cancellationToken).ConfigureAwait(false);
@@ -165,7 +166,7 @@ internal sealed class TrackedIntegrationScan(
     private async Task<ScanIntegrationResult> ScanOneAsync(
         InventoryEntry entry,
         bool checkAdvisories,
-        TextWriter error,
+        OutputContext context,
         CancellationToken cancellationToken)
     {
         var progress = new CapturingScanProgressReporter();
@@ -186,7 +187,7 @@ internal sealed class TrackedIntegrationScan(
         }
         catch (Exception ex)
         {
-            return Failed(entry, progress, ex, error);
+            return Failed(entry, progress, ex, context);
         }
     }
 
@@ -209,9 +210,9 @@ internal sealed class TrackedIntegrationScan(
             NotesUpgraded = progress.NotesUpgraded,
         };
 
-    /// <summary>Logs the failure, writes it to <paramref name="error"/>, and returns the failed result.</summary>
+    /// <summary>Logs the failure, writes it to <paramref name="context"/>, and returns the failed result.</summary>
     private ScanIntegrationResult Failed(
-        InventoryEntry entry, CapturingScanProgressReporter progress, Exception ex, TextWriter error)
+        InventoryEntry entry, CapturingScanProgressReporter progress, Exception ex, OutputContext context)
     {
         logger.LogError(
             ex,
@@ -221,7 +222,7 @@ internal sealed class TrackedIntegrationScan(
             entry.Id);
         var message = string.IsNullOrWhiteSpace(ex.Message) ? $"{ex.GetType().Name} with no message" : ex.Message;
         var package = $"{entry.Ecosystem}/{entry.Identifier}".WithoutControlCharacters();
-        error.WriteLine($"ody {ScanCommand.Name}: {error.Inked(package, Ink.Warning)}: {message}");
+        context.Error.WriteLine($"{context.StderrInvocation(ScanCommand.Name)}: {context.Error.Inked(package, Ink.Warning)}: {message}");
         return new ScanIntegrationResult(
             entry,
             progress.VersionsFound,

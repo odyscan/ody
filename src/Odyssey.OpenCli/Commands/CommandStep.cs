@@ -22,7 +22,7 @@ internal sealed class CommandStep(ILogger logger, OutputContext context, string 
         context.Fail(label, exitCode, message, stderrOnly);
 
     /// <summary>
-    /// <c>true</c> when <c>.ody/</c> exists. Otherwise tells the user to run <c>ody discover</c> and returns
+    /// <c>true</c> when <c>.ody/</c> exists. Otherwise tells the user to run <c>discover</c> and returns
     /// <c>false</c>. Every command but <c>discover</c> checks this first, because opening the store creates
     /// <c>.ody/</c>.
     /// </summary>
@@ -34,7 +34,8 @@ internal sealed class CommandStep(ILogger logger, OutputContext context, string 
         }
 
         logger.LogInformation("No workspace at '{Workspace}'; {Command} reads nothing.", workspace.RepositoryRoot, label);
-        context.Error.WriteLine($"ody {label}: no ody workspace in '{workspace.RepositoryRoot}'. Run 'ody discover' first.");
+        context.Error.WriteLine($"{context.StderrInvocation(label)}: no ody workspace in '{workspace.RepositoryRoot}'. "
+            + $"Run '{context.StderrInvocation("discover")}' first.");
         return false;
     }
 

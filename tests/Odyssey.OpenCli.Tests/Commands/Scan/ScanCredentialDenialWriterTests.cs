@@ -34,10 +34,10 @@ public sealed class ScanCredentialDenialWriterTests
             Status: ScanIntegrationStatus.Ok,
             Error: string.Empty);
 
-    private static string TextFor(CredentialDenialReport denial)
+    private static string TextFor(CredentialDenialReport denial, bool shell = false)
     {
         var sw = new StringWriter();
-        ScanTextWriter.Write(OutputContext.Text(sw), new ScanOutcome("/repo", [AnyResult()], [denial], PrunedReports: 0, TransitiveScanSummary.None));
+        ScanTextWriter.Write(OutputContext.Text(sw) with { Interactive = shell }, new ScanOutcome("/repo", [AnyResult()], [denial], PrunedReports: 0, TransitiveScanSummary.None));
         return sw.ToString();
     }
 
@@ -54,6 +54,13 @@ public sealed class ScanCredentialDenialWriterTests
     {
         await Assert.That(TextFor(Denial(CredentialTrustDenial.UntrustedHost)))
             .Contains("ody trust add nexus.corp, then re-run the scan");
+    }
+
+    [Test]
+    public async Task UntrustedHost_InTheShell_IsRemediedWithoutOdy()
+    {
+        await Assert.That(TextFor(Denial(CredentialTrustDenial.UntrustedHost), shell: true))
+            .Contains("fix: trust add nexus.corp, then re-run the scan");
     }
 
     [Test]

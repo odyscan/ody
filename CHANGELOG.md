@@ -43,9 +43,12 @@ below, so add each change under Unreleased as it lands.
   `report show --full` stay as written. Piped output, `--json`, `--no-color` and `NO_COLOR` still give the
   Markdown itself.
 - In the shell, a command and its progress share one line with a spinner and the time it has run, such as
-  `⠴ ody scan: [44/160] nuget Serilog · 1m12s`. Before, `scan` printed one line for each package there and
+  `⠴ scan: [44/160] nuget Serilog · 1m12s`. Before, `scan` printed one line for each package there and
   showed no spinner. `ody scan` on a terminal shows the same spinner and time. Piped progress still has one
   line for each step.
+- In the shell, text names a command as you type it there, without `ody`: hints such as `report list`, the
+  progress line and errors such as `scan: no ody workspace in …`. The handoff document keeps `ody`, since it is
+  for an agent that runs outside the shell, and so do `--json` output and the log file.
 - `ody report list` is sorted by severity, then newest first, in text and in `--json`. In text, a report on
   the version you run now shows `—` under To, where it repeated the version; Generated says how long ago,
   such as `3h ago`; the Status column appears only with `--all`; and a last line names the command that

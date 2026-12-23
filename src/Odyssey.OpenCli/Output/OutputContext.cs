@@ -26,7 +26,7 @@ internal sealed record OutputContext(
     public const string RootCommand = "ody";
 
     /// <summary>
-    /// The one way a command fails: writes <c>ody &lt;command&gt;: &lt;message&gt;</c> on stderr and, under
+    /// The one way a command fails: writes <c>ody &lt;command&gt;: &lt;message&gt;</c> on stderr (no <c>ody</c> in the shell) and, under
     /// <c>--json</c>, the error object on stdout. <paramref name="stderrOnly"/> skips the object, for a step after
     /// which the command still prints its result. Returns <paramref name="exitCode"/>.
     /// </summary>
@@ -68,7 +68,7 @@ internal sealed record OutputContext(
 
     private int WriteFailure(string command, int exitCode, string sentence, string? objectMessage)
     {
-        Error.WriteLine($"{(command == RootCommand ? RootCommand : $"ody {command}")}: {Error.Inked(sentence, Ink.Error)}");
+        Error.WriteLine($"{(command == RootCommand ? RootCommand : StderrInvocation(command))}: {Error.Inked(sentence, Ink.Error)}");
         Error.Flush();
         if (objectMessage is not null)
         {
@@ -78,8 +78,15 @@ internal sealed record OutputContext(
         return exitCode;
     }
 
-    /// <summary><paramref name="command"/> as the user types it here: bare in the shell, after <c>ody</c> elsewhere.</summary>
-    public string Invocation(string command) => Interactive ? command : $"{RootCommand} {command}";
+    /// <summary>
+    /// <paramref name="command"/> as the reader types it: bare for a person in the shell, after <c>ody</c> elsewhere.
+    /// Under <c>--json</c> the reader is a tool, which runs it outside the shell.
+    /// </summary>
+    public string Invocation(string command) =>
+        Interactive && Format == OutputFormat.Text ? command : $"{RootCommand} {command}";
+
+    /// <summary><see cref="Invocation"/> for stderr, which a person reads in the shell even under <c>--json</c>.</summary>
+    public string StderrInvocation(string command) => Interactive ? command : $"{RootCommand} {command}";
 
     /// <summary><paramref name="markdown"/> styled for a person under <see cref="Color"/>, else as it is for a tool.</summary>
     public string RenderMarkdown(string markdown) => Color ? TerminalMarkdown.Render(markdown) : markdown;

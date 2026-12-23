@@ -33,6 +33,18 @@ public sealed class OutputContextTests
     }
 
     [Test]
+    [Arguments(false, false, "ody scan")]
+    [Arguments(true, false, "scan")]
+    [Arguments(true, true, "ody scan")]
+    public async Task Invocation_OnlyTextInTheShell_DropsOdy(bool shell, bool json, string expected)
+    {
+        var context = (json ? OutputContext.Json(TextWriter.Null) : OutputContext.Text(TextWriter.Null)) with { Interactive = shell };
+
+        await Assert.That(context.Invocation("scan")).IsEqualTo(expected)
+            .Because("a tool that reads --json runs the command outside the shell");
+    }
+
+    [Test]
     public async Task StyleFor_ColorOff_IsPlain()
     {
         var style = OutputContext.Text(TextWriter.Null).StyleFor(Ink.Dim);

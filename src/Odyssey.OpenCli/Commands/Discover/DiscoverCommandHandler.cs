@@ -178,11 +178,11 @@ internal sealed class DiscoverCommandHandler(
         switch (resolution)
         {
             case AbsentResolution.Prune:
-                await PruneAsync(ids, context.Error, cancellationToken).ConfigureAwait(false);
+                await PruneAsync(ids, context, cancellationToken).ConfigureAwait(false);
                 break;
 
             case AbsentResolution.Untrack:
-                await UntrackAsync(ids, context.Error, cancellationToken).ConfigureAwait(false);
+                await UntrackAsync(ids, context, cancellationToken).ConfigureAwait(false);
                 break;
 
             case AbsentResolution.Ignore:
@@ -192,24 +192,24 @@ internal sealed class DiscoverCommandHandler(
         }
     }
 
-    private async Task PruneAsync(IReadOnlyCollection<Guid> ids, TextWriter error, CancellationToken cancellationToken)
+    private async Task PruneAsync(IReadOnlyCollection<Guid> ids, OutputContext context, CancellationToken cancellationToken)
     {
         var pruned = await store.DeleteIntegrationsAsync(ids, cancellationToken).ConfigureAwait(false);
         if (pruned > 0)
         {
             logger.LogInformation("Removed {Pruned} integration(s) no longer in the code.", pruned);
-            error.WriteLine($"ody discover: removed {pruned} integration(s) no longer in the code.");
+            context.Error.WriteLine($"{context.StderrInvocation(DiscoverCommand.Name)}: removed {pruned} integration(s) no longer in the code.");
         }
     }
 
     private async Task UntrackAsync(
-        IReadOnlyCollection<Guid> ids, TextWriter error, CancellationToken cancellationToken)
+        IReadOnlyCollection<Guid> ids, OutputContext context, CancellationToken cancellationToken)
     {
         var untracked = await store.SetTrackingAsync(ids, tracked: false, cancellationToken).ConfigureAwait(false);
         if (untracked > 0)
         {
             logger.LogInformation("Stopped tracking {Untracked} integration(s) no longer in the code.", untracked);
-            error.WriteLine($"ody discover: stopped tracking {untracked} integration(s) no longer in the code.");
+            context.Error.WriteLine($"{context.StderrInvocation(DiscoverCommand.Name)}: stopped tracking {untracked} integration(s) no longer in the code.");
         }
     }
 

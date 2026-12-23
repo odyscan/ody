@@ -104,6 +104,18 @@ public sealed class CommandStepStoreTests
     }
 
     [Test]
+    public async Task ExistsOrExplain_NoWorkspaceInTheShell_NamesCommandsWithoutOdy()
+    {
+        var error = new StringWriter();
+        var shell = OutputContext.Text(TextWriter.Null, error) with { Interactive = true };
+
+        new CommandStep(NullLogger.Instance, shell, "scan").ExistsOrExplain(_workspace);
+
+        await Assert.That(error.ToString().TrimEnd()).IsEqualTo(
+            $"scan: no ody workspace in '{_workspace.RepositoryRoot}'. Run 'discover' first.");
+    }
+
+    [Test]
     public async Task TryReadAsync_NoWorkspace_ReturnsEmptyWithoutReading()
     {
         var read = false;

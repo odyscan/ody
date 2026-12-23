@@ -13,7 +13,7 @@ namespace Odyssey.OpenCli.Reporting;
 /// </summary>
 internal static class MarkdownDigestFormatter
 {
-    public static string Format(ChangeReportRecord row, int headingLevel)
+    public static string Format(ChangeReportRecord row, int headingLevel, string showFull)
     {
         var sb = MarkdownReportFormatter.Top(row, headingLevel);
         var digest = row.Digest();
@@ -23,7 +23,7 @@ internal static class MarkdownDigestFormatter
         AppendSection(sb, sectionLevel, "Deprecations", digest.Deprecations);
         AppendSection(sb, sectionLevel, "Compatibility notes", digest.CompatibilityNotes);
 
-        string[] counts = [.. new[] { VersionCounts(digest), LeftOut(row, digest) }.OfType<string>()];
+        string[] counts = [.. new[] { VersionCounts(digest), LeftOut(row, digest, showFull) }.OfType<string>()];
         if (counts.Length > 0)
         {
             sb.AppendLine();
@@ -81,7 +81,7 @@ internal static class MarkdownDigestFormatter
             : $"{counts} Without notes: {string.Join(", ", digest.NotesGaps.Select(g => $"{g.Versions} {g.Reason.EscapeMarkdownInline()}"))}.";
     }
 
-    private static string? LeftOut(ChangeReportRecord row, ReportDigest digest)
+    private static string? LeftOut(ChangeReportRecord row, ReportDigest digest, string showFull)
     {
         string[] leftOut =
         [
@@ -96,6 +96,6 @@ internal static class MarkdownDigestFormatter
         return leftOut.Length == 0
             ? null
             : $"Left out: {string.Join(", ", leftOut)}. Full report: "
-                + $"ody report show --full {row.Package}".ToMarkdownCodeSpan();
+                + $"{showFull} {row.Package}".ToMarkdownCodeSpan();
     }
 }
