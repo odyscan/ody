@@ -29,12 +29,17 @@ internal sealed partial class EnrichmentSourceProber
 
     /// <summary>
     /// A probe's answer. <c>Failure</c> is set only when a later probe could answer differently; <c>Refused</c>
-    /// means screening blocked the host, so every other URL on it would be blocked too.
+    /// means screening blocked the host, so every other URL on it would be blocked too. <c>RedirectedTo</c> is the
+    /// repository a page's address led to.
     /// </summary>
     private sealed record ProbeOutcome(DiscoveredEnrichmentSource? Source, Exception? Failure = null, bool Refused = false)
     {
+        public RepoTarget? RedirectedTo { get; init; }
+
         public static readonly ProbeOutcome Nothing = new(Source: null);
         public static readonly ProbeOutcome Refusal = new(Source: null, Refused: true);
+
+        public static ProbeOutcome Redirect(RepoTarget repository) => new(Source: null) { RedirectedTo = repository };
     }
 
     /// <summary>

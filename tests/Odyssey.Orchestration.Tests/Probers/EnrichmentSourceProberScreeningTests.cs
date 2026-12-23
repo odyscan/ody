@@ -50,7 +50,7 @@ public sealed class EnrichmentSourceProberScreeningTests
         await Assert.That(async () => await prober.ProbeAsync(Hint(Page("https://ody-nonexistent.invalid/feed")), CancellationToken.None))
             .Throws<TransientHttpRequestException>()
                 .Because("the host could resolve next time, so it is an unanswered probe rather than a refusal");
-        await Assert.That(logger.Messages(LogLevel.Debug).Any(m => m.Contains("Skipping RSS probe"))).IsTrue();
+        await Assert.That(logger.Messages(LogLevel.Debug).Any(m => m.Contains("Skipping page probe"))).IsTrue();
     }
 
     [Test]
