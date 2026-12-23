@@ -76,7 +76,7 @@ public sealed class FakeHttpMessageHandler : HttpMessageHandler
             if (!url.Contains(key, StringComparison.OrdinalIgnoreCase))
                 continue;
 
-            var response = new HttpResponseMessage(status) { Content = new StringContent(content) };
+            var response = new HttpResponseMessage(status) { Content = new StringContent(content), RequestMessage = request };
 
             if (headers is not null)
             {

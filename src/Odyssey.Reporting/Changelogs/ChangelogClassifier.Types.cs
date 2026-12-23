@@ -30,6 +30,12 @@ internal static partial class ChangelogClassifier
             _openLabels.Clear();
         }
 
+        /// <summary>Whether the heading last entered sits in a section of breaking changes.</summary>
+        public bool IsBreaking => _section is ChangeCategory.BreakingChanges;
+
+        /// <summary>Whether a heading at <paramref name="depth"/> would subdivide a section of breaking changes.</summary>
+        public bool IsBreakingAbove(int depth) => IsBreaking && depth > _sectionDepth;
+
         /// <summary>Closes the labels a line at <paramref name="indent"/> is not under and gives its section.</summary>
         public ChangeCategory SectionAt(int indent)
         {
@@ -43,6 +49,51 @@ internal static partial class ChangelogClassifier
 
         /// <summary>Opens a label bullet: the lines indented deeper than it take its section.</summary>
         public void OpenLabel(ChangeCategory section, int indent) => _openLabels.Push(new LabelBullet(section, indent));
+    }
+
+    /// <summary>
+    /// The subheadings of the open breaking section. They are its entries when it has no list, only paragraphs under
+    /// them, as in a release announcement.
+    /// </summary>
+    private sealed class BreakingSubheadings(Accumulator accumulator)
+    {
+        private readonly List<string> _described = [];
+        private string _open = string.Empty;
+        private bool _hasEntries;
+
+        /// <summary>Opens a subheading of the breaking section, or a new section when <paramref name="isSubheading"/> is false.</summary>
+        public void Enter(string text, bool isSubheading)
+        {
+            if (!isSubheading)
+            {
+                Close();
+            }
+
+            _open = isSubheading ? text : string.Empty;
+        }
+
+        public void HasEntries() => _hasEntries = true;
+
+        public void HasText()
+        {
+            if (_open.Length > 0)
+            {
+                _described.Add(_open);
+                _open = string.Empty;
+            }
+        }
+
+        public void Close()
+        {
+            foreach (var text in _hasEntries ? [] : _described)
+            {
+                accumulator.Scan();
+                accumulator.Add(ChangeCategory.BreakingChanges, ExtractSentence(text), Signal.Section);
+            }
+
+            _described.Clear();
+            _hasEntries = false;
+        }
     }
 
     private enum ChangeCategory

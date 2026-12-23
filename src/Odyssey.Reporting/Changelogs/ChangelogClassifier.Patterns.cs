@@ -10,6 +10,8 @@ internal static partial class ChangelogClassifier
     /// </summary>
     private const int MatchTimeoutMs = 1000;
 
+    private const int MaxSectionNameWords = 2;
+
     private const string ListItemPrefix = @"(?:[-*+]\s+|\d+[.)]\s+)";
 
     /// <summary>Bold or italic emphasis, which changelogs wrap their labels in.</summary>
@@ -117,6 +119,16 @@ internal static partial class ChangelogClassifier
         RegexOptions.CultureInvariant,
         matchTimeoutMilliseconds: MatchTimeoutMs)]
     private static partial Regex LabelBulletRegex();
+
+    /// <summary>
+    /// A heading that ends in the break it announces, such as "Correctness Fixes and Breaking Changes", or TypeScript's
+    /// "Notable Behavioral Changes".
+    /// </summary>
+    [GeneratedRegex(
+        @"^(?!.*\b(?:no|non|not|without|avoid)\b)(?:.*\bbreaking|(?:\p{L}+\s+)?behaviou?ral)\s+changes:?$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: MatchTimeoutMs)]
+    private static partial Regex BreakingHeadingRegex();
 
     /// <summary>GitHub's "New Contributors" heading, after any emoji the first-word read also skips.</summary>
     [GeneratedRegex(

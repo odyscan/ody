@@ -62,6 +62,7 @@ internal static partial class ChangelogClassifier
     private static void ClassifyDocument(string document, Accumulator accumulator)
     {
         var sections = new SectionTracker();
+        var subheadings = new BreakingSubheadings(accumulator);
         var lines = LinesOutsideCodeFences(TrimmedLines(document)).ToArray();
         var bareEntryList = OpensABareEntryList(lines);
 
@@ -69,24 +70,48 @@ internal static partial class ChangelogClassifier
         {
             if (HeadingRegex().Match(line) is { Success: true } heading)
             {
-                sections.EnterHeading(SectionOf(heading.Groups["text"].Value), heading.Groups["hashes"].Length);
+                var text = heading.Groups["text"].Value;
+                var depth = heading.Groups["hashes"].Length;
+                var named = sections.IsBreakingAbove(depth) && DescribesABreak(text) ? ChangeCategory.Unrecognized : SectionOf(text);
+                sections.EnterHeading(named, depth);
+                subheadings.Enter(text, isSubheading: named is ChangeCategory.Unrecognized && sections.IsBreaking);
+                continue;
+            }
+
+            if (CodeFenceRegex().IsMatch(line))
+            {
+                subheadings.HasText();
                 continue;
             }
 
             var lineSection = sections.SectionAt(indent);
             if (LabelBulletRegex().Match(line) is { Success: true } labelBullet)
             {
-                var named = SectionOf(labelBullet.Groups["label"].Value);
-                sections.OpenLabel(named is ChangeCategory.Unrecognized ? lineSection : named, indent);
+                var label = SectionOf(labelBullet.Groups["label"].Value);
+                sections.OpenLabel(label is ChangeCategory.Unrecognized ? lineSection : label, indent);
+                subheadings.HasEntries();
                 continue;
             }
 
             accumulator.Scan();
+            var isEntry = ListItemRegex().IsMatch(line);
             if (ClassifyEntry(line, lineSection, bareEntryList) is (var category, var signal))
             {
                 accumulator.Add(category, ExtractSentence(line), signal);
+                isEntry |= category is ChangeCategory.BreakingChanges;
+            }
+
+            if (isEntry)
+            {
+                subheadings.HasEntries();
+            }
+            else
+            {
+                subheadings.HasText();
             }
         }
+
+        subheadings.Close();
     }
 
     /// <summary>
@@ -154,8 +179,8 @@ internal static partial class ChangelogClassifier
     ];
 
     /// <summary>
-    /// Skips fenced blocks. They hold quoted material: a "# Heading" in one is sample text, and a
-    /// "- removed line" in a diff is somebody else's patch.
+    /// Skips what fenced blocks hold, and keeps the fence that opens one. It is quoted material: a "# Heading" in one
+    /// is sample text, and a "- removed line" in a diff is somebody else's patch.
     /// </summary>
     private static IEnumerable<Line> LinesOutsideCodeFences(Line[] lines)
     {
@@ -166,6 +191,10 @@ internal static partial class ChangelogClassifier
             if (CodeFenceRegex().IsMatch(line.Text))
             {
                 insideCodeFence = !insideCodeFence;
+                if (insideCodeFence)
+                {
+                    yield return line;
+                }
             }
             else if (!insideCodeFence)
             {
@@ -198,9 +227,18 @@ internal static partial class ChangelogClassifier
     private static bool OpensABareEntryList(Line[] lines) =>
         lines.Any(line => BareReleaseLineRegex().IsMatch(line.Text));
 
+    /// <summary>
+    /// Whether a heading inside a breaking section says what broke ("Removed the foo option") rather than opening a
+    /// section of its own ("Added", "Bug Fixes", "Migrating from 5").
+    /// </summary>
+    private static bool DescribesABreak(string headingText) =>
+        SectionOf(headingText) is not ChangeCategory.MigrationSteps
+        && FirstWordRegex().Count(headingText) > MaxSectionNameWords;
+
     private static ChangeCategory SectionOf(string headingText) =>
         FirstWordRegex().Match(headingText).Value.ToLowerInvariant() switch
         {
+            _ when BreakingHeadingRegex().IsMatch(headingText) => ChangeCategory.BreakingChanges,
             "new" when NewContributorsRegex().IsMatch(headingText) => ChangeCategory.Silent,
             "added" or "features" or "feature" or "new" => ChangeCategory.NewFeatures,
             "deprecated" or "deprecations" or "deprecation" => ChangeCategory.Deprecations,

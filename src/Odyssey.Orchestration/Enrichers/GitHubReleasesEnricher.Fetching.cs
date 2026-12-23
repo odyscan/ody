@@ -178,16 +178,20 @@ internal sealed partial class GitHubReleasesEnricher
                 response.StatusCode);
         }
 
-        return ToReleaseList(await response.Content.ReadFromJsonAsync<GitHubRelease[]>(JsonOptions, cancellationToken) ?? []);
+        return ToReleaseList(await response.Content.ReadFromJsonAsync<GitHubRelease[]>(JsonOptions, cancellationToken) ?? [], page);
     }
 
     /// <summary>
     /// The page's published releases, and whether any tag reads as a version. A page of only tags like
     /// <c>nightly</c> means a tag style we cannot read, not missing notes.
     /// </summary>
-    private static ReleaseList ToReleaseList(GitHubRelease[] releases)
+    private static ReleaseList ToReleaseList(GitHubRelease[] releases, int page)
     {
         var published = Array.FindAll(releases, release => !release.Draft);
+        foreach (var release in published)
+        {
+            release.Page = page;
+        }
 
         var pageWasFull = releases.Length == PageSize;
         return new ReleaseList(
