@@ -80,7 +80,7 @@ internal sealed partial class GitHubChangelogEnricher
     private async Task<VersionEnrichment?> ReadAtTagAsync(
         Changelog changelog, string version, AuthCredential credential, CancellationToken cancellationToken)
     {
-        if (!IsOlderThanTheFile(changelog.Lines, version))
+        if (!changelog.Text.StartsAfter(version))
             return null;
 
         foreach (var url in TagUrls(changelog.Url, version))
@@ -108,8 +108,7 @@ internal sealed partial class GitHubChangelogEnricher
             if (hit is not { } found)
                 return null;
 
-            var atTag = Parse(found.Url, found.Content);
-            return ExtractVersionSection(atTag.Lines, atTag.Dialect, version);
+            return Parse(found.Url, found.Content).Text.SectionOf(version);
         }
         catch (TransientHttpRequestException ex)
         {

@@ -32,8 +32,8 @@ public sealed class GitHubChangelogEnricherUnreadableTests
     /// silence a version whose header sits right there, unparsed.
     /// </summary>
     [Test]
-    [Arguments("## Release 2.0.0")]
-    [Arguments("## Release 2.0")]
+    [Arguments("## Support for 2.0.0")]
+    [Arguments("## Support for 2.0")]
     public async Task EnrichVersionAsync_VersionHeaderInAnUnreadableDialect_LogsIt(string heading)
     {
         var (enricher, handler, logger) = CreateEnricherWithLogger();
