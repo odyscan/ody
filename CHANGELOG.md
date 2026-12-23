@@ -50,8 +50,8 @@ below, so add each change under Unreleased as it lands.
   showed no spinner. `ody scan` on a terminal shows the same spinner and time. Piped progress still has one
   line for each step.
 - In the shell, text names a command as you type it there, without `ody`: hints such as `report list`, the
-  progress line and errors such as `scan: no ody workspace in …`. The handoff document keeps `ody`, since it is
-  for an agent that runs outside the shell, and so do `--json` output and the log file.
+  progress line, the usage line in help and errors such as `scan: no ody workspace in …`. The handoff document
+  keeps `ody`, since it is for an agent that runs outside the shell, and so do `--json` output and the log file.
 - `ody report list` is sorted by severity, then newest first, in text and in `--json`. In text, a report on
   the version you run now shows `—` under To, where it repeated the version; Generated says how long ago,
   such as `3h ago`; the Status column appears only with `--all`; and a last line names the command that

@@ -5,20 +5,58 @@ using Odyssey.OpenCli.Commands;
 
 namespace Odyssey.OpenCli.Output;
 
-/// <summary>Wraps the <c>--help</c> action so that under <c>--json</c> it describes the command as JSON.</summary>
+/// <summary>
+/// Wraps the <c>--help</c> action, which also runs after a parse error. Under <c>--json</c> it describes the command
+/// as JSON; in the shell the usage line names the command as it is typed there, without the tool.
+/// </summary>
 internal sealed class JsonAwareHelpAction(
     SynchronousCommandLineAction inner,
     CommandHost host) : SynchronousCommandLineAction
 {
     public override int Invoke(ParseResult parseResult)
     {
-        if (host.Format(parseResult) != OutputFormat.Json)
+        var context = host.CreateContext(parseResult);
+        if (context.Format == OutputFormat.Json)
+        {
+            WriteJson(parseResult.CommandResult.Command, context);
+            return ExitCodes.Success;
+        }
+
+        return context.Interactive ? InvokeWithoutToolName(parseResult) : inner.Invoke(parseResult);
+    }
+
+    private int InvokeWithoutToolName(ParseResult parseResult)
+    {
+        var configuration = parseResult.InvocationConfiguration;
+        var output = configuration.Output;
+        using var help = new StringWriter();
+        configuration.Output = help;
+        try
         {
             return inner.Invoke(parseResult);
         }
+        finally
+        {
+            configuration.Output = output;
+            output.Write(WithoutToolName(help.ToString(), parseResult.RootCommandResult.Command.Name));
+        }
+    }
 
-        var command = parseResult.CommandResult.Command;
+    /// <summary>
+    /// Takes the last line that starts with the tool's name: the description above the usage line can start with it
+    /// too. The "Usage:" heading is translated, so it is no landmark.
+    /// </summary>
+    private static string WithoutToolName(string help, string toolName)
+    {
+        const string Indent = "  ";
+        var usage = help.LastIndexOf($"{Environment.NewLine}{Indent}{toolName} ", StringComparison.Ordinal);
+        return usage < 0
+            ? help
+            : help.Remove(usage + Environment.NewLine.Length + Indent.Length, toolName.Length + 1);
+    }
 
+    private static void WriteJson(Command command, OutputContext context)
+    {
         var optionsArray = new JsonArray();
         foreach (var option in command.Options)
         {
@@ -47,11 +85,7 @@ internal sealed class JsonAwareHelpAction(
             ["commands"] = commandsArray,
         };
 
-        var pretty = host.Pretty(parseResult);
-
-        parseResult.InvocationConfiguration.Output.WriteLine(
-            payload.ToJsonString(pretty ? CliBootstrapper.PrettyJson : CliBootstrapper.CompactJson));
-
-        return ExitCodes.Success;
+        context.Out.WriteLine(
+            payload.ToJsonString(context.Pretty ? CliBootstrapper.PrettyJson : CliBootstrapper.CompactJson));
     }
 }

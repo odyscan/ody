@@ -193,17 +193,10 @@ internal static class CliBootstrapper
         else
         {
             output.WriteLine(Description);
-            if (rootCommand.Subcommands.Count == 0)
+            output.WriteLine($"Run '{host.CreateContext(parseResult).Invocation("--help")}' for usage. Available commands:");
+            foreach (var sub in rootCommand.Subcommands)
             {
-                output.WriteLine("No commands are available yet. Run 'ody --help' for usage.");
-            }
-            else
-            {
-                output.WriteLine("Run 'ody --help' for usage. Available commands:");
-                foreach (var sub in rootCommand.Subcommands)
-                {
-                    output.WriteLine($"  {sub.Name,-12} {sub.Description}");
-                }
+                output.WriteLine($"  {sub.Name,-12} {sub.Description}");
             }
         }
     }
