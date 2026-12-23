@@ -11,6 +11,9 @@ internal sealed record SourceAnswer(ConfiguredSource Source, VersionEnrichment? 
 {
     private const string NoSourceConfigured = "no source configured";
 
+    /// <summary>Whether the source failed or was parked, so it may have notes nobody read.</summary>
+    public bool WentUnanswered => Ending?.CountsAgainstParking == true;
+
     public static SourceAnswer WithNotes(ConfiguredSource source, VersionEnrichment notes) => new(source, notes, null);
 
     public static SourceAnswer Ended(ConfiguredSource source, EnrichmentEnding ending) => new(source, null, ending);

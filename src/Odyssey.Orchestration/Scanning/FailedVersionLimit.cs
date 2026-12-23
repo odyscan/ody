@@ -11,14 +11,18 @@ internal sealed class FailedVersionLimit(string skipped, ILogger logger)
 {
     private const int MaxFailedVersions = 2;
 
-    private int _failedVersions;
+    private readonly HashSet<string> _failedVersions = new(StringComparer.Ordinal);
 
-    public bool IsReached => _failedVersions >= MaxFailedVersions;
+    public bool IsReached => _failedVersions.Count >= MaxFailedVersions;
+
+    /// <summary>Whether <paramref name="version"/> may have notes nobody read: its read failed, or the limit is reached.</summary>
+    public bool MayHaveMissed(string version) => IsReached || _failedVersions.Contains(version);
 
     /// <summary>Logs that <paramref name="file"/> could not be read for <paramref name="version"/>.</summary>
     public void Record(Exception exception, string file, string version)
     {
-        if (++_failedVersions >= MaxFailedVersions)
+        _failedVersions.Add(version);
+        if (IsReached)
         {
             logger.LogWarning(exception,
                 "{File} could not be read for {Version}; skipping {Skipped} for the rest of this scan.", file, version, skipped);

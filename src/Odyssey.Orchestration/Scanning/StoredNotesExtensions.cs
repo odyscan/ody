@@ -12,6 +12,10 @@ public static class StoredNotesExtensions
         public IReadOnlyList<VersionEnrichment> RankedNotes() =>
             [.. enrichments.Where(e => !string.IsNullOrWhiteSpace(e.Text)).OrderByDescending(e => e.Kind)];
 
+        /// <summary>The ranked notes written for this version. Registry text is left out: it can cover every version.</summary>
+        public IReadOnlyList<VersionEnrichment> OwnNotes() =>
+            [.. enrichments.RankedNotes().Where(e => e.Kind > EnrichmentKind.RegistryMetadata)];
+
         /// <summary>The one enrichment a version keeps, chosen by kind rather than by where it landed in source order.</summary>
         public VersionEnrichment? StoredNotes() => enrichments.RankedNotes().FirstOrDefault();
     }

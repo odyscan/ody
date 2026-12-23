@@ -66,6 +66,7 @@ public sealed class IntegrationScannerServicePackageChangelogTests
         var result = await Scan();
 
         await Assert.That(result.Versions.Single().Enrichments).IsEmpty();
+        await Assert.That(result.Versions.Single().HasUnansweredSource).IsFalse();
         await Assert.That(_changelog.ReceivedCalls()).IsEmpty();
     }
 
@@ -91,6 +92,8 @@ public sealed class IntegrationScannerServicePackageChangelogTests
 
         await _locator.ReceivedWithAnyArgs(2).FindAsync(default!, default!, default);
         await Assert.That(result.Versions).Count().IsEqualTo(3);
+        await Assert.That(result.Versions.All(v => v.HasUnansweredSource)).IsTrue()
+            .Because("the last version was skipped, so its changelog went unread too");
         await Assert.That(result.Parked).IsEmpty();
         await Assert.That(logger.Warnings.Any(w => w.Contains("rest of this scan"))).IsTrue();
     }

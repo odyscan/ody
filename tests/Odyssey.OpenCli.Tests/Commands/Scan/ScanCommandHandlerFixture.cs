@@ -97,6 +97,8 @@ internal sealed class ScanCommandHandlerFixture : IDisposable
                 Tenancy.SingleTenant,
                 gitHubToken: null),
             TimeProvider.System));
+        services.AddSingleton<IPrereleaseNotesReader>(new Reporting.FakePrereleaseNotesReader());
+        services.AddSingleton<PrereleaseNotesLookup>();
         services.AddSingleton<UpdateReportWriter>();
         services.AddSingleton<IReportWriter, LocalReportWriter>();
         services.AddSingleton<IIntegrationScanner>(Scanner);

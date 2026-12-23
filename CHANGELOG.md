@@ -57,6 +57,12 @@ below, so add each change under Unreleased as it lands.
   major it crosses, such as `vue` 2 to 3 and `tailwindcss` 3 to 4. It was Medium. A guide that names no major does
   not count. It also stays High when the guide could not be looked up, such as offline or when GitHub refuses the
   request.
+- Breaking changes that the maintainers list only in the notes of a major's prereleases are found again. When the
+  first stable version of a major (below 1.0, of a minor) lists none, its prereleases' notes are read, and what they
+  list is shown under the stable version with the prerelease's name, such as `(from 2.0.0-rc.3)`. `ua-parser-js`
+  1 to 2 is Critical again. Prereleases stay out of the version list. At most the newest 50 are read, and reading
+  stops after five in a row without notes. When their notes cannot be read, such as offline or when GitHub refuses
+  the request, the major bump stays High.
 - "You must ..." and "Action required" entries listed under a breaking changes heading count as breaking changes,
   not as migration steps.
 - A NuGet package whose release notes link to its whole changelog file no longer has the breaking changes of older

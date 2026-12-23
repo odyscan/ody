@@ -18,6 +18,7 @@ internal sealed class UpdateReportWriter(
     ChangeReportStore reports,
     IReportGenerator reportGenerator,
     MigrationGuideLookup migrationGuides,
+    PrereleaseNotesLookup prereleaseNotes,
     ILogger<LocalReportWriter> logger)
 {
     public async Task<ReportWriteResult> WriteAsync(
@@ -41,8 +42,7 @@ internal sealed class UpdateReportWriter(
             .ConfigureAwait(false);
         plan = plan with { MigrationGuides = guides };
 
-        var baselineStanding = context.ConcludedStanding(plan.FromVersion);
-        var (row, verdict, baselineRow) = await BuildRowsAsync(plan, baselineStanding, ct).ConfigureAwait(false);
+        var (row, verdict, baselineRow) = await BuildRowsAsync(plan, context, ct).ConfigureAwait(false);
 
         var created = await UpsertAsync(inputs, row, baselineRow, ct).ConfigureAwait(false);
 
@@ -69,19 +69,19 @@ internal sealed class UpdateReportWriter(
         return created;
     }
 
-    /// <summary>
-    /// The update row, and the baseline's verdict and row when it has a finding of its own.
-    /// <paramref name="baselineStanding"/> is the standing this scan concluded on the baseline, or null.
-    /// </summary>
+    /// <summary>The update row, and the baseline's verdict and row when it has a finding of its own.</summary>
     private async Task<(ChangeReportRecord Row, CurrentVersionVerdict Verdict, ChangeReportRecord? BaselineRow)> BuildRowsAsync(
-        UpdateReportPlan plan, RegistryStanding? baselineStanding, CancellationToken ct)
+        UpdateReportPlan plan, ReportWriteContext context, CancellationToken ct)
     {
         var (baselineMetadata, baselineDeprecation) = await reader
             .ReadVersionAsync(plan.Inputs.Entry, plan.FromVersion, canBeStored: plan.HasBaseline, ct)
             .ConfigureAwait(false);
-        var generated = await reportGenerator.GenerateAsync(plan.Request(baselineMetadata), ct).ConfigureAwait(false);
+        var request = await prereleaseNotes
+            .AddToAsync(plan.Request(baselineMetadata), context, ct)
+            .ConfigureAwait(false);
+        var generated = await reportGenerator.GenerateAsync(request, ct).ConfigureAwait(false);
 
-        var verdict = plan.GradeBaseline(baselineStanding, baselineDeprecation);
+        var verdict = plan.GradeBaseline(context.ConcludedStanding(plan.FromVersion), baselineDeprecation);
         return (plan.Row(generated), verdict, plan.BaselineRow(verdict));
     }
 

@@ -14,7 +14,7 @@ public enum Severity
 
     /// <summary>
     /// A breaking bump (a major, or the leftmost non-zero part below 1.0) with migration steps, whose first release
-    /// has no notes, or with a migration guide for a crossed major, or when nobody could look for one.
+    /// has no notes, or with a migration guide for a crossed major, or when a guide or prerelease notes could not be read.
     /// </summary>
     High,
 

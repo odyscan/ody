@@ -25,6 +25,9 @@ internal sealed class PackageChangelogReader(
 
     private int _lookupsWithoutChangelog;
 
+    /// <inheritdoc cref="FailedVersionLimit.MayHaveMissed"/>
+    public bool MayHaveMissed(string version) => _failures.MayHaveMissed(version);
+
     /// <summary>
     /// <paramref name="notes"/> with the package changelog's section added when they hold no changelog section or
     /// release of their own, or <paramref name="notes"/> unchanged.

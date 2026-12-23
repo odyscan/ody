@@ -27,4 +27,10 @@ public sealed record ReportRequest(
     /// a major bump High when the notes show no breaking change.
     /// </summary>
     public bool MayHaveMajorMigrationGuide { get; init; }
+
+    /// <summary>
+    /// Whether prerelease notes that may list a breaking change could not be read. It keeps a major bump High when
+    /// no breaking change is found.
+    /// </summary>
+    public bool HasUnreadPrereleaseNotes { get; init; }
 }

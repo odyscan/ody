@@ -427,6 +427,63 @@ public sealed class RuleBasedReportGeneratorTests
         await Assert.That(result.Metadata.BreakingChanges).IsEmpty();
     }
 
+    [Test]
+    public async Task GenerateAsync_BreaksOnlyInPrereleaseNotes_AreListedUnderTheStableVersionWithThePrerelease()
+    {
+        var stable = Version("2.0.0", "- Added a browser build") with
+        {
+            Prereleases =
+            [
+                new("2.0.0-alpha.1", ["### Removed\n- The old parser"]),
+                new("2.0.0-rc.1", ["### Removed\n- The old parser\n- Node 10 support\n### Added\n- A CLI"]),
+            ],
+        };
+
+        var result = await _generator.GenerateAsync(Request("1.5.0", "2.0.0", stable), CancellationToken.None);
+
+        string[] breaks = ["The old parser (from 2.0.0-alpha.1)", "Node 10 support (from 2.0.0-rc.1)"];
+        await Assert.That(result.Severity).IsEqualTo(Severity.Critical);
+        await Assert.That(result.Metadata.BreakingChanges).IsEquivalentTo(breaks);
+        await Assert.That(result.Metadata.BreakingChangeVersions.Keys).IsEquivalentTo(breaks);
+        await Assert.That(result.Metadata.BreakingChangeVersions.Values.Distinct()).IsEquivalentTo(["2.0.0"]);
+        await Assert.That(result.Metadata.NewFeatures).IsEquivalentTo(["Added a browser build"])
+            .Because("prerelease notes are read only for breaking changes");
+        await Assert.That(result.Metadata.Versions.Select(v => v.Version)).IsEquivalentTo(["2.0.0"]);
+    }
+
+    [Test]
+    public async Task GenerateAsync_UnknownStartingVersion_ReturnsMediumSeverity()
+    {
+        var request = Request("unknown", "2.0.0", Version("2.0.0", "- Faster startup"));
+
+        var result = await _generator.GenerateAsync(request, CancellationToken.None);
+
+        await Assert.That(result.Severity).IsEqualTo(Severity.Medium);
+    }
+
+    [Test]
+    public async Task GenerateAsync_StableNotesListABreak_LeavesPrereleaseBreaksOut()
+    {
+        var stable = Version("2.0.0", "### Removed\n- The old parser") with
+        {
+            Prereleases = [new("2.0.0-rc.1", ["### Removed\n- Node 10 support"])],
+        };
+
+        var result = await _generator.GenerateAsync(Request("1.5.0", "2.0.0", stable), CancellationToken.None);
+
+        await Assert.That(result.Metadata.BreakingChanges).IsEquivalentTo(["The old parser"]);
+    }
+
+    [Test]
+    public async Task GenerateAsync_PrereleaseNotesNobodyCouldRead_KeepAMajorBumpHigh()
+    {
+        var request = Request("1.5.0", "2.0.0", Version("2.0.0", "- Faster startup")) with { HasUnreadPrereleaseNotes = true };
+
+        var result = await _generator.GenerateAsync(request, CancellationToken.None);
+
+        await Assert.That(result.Severity).IsEqualTo(Severity.High);
+    }
+
     private static ReportRequest Request(string fromVersion, string toVersion, params VersionChangelog[] versions) =>
         new("Test", NpmEcosystem.Key, fromVersion, toVersion, versions);
 

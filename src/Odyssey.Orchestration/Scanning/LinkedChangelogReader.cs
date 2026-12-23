@@ -14,6 +14,9 @@ internal sealed class LinkedChangelogReader(IVersionEnricher? enricher, ILogger 
 {
     private readonly FailedVersionLimit _failures = new("linked changelogs", logger);
 
+    /// <inheritdoc cref="FailedVersionLimit.MayHaveMissed"/>
+    public bool MayHaveMissed(string version) => _failures.MayHaveMissed(version);
+
     /// <summary>
     /// <paramref name="notes"/> with the linked changelog's section ahead of the rest, so it wins a tie,
     /// or <paramref name="notes"/> unchanged. Notes that are the whole file are dropped for its section.
