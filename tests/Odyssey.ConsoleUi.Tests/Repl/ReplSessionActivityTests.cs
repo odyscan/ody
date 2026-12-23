@@ -1,5 +1,6 @@
 using System.CommandLine;
 using Microsoft.Extensions.Logging.Abstractions;
+using Odyssey.ConsoleUi.Output;
 using Odyssey.ConsoleUi.Repl;
 using Odyssey.ConsoleUi.Tests.Commands;
 using Spectre.Console;
@@ -72,6 +73,26 @@ public sealed class ReplSessionActivityTests
     }
 
     [Test]
+    public async Task Run_WithAStatusLineForStderr_HandsItToTheCommandAsIs()
+    {
+        using var status = new StatusLineWriter(new StringWriter(), () => 80, Timeout.InfiniteTimeSpan);
+        TextWriter? seen = null;
+        var root = new RootCommand("Status line test CLI.");
+        var progress = new Command("progress", "Report progress, as scan does.");
+        progress.SetAction(parseResult =>
+        {
+            seen = parseResult.InvocationConfiguration.Error;
+            return 0;
+        });
+        root.Subcommands.Add(progress);
+
+        await RunAsync([], new FakeReplInputSource("progress", "exit"), root, status);
+
+        await Assert.That(seen).IsSameReferenceAs(status)
+            .Because("a command keeps its progress on one line only when it is handed the status line itself");
+    }
+
+    [Test]
     public async Task Run_DispatchedCommand_RunsInsideACommandSpan()
     {
         using var spans = new RecordedSpans();
@@ -81,7 +102,7 @@ public sealed class ReplSessionActivityTests
         await Assert.That(spans.Names).IsEquivalentTo(new List<string> { "scan" });
     }
 
-    private static Task<int> RunAsync(List<string> events, FakeReplInputSource input, RootCommand? root = null)
+    private static Task<int> RunAsync(List<string> events, FakeReplInputSource input, RootCommand? root = null, TextWriter? error = null)
     {
         var inner = new StringWriter();
         var console = AnsiConsole.Create(new AnsiConsoleSettings
@@ -105,7 +126,7 @@ public sealed class ReplSessionActivityTests
 
         return ReplSession.RunAsync(
             input,
-            new ReplSessionContext(console, new StringWriter(), config, new ReplSessionState()),
+            new ReplSessionContext(console, error ?? new StringWriter(), config, new ReplSessionState()),
             CancellationToken.None);
     }
 }

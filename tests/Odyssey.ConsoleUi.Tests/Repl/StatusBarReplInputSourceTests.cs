@@ -19,4 +19,38 @@ public sealed class StatusBarReplInputSourceTests
 
         await Assert.That(result).IsNull();
     }
+
+    [Test]
+    public async Task ReadLineAsync_OnceTheLineIsSubmitted_ErasesTheBarAboveIt()
+    {
+        var (console, writer) = SyntheticCli.RecordingAnsi();
+        var prompt = new ReplPrompt(Sample.Registry(), Sample.Theme, console: new FakePromptConsole().Type("scan").Enter());
+        await using var source = new StatusBarReplInputSource(prompt, console, Sample.Theme, hints: "help", rightLabel: () => "ody");
+
+        var line = await source.ReadLineAsync(CancellationToken.None);
+
+        await Assert.That(line).IsEqualTo("scan");
+        await Assert.That(writer.ToString()).EndsWith("\u001b[4A\u001b[3M\u001b[1B\r")
+            .Because("a bar left above every command fills the scrollback with bars");
+    }
+
+    [Test]
+    public async Task ReadLineAsync_ConsoleWithoutAnsi_WritesNoEraseCodes()
+    {
+        var writer = new StringWriter();
+        var console = AnsiConsole.Create(new AnsiConsoleSettings
+        {
+            Ansi = AnsiSupport.No,
+            ColorSystem = ColorSystemSupport.NoColors,
+            Out = new AnsiConsoleOutput(writer),
+        });
+        console.Profile.Capabilities.Ansi = false;
+        var prompt = new ReplPrompt(Sample.Registry(), Sample.Theme, console: new FakePromptConsole().Type("scan").Enter());
+        await using var source = new StatusBarReplInputSource(prompt, console, Sample.Theme, hints: "help", rightLabel: () => "ody");
+
+        await source.ReadLineAsync(CancellationToken.None);
+
+        await Assert.That(writer.ToString()).DoesNotContain("\u001b[3M")
+            .Because("a terminal that takes no codes would print them as text");
+    }
 }

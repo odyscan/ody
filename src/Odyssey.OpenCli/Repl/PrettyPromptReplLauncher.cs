@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Odyssey.ConsoleUi.Logging;
+using Odyssey.ConsoleUi.Output;
 using Odyssey.ConsoleUi.Repl;
 using Odyssey.OpenCli.Commands;
 using Odyssey.OpenCli.Logging;
@@ -10,20 +11,23 @@ namespace Odyssey.OpenCli.Repl;
 
 /// <summary>
 /// Runs the REPL on the real console. The workspace starts at the current directory and moves with <c>cd</c>.
+/// When <paramref name="error"/> is a <see cref="StatusLineWriter"/>, the running command and its progress share
+/// that one line.
 /// </summary>
-internal sealed class PrettyPromptReplLauncher : IReplLauncher
+internal sealed class PrettyPromptReplLauncher(TextWriter error) : IReplLauncher
 {
     public async Task<int> LaunchAsync(bool verbose, bool noColor, CancellationToken cancellationToken)
     {
         var console = AnsiConsole.Console;
         var state = new ReplSessionState(Environment.CurrentDirectory);
-        var stderr = Console.Error;
+        var consoleError = Console.Error;
+        var statusLine = error as StatusLineWriter;
 
-        Console.SetError(ReplActivity.WrapWriter(stderr));
+        Console.SetError(error);
         try
         {
             using var log = new RunLog(
-                () => RunLogFolder.UserDirectory, $"{OutputContext.RootCommand} repl", verbose, stderr, TimeProvider.System);
+                () => RunLogFolder.UserDirectory, $"{OutputContext.RootCommand} repl", verbose, error, TimeProvider.System);
             using var loggerFactory = LoggerFactory.Create(logging => logging.AddOpenCliLog(log));
             var options = new ReplRunOptions
             {
@@ -39,20 +43,19 @@ internal sealed class PrettyPromptReplLauncher : IReplLauncher
                     return $"{ReplBanner.ProductName} {status.Version} · {status.DisplayWorkspace}";
                 },
                 State = state,
-                Error = stderr,
+                Error = error,
                 Logger = loggerFactory.CreateLogger(typeof(ReplSession)),
                 ParserConfiguration = ReplParser.CreateConfiguration(),
                 RenderBanner = ReplBanner.Render,
                 WorkspaceOption = CommandHost.WorkspaceOptionFor,
-                ActivityIndicator = new ConsoleReplActivityIndicator(
-                    console, loggerFactory.CreateLogger<ConsoleReplActivityIndicator>()),
+                ActivityIndicator = statusLine is null ? null : new StatusLineActivityIndicator(statusLine),
                 ReportException = CliBootstrapper.ReportReplException,
             };
             return await PrettyPromptReplRunner.RunAsync(options, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
-            Console.SetError(stderr);
+            Console.SetError(consoleError);
         }
     }
 }

@@ -19,7 +19,12 @@ internal sealed class ReplPrompt(
     IConsole? console = null)
     : IAsyncDisposable
 {
+    private const string Glyph = "⟩ ";
+
     private Prompt? _readline;
+
+    /// <summary>The columns the prompt takes before the typed text.</summary>
+    public static int Width => ConsoleText.DisplayWidth(Glyph);
 
     /// <summary>
     /// Returns the next line — the <c>exit</c> line on Ctrl-D — or <see langword="null"/> on Ctrl-C,
@@ -32,7 +37,7 @@ internal sealed class ReplPrompt(
             return null;
         }
 
-        var glyph = new FormattedString("⟩ ", new FormatSpan(0, 1, ReplSyntax.ToColor(theme.CommandColor)));
+        var glyph = new FormattedString(Glyph, new FormatSpan(0, 1, ReplSyntax.ToColor(theme.CommandColor)));
         _readline ??= new Prompt(
             persistentHistoryFilepath: historyFilePath,
             callbacks: new ReplCompletionCallbacks(registry, theme),
