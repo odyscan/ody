@@ -51,4 +51,17 @@ public sealed class VersionSpellingExtensionsTests
     {
         await Assert.That(string.Join(' ', version.Paddings())).IsEqualTo(expected);
     }
+
+    [Test]
+    [Arguments("1", true)]
+    [Arguments("v8.0", true)]
+    [Arguments("1.0.0-rc.1", true)]
+    [Arguments("10.0.0", true)]
+    [Arguments("0.1.0", false)]
+    [Arguments("0.0.0", false)]
+    [Arguments("1.0.1", false)]
+    public async Task StartsMajor_OnlyWhenEveryLaterNumberIsZero(string version, bool expected)
+    {
+        await Assert.That(version.StartsMajor()).IsEqualTo(expected);
+    }
 }

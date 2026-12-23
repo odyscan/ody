@@ -13,8 +13,9 @@ internal static class GitHubChangelogEnricherSetup
     internal static SourceDescriptor MakeSource(
         ScanSourceType type = ScanSourceType.Changelog,
         string url = RepoUrl,
-        AuthCredential? credential = null) =>
-        new(type, url, credential ?? AuthCredential.None);
+        AuthCredential? credential = null,
+        string? packageId = null) =>
+        new(type, url, credential ?? AuthCredential.None, packageId);
 
     internal static GitHubChangelogEnricher CreateEnricherWith(
         HttpMessageHandler handler,

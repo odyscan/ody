@@ -10,7 +10,7 @@ namespace Odyssey.Orchestration.Scanning;
 /// failure is logged and charged to no one.
 /// </summary>
 /// <remarks>One per scan.</remarks>
-internal sealed class LinkedChangelogReader(IVersionEnricher? enricher, ILogger logger)
+internal sealed class LinkedChangelogReader(IVersionEnricher? enricher, string? packageId, ILogger logger)
 {
     private readonly FailedVersionLimit _failures = new("linked changelogs", logger);
 
@@ -37,7 +37,7 @@ internal sealed class LinkedChangelogReader(IVersionEnricher? enricher, ILogger 
                 return notes;
 
             var section = await enricher.EnrichVersionAsync(
-                new SourceDescriptor(ScanSourceType.Changelog, link, AuthCredential.None),
+                new SourceDescriptor(ScanSourceType.Changelog, link, AuthCredential.None, packageId),
                 versionString,
                 releasedAt: null,
                 cancellationToken);

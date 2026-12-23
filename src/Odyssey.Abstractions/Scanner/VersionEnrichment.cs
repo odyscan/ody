@@ -21,6 +21,12 @@ public sealed record VersionEnrichment(
     /// </summary>
     public string Url { get; init => field = Linkable(value); } = Linkable(Url);
 
+    /// <summary>
+    /// What <see cref="Text"/> is about. A scan may leave out notes about the whole repository when it has others about
+    /// the package alone. It always keeps <see cref="NotesScope.Unspecified"/> ones.
+    /// </summary>
+    public NotesScope Scope { get; init; }
+
     /// <summary><paramref name="url"/> when a report can show it as a link, or empty.</summary>
     public static string Linkable(string? url) =>
         url is { Length: > 0 and <= VersionBounds.MaxReleaseNotesUrlLength }

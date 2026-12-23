@@ -15,7 +15,8 @@ namespace Odyssey.Orchestration.Enrichers;
 /// <summary>Reads a version's release notes from the GitHub Releases API.</summary>
 /// <remarks>
 /// Each version is matched against the newest page's real <c>tag_name</c>, since guessing a <c>v</c> misses
-/// bare tags, common in .NET: by the package's prefix, then bare, then a lone spelling, then a dropped major.
+/// bare tags, common in .NET: by the package's prefix, then by a part that names the package,
+/// then bare, then a lone spelling, then a dropped major.
 /// </remarks>
 internal sealed partial class GitHubReleasesEnricher(
     IHttpClientFactory httpClientFactory,
@@ -69,10 +70,11 @@ internal sealed partial class GitHubReleasesEnricher(
         {
             var releases = await GetReleaseListAsync(owner, repoName, source.Credential, cancellationToken);
 
-            var release = MatchByPrefix(releases, normalizedVersion, packageNames);
+            var release = MatchByName(releases, normalizedVersion, packageNames);
             var bare = MatchBare(releases, normalizedVersion);
 
-            var mayBeBeyondPage = releases.HasMore && releases.TagsVersions && MayBeOlderThanPage(releases, releasedAt);
+            var namesVersions = releases.TagsVersions || releases.Parts.Length > 0;
+            var mayBeBeyondPage = releases.HasMore && namesVersions && MayBeOlderThanPage(releases, releasedAt);
             if (release is null && mayBeBeyondPage)
             {
                 release = await FindBeyondFirstPageAsync(
@@ -169,11 +171,17 @@ internal sealed partial class GitHubReleasesEnricher(
     /// <param name="HasMore">Whether the page came back full, so releases exist beyond it.</param>
     /// <param name="Published">The page's releases that are not drafts.</param>
     /// <param name="TagsVersions">Whether any published tag reads as a version.</param>
+    /// <param name="Parts">The parts of the page's releases that name one package and version.</param>
     /// <param name="OldestPublishedAt">When the page's oldest published release came out, if GitHub dated any.</param>
     private sealed record ReleaseList(
-        bool HasMore, GitHubRelease[] Published, bool TagsVersions, DateTimeOffset? OldestPublishedAt);
+        bool HasMore, GitHubRelease[] Published, bool TagsVersions, ReleasePart[] Parts, DateTimeOffset? OldestPublishedAt);
 
-    private sealed class GitHubRelease
+    private sealed record ReleasePart(GitHubRelease Release, ReleaseEntry Entry)
+    {
+        public bool IsIn(GitHubRelease release) => ReferenceEquals(Release, release);
+    }
+
+    private sealed record GitHubRelease
     {
         [JsonPropertyName("tag_name")]
         public string TagName { get; set; } = string.Empty;
@@ -198,5 +206,15 @@ internal sealed partial class GitHubReleasesEnricher(
         /// <summary>The page of the release list it came on, from 1; 0 when it was looked up by its tag.</summary>
         [JsonIgnore]
         public int Page { get; set; }
+
+        /// <summary>What the body is about. A tag that names the package leaves it unspecified.</summary>
+        [JsonIgnore]
+        public NotesScope Scope { get; private init; } = NotesScope.WholeRepository;
+
+        public GitHubRelease NamedByItsTag() => this with { Scope = NotesScope.Unspecified };
+
+        /// <summary>This release with only one package's part of its body.</summary>
+        public GitHubRelease NarrowedTo(ReleaseEntry[] entries) =>
+            this with { Body = ReleaseEntry.TextOf(entries, Body), Scope = NotesScope.PackageOnly };
     }
 }

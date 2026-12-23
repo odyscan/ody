@@ -34,6 +34,10 @@ below, so add each change under Unreleased as it lands.
 - More changelog headings are read: `# 21.2.28` and `#### 13.6.1`, headings with words before the version such as
   `## NUnit 4.0.0` and `### Version 6.2.2`, `9.13.6 / 2026-12-15`, and one heading for several versions, such as
   `## 5.0.0 – 5.0.3` and `# 1.6.0, 1.6.1`.
+- A GitHub release that covers several packages gives each package only the part that names it and its version, such as
+  `S3 (4.1.100.2)` in an AWS SDK for .NET release or a package's block in an OpenTelemetry .NET release. `AWSSDK.S3`
+  versions, whose releases carry other version numbers, now get notes this way. A release
+  with the version's own tag is kept whole when no part names the package, or when it names no other package.
 - "Notable Behavioral Changes" and headings that end in "breaking changes" are read as breaking changes. When such a
   section has subheadings and no list, each subheading is listed.
 - `ody handoff` lists the migration guides of the open reports before its entries, each guide once with the
@@ -62,6 +66,9 @@ below, so add each change under Unreleased as it lands.
 - The shell's status bar is erased when you enter a line, so the scrollback holds your commands and their
   output, not one bar for each command. `cd <path>` prints nothing, because the bar shows the new workspace.
 - `show` in `ody handoff --json` can be null: see the package names under Security.
+- A package with a changelog in a folder named after it, such as `@aws-sdk/client-s3`, no longer lists the
+  other packages' changes from the repository's releases and root changelog. The first release of a major version still
+  reads both, since a package's own changelog may leave out that a change is breaking.
 
 ### Fixed
 

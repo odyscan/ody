@@ -18,10 +18,6 @@ internal sealed record SourceAnswer(ConfiguredSource Source, VersionEnrichment? 
 
     public static SourceAnswer Ended(ConfiguredSource source, EnrichmentEnding ending) => new(source, null, ending);
 
-    /// <summary>The notes among <paramref name="answers"/>, in their order.</summary>
-    public static List<VersionEnrichment> NotesOf(IEnumerable<SourceAnswer> answers) =>
-        [.. answers.Select(a => a.Enrichment).OfType<VersionEnrichment>()];
-
     /// <summary>Why a version with no notes has none, per source, from what each source gave it.</summary>
     public static string NoNotesReason(IReadOnlyList<SourceAnswer> answers) =>
         answers.Count == 0

@@ -19,8 +19,11 @@ internal sealed partial class GitHubReleasesEnricher
         GitHubRepo repo, AuthCredential credential, GitHubRelease release, string version, CancellationToken cancellationToken)
     {
         var own = new VersionEnrichment(
-            ScanSourceType.GitHubReleases, release.Body, release.HtmlUrl, EnrichmentKind.PublishedRelease);
-        if (ReleasePageLink.Of(release.Body) is not { } link)
+            ScanSourceType.GitHubReleases, release.Body, release.HtmlUrl, EnrichmentKind.PublishedRelease)
+        {
+            Scope = release.Scope,
+        };
+        if (release.Scope == NotesScope.PackageOnly || ReleasePageLink.Of(release.Body) is not { } link)
             return own;
 
         var answer = await releasePages.ReadAsync(link, cancellationToken);

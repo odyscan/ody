@@ -48,10 +48,14 @@ internal sealed class EnrichmentRun(
         return new EnrichmentRun(
             enrichers,
             new SourceBudget(clock, logger),
-            new LinkedChangelogReader(changelogEnricher, logger),
+            new LinkedChangelogReader(changelogEnricher, OnlyPackageOf([.. enricherSources, .. detectorSources]), logger),
             new PackageChangelogReader(PackageLocators(sourceFactory, detectorSources), changelogEnricher, logger),
             logger);
     }
+
+    /// <summary>The package the sources are for, or null when they are for several.</summary>
+    private static string? OnlyPackageOf(IEnumerable<ConfiguredSource> sources) =>
+        sources.Select(source => source.PackageId).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList() is [var only] ? only : null;
 
     /// <summary>
     /// The locators for the packages of <paramref name="detectorSources"/> read without a credential. One read with a
@@ -182,8 +186,9 @@ internal sealed class EnrichmentRun(
         string versionString, DateTime? releasedAt, CancellationToken cancellationToken)
     {
         var answers = await AskEveryEnricherAsync(versionString, releasedAt, cancellationToken);
-        var notes = await linkedChangelogs.AddToAsync(SourceAnswer.NotesOf(answers), versionString, cancellationToken);
-        notes = await packageChangelogs.AddToAsync(notes, versionString, cancellationToken);
+        var notes = await linkedChangelogs.AddToAsync(
+            [.. answers.Select(a => a.Enrichment).OfType<VersionEnrichment>()], versionString, cancellationToken);
+        notes = await packageChangelogs.AddToAsync(PackageNotes.Of(notes, versionString), versionString, cancellationToken);
         return (answers, notes);
     }
 
