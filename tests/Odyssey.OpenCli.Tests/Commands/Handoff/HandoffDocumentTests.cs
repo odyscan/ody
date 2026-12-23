@@ -1,8 +1,12 @@
 using Odyssey.Abstractions.Advisories;
 using Odyssey.Abstractions.Discovery;
 using Odyssey.Abstractions.Scanner;
+using Odyssey.ConsoleUi.Output;
 using Odyssey.OpenCli.Commands.Handoff;
+using Odyssey.OpenCli.Output;
+using Odyssey.OpenCli.Reporting;
 using Odyssey.OpenCli.Store;
+using Odyssey.OpenCli.Tests.Commands.Scan;
 using Odyssey.Reporting.Models;
 
 namespace Odyssey.OpenCli.Tests.Commands.Handoff;
@@ -53,6 +57,22 @@ public sealed class HandoffDocumentTests
 
         await Assert.That(document.Text).StartsWith("# Handoff: 2 open reports (1 suppressed)");
         await Assert.That(document.Text).Contains("\n## nuget Exact 1.0.0 → 2.0.0 · Low (suppressed)\n");
+    }
+
+    [Test]
+    public async Task Build_StyledForATerminal_ColorsWhatOdyWroteAndLeavesNoMarkers()
+    {
+        var advisory = new SecurityAdvisory("GHSA-29mw-wpgm-hmr9", "7.5", 7.5, "", "", "");
+        var report = Report("npm", "lodash", Severity.Critical, breaking: ["drops `_.pluck`"], advisories: [advisory], suppressed: true);
+
+        var handoff = TerminalMarkdown.Render(Build([report]).Text);
+        var digest = TerminalMarkdown.Render(report.ToDigestMarkdown());
+
+        await Assert.That(handoff).Contains(Ink.Critical.Ansi("Critical")).And.Contains($"advisory {Ink.Error.Ansi(advisory.Id)} (High)")
+            .And.Contains(Ink.Accent.Ansi("ody report show npm:lodash"));
+        await Assert.That(digest).Contains($"{Ink.Strong.Ansi("Severity:")} {Ink.Critical.Ansi("Critical")}").And.Contains(Ink.Error.Ansi(advisory.Id));
+        await Assert.That(ScanColorTests.WithoutColor(handoff + digest)).DoesNotContain("**").And.DoesNotContain("# ")
+            .Because("the renderer knows only the shapes these two commands write, so it is checked against what they write");
     }
 
     [Test]

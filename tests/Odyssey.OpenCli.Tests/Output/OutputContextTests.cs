@@ -23,6 +23,16 @@ public sealed class OutputContextTests
     }
 
     [Test]
+    public async Task RenderMarkdown_ColorOn_StylesItForAPersonAndColorOffKeepsItForATool()
+    {
+        var plain = OutputContext.Text(TextWriter.Null);
+
+        await Assert.That((plain with { Color = true }).RenderMarkdown("# Handoff")).IsEqualTo(Ink.Strong.Ansi("Handoff"));
+        await Assert.That(plain.RenderMarkdown("# Handoff")).IsEqualTo("# Handoff")
+            .Because("piped output and --no-color are read by tools, which need the Markdown itself");
+    }
+
+    [Test]
     public async Task StyleFor_ColorOff_IsPlain()
     {
         var style = OutputContext.Text(TextWriter.Null).StyleFor(Ink.Dim);

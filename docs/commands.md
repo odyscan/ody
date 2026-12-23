@@ -33,8 +33,13 @@ logs a warning or an error, its last line on stderr says how many and where the 
 
 On a terminal, text output colors the words that matter, such as a severity or a warning, with the terminal's
 own 16 colors. Each stream decides alone: `ody scan > out.txt` keeps color on the progress and writes plain
-text to the file. Piped output, `--json`, Markdown from `report show` and `handoff`, `--no-color` and
-`NO_COLOR` are never colored.
+text to the file. Piped output, `--json`, `--no-color` and `NO_COLOR` are never colored.
+
+`report show` and `handoff` write Markdown. On a terminal with color on they print it styled for reading:
+headings and labels bold, commands and links in cyan, severities and advisory IDs in their colors, and no
+`#`, `**`, backticks or backslashes of ody's own. Text from release notes gets no style, and the notes in
+`report show --full` stay as written. Piped, with
+`--json` or with color off, you get the Markdown itself, which is what a coding agent reads.
 
 ## Options for choosing integrations
 

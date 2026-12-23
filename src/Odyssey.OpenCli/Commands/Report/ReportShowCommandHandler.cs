@@ -56,7 +56,7 @@ internal sealed class ReportShowCommandHandler(
                 {
                     context.Out.Write('\n');
                 }
-                context.Out.Write(full ? reports[index].ToMarkdown() : reports[index].ToDigestMarkdown());
+                context.Out.Write(context.RenderMarkdown(full ? reports[index].ToMarkdown() : reports[index].ToDigestMarkdown()));
             }
             context.Out.Flush();
         }

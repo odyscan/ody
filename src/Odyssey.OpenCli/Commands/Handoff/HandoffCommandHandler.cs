@@ -51,7 +51,7 @@ internal sealed class HandoffCommandHandler(
         }
         else
         {
-            context.Out.Write(document.Text);
+            context.Out.Write(context.RenderMarkdown(document.Text));
             context.Out.Flush();
         }
 
