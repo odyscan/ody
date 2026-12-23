@@ -206,7 +206,7 @@ public sealed class ScanPipeline(
             {
                 RecordedDeltas = [.. processedDeltas.Where(d => recorded.VersionToTransitionId.ContainsKey(d.VersionString))],
             };
-        var reportResult = await WriteReportsAsync(context, ct);
+        var reportResult = await WriteReportsAsync(context with { Sources = plan.Request.Sources }, ct);
 
         activity?.SetTag("report.count", reportResult.Written);
         return reportResult;

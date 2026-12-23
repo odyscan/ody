@@ -112,6 +112,9 @@ internal sealed class EnrichmentRun(
             ParseMetadata(versionString, version?.Metadata, logger))
         {
             NoNotesReason = notes.Count > 0 ? string.Empty : SourceAnswer.NoNotesReason(answers),
+            HasUnansweredSource = answers.Any(a => a.WentUnanswered)
+                || linkedChangelogs.MayHaveMissed(versionString)
+                || packageChangelogs.MayHaveMissed(versionString),
         };
     }
 
@@ -125,7 +128,7 @@ internal sealed class EnrichmentRun(
 
     private void RecordUnanswered(IReadOnlyList<SourceAnswer> answers, string versionString)
     {
-        foreach (var answer in answers.Where(a => a.Ending?.CountsAgainstParking == true))
+        foreach (var answer in answers.Where(a => a.WentUnanswered))
         {
             if (!_versionsParkingLeftWithoutNotes.TryGetValue(answer.Source, out var unanswered))
                 _versionsParkingLeftWithoutNotes[answer.Source] = unanswered = [];

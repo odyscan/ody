@@ -43,7 +43,7 @@ public sealed class RuleBasedReportGenerator(
                 request.VersionChangelogs.Count);
 
             var versions = request.VersionChangelogs
-                .Select(c => (c.VersionString, Changes: ChangelogClassifier.ClassifyVersion(c.Notes, c.WeakNotes)))
+                .Select(c => (c.VersionString, Changes: c.Classify()))
                 .ToList();
             var classification = ChangelogClassification.Combine([.. versions.Select(v => v.Changes)]);
 
@@ -123,8 +123,8 @@ public sealed class RuleBasedReportGenerator(
         }
 
         var bump = DetermineSemverBump(request);
-        var mayNeedMigration = migrationSteps > 0 || request.MayHaveMajorMigrationGuide;
-        return bump == Severity.High && !mayNeedMigration && CrossedLinesWereRead(request) ? Severity.Medium : bump;
+        var mayBreak = migrationSteps > 0 || request.MayHaveMajorMigrationGuide || request.HasUnreadPrereleaseNotes;
+        return bump == Severity.High && !mayBreak && CrossedLinesWereRead(request) ? Severity.Medium : bump;
     }
 
     /// <summary>
@@ -134,14 +134,14 @@ public sealed class RuleBasedReportGenerator(
     /// </summary>
     private static bool CrossedLinesWereRead(ReportRequest request)
     {
-        var fromLine = LineStart(NuGetVersion.Parse(request.FromVersion));
-        var toLine = LineStart(NuGetVersion.Parse(request.ToVersion));
+        var fromLine = ReleaseLine.StartOf(NuGetVersion.Parse(request.FromVersion));
+        var toLine = ReleaseLine.StartOf(NuGetVersion.Parse(request.ToVersion));
         bool IsCrossed(NuGetVersion line) => line > fromLine && line <= toLine;
 
         var crossed = request.VersionChangelogs
-            .Select(c => (Version: ParseOrNull(c.VersionString), c.Notes))
+            .Select(c => (Version: ReleaseLine.ParseOrNull(c.VersionString), c.Notes))
             .Where(c => c.Version is not null)
-            .Select(c => (Version: c.Version!, Line: LineStart(c.Version!), c.Notes))
+            .Select(c => (Version: c.Version!, Line: ReleaseLine.StartOf(c.Version!), c.Notes))
             .Where(c => IsCrossed(c.Line))
             .ToList();
         var firstReleases = crossed.Where(c => c.Version.Version == c.Line.Version).ToList();
@@ -155,18 +155,6 @@ public sealed class RuleBasedReportGenerator(
         return everyFirstReleaseHasNotes && targetLineReleased && everyReportedLineReleased && everyMajorReleased;
     }
 
-    /// <summary>
-    /// The first release of the line a version belongs to, cut after its leftmost non-zero part: 2.3.1 is
-    /// on 2.0.0, 0.4.2 on 0.4.0, 0.0.3 on 0.0.3. Moving to a later line may break (semver).
-    /// </summary>
-    private static NuGetVersion LineStart(NuGetVersion version) =>
-        version.Major > 0 ? new NuGetVersion(version.Major, 0, 0)
-        : version.Minor > 0 ? new NuGetVersion(0, version.Minor, 0)
-        : new NuGetVersion(0, 0, version.Patch);
-
-    private static NuGetVersion? ParseOrNull(string version) =>
-        NuGetVersion.TryParse(version.TrimStart('v', 'V'), out var parsed) ? parsed : null;
-
     private Severity DetermineSemverBump(ReportRequest request)
     {
         try
@@ -174,7 +162,7 @@ public sealed class RuleBasedReportGenerator(
             var fromVersion = NuGetVersion.Parse(request.FromVersion);
             var toVersion = NuGetVersion.Parse(request.ToVersion);
 
-            if (LineStart(toVersion) > LineStart(fromVersion))
+            if (ReleaseLine.StartOf(toVersion) > ReleaseLine.StartOf(fromVersion))
             {
                 return Severity.High;
             }

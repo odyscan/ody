@@ -58,6 +58,7 @@ public static class IntegrationScannerServiceCollectionExtensions
             services.AddSingleton<VersionSourceFactory>();
 
             services.AddSingleton<IIntegrationScanner, IntegrationScannerService>();
+            services.AddSingleton<IPrereleaseNotesReader, PrereleaseNotesReader>();
 
             services.AddScanPipeline();
 

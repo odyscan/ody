@@ -36,6 +36,12 @@ public sealed record VersionDelta(
     public string NoNotesReason { get; init; } = string.Empty;
 
     /// <summary>
+    /// Whether a source could not be asked about this version, such as when it was rate-limited, or a changelog its
+    /// notes link to or its package ships could not be read, so notes may be missing. False when a scan did not build the delta.
+    /// </summary>
+    public bool HasUnansweredSource { get; init; }
+
+    /// <summary>
     /// A new transition to this delta, breaking when its directive forces it, with the directive's metadata
     /// or else the delta's.
     /// </summary>

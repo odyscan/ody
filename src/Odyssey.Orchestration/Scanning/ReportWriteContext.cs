@@ -46,6 +46,11 @@ public sealed record ReportWriteContext(
     public IReadOnlyList<VersionDelta> RecordedDeltas { get; init; } = [];
 
     /// <summary>
+    /// The scan's sources, for a writer that looks up more notes. Empty on a scan that found no new version.
+    /// </summary>
+    public IReadOnlyList<ConfiguredSource> Sources { get; init; } = [];
+
+    /// <summary>
     /// Whether the scan created a transition. Without one, the writer grades only the version each project
     /// runs. Only both lists empty means none, so a delta is never dropped.
     /// </summary>

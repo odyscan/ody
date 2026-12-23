@@ -65,7 +65,7 @@ Severity is one of:
 | Severity | Meaning |
 |---|---|
 | Critical | At least one breaking change |
-| High | A major version bump whose notes give migration steps, whose first release has no notes, or that has a migration guide naming the major (or whose guide could not be looked up, such as offline) |
+| High | A major version bump whose notes give migration steps, whose first release has no notes, or that has a migration guide naming the major (or whose guide or prerelease notes could not be read, such as offline) |
 | Medium | A minor version bump, or a major one whose notes show no breaking change and that has no such guide |
 | Low | A patch bump |
 

@@ -58,6 +58,7 @@ public sealed class IntegrationScannerServiceLinkedChangelogTests
         var result = await Scan(logger);
 
         await Assert.That(result.Versions.Single().Enrichments).IsEquivalentTo([Prose]);
+        await Assert.That(result.Versions.Single().HasUnansweredSource).IsTrue();
         await Assert.That(result.Parked).IsEmpty();
         await Assert.That(logger.Warnings.Any(w => w.Contains("linked changelog"))).IsTrue();
     }
