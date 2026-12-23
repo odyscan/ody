@@ -73,6 +73,9 @@ below, so add each change under Unreleased as it lands.
   their breaking changes until a new version came out. A scan that reads less than the last one leaves the report as
   it is. `scan` prints how many reports it updated, and `scan --json` has the count as `summary.reportsUpdated`.
 - Entries under a "Major Changes" heading, which changesets changelogs use, count as breaking changes.
+- A breaking marker right after a package tag, such as `` `[jest-config]` [**BREAKING**] ``, counts as a breaking
+  change, and so does one that is bold inside its brackets. `jest` 29 to 30 is now Critical and lists 30 breaking
+  changes. It was Medium and listed none.
 - A major bump whose notes show no breaking change stays High when the report has a migration guide that names a
   major it crosses, such as `vue` 2 to 3 and `tailwindcss` 3 to 4. It was Medium. A guide that names no major does
   not count. It also stays High when the guide could not be looked up, such as offline or when GitHub refuses the

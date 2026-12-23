@@ -183,11 +183,26 @@ public sealed class ChangelogClassifierTests
     [Arguments("- *Breaking:* Commander 15 requires Node.js v22.12.0 or higher")]
     [Arguments("- _Breaking:_ migrated the implementation to ESM")]
     [Arguments("- BREAKING-CHANGE: the retry callback signature moved")]
+    [Arguments("- [**BREAKING**] `--testPathPattern` is now `--testPathPatterns`")]
+    [Arguments("- `[jest-config]` [**BREAKING**] Add `mts` and `cts` to default `moduleFileExtensions` config")]
+    [Arguments("- `[@jest/core, @jest/test-sequencer]` [**BREAKING**] Exposes `globalConfig` to `TestSequencer`")]
+    [Arguments("- `[*]` [**BREAKING**] Upgrade to `glob@10`")]
     public async Task Classify_WithLabelledBreak_ClassifiesBreaking(string line)
     {
         var result = ChangelogClassifier.Classify([line]);
 
         await Assert.That(result.BreakingChanges).Count().IsEqualTo(1);
+    }
+
+    [Test]
+    [Arguments("- `[jest-config]` Explain the [**BREAKING**] tag in the changelog")]
+    [Arguments("- `[jest-config]` Fix a typo")]
+    [Arguments("- `moduleFileExtensions` [**BREAKING**] is a tag we use")]
+    public async Task Classify_WithNoMarkerRightAfterThePackageTag_ClassifiesNothing(string line)
+    {
+        var result = ChangelogClassifier.Classify([line]);
+
+        await Assert.That(result.BreakingChanges).IsEmpty();
     }
 
     [Test]

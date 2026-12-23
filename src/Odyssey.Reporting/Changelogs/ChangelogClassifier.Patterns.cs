@@ -17,6 +17,9 @@ internal static partial class ChangelogClassifier
     /// <summary>Bold or italic emphasis, which changelogs wrap their labels in.</summary>
     private const string Emphasis = @"(?:\*{1,2}|_{1,2})?";
 
+    /// <summary>The packages an entry is about, as monorepos write them: <c>`[jest-config]`</c>.</summary>
+    private const string PackageTag = @"(?:`\[[^\]`]+\]`\s+)";
+
     /// <summary>
     /// The end of a word, allowing closing <c>_</c> emphasis: <c>\b</c> fails before it, since <c>_</c> is a
     /// word character. <c>_remove_cache</c> still doesn't end at <c>remove</c>.
@@ -58,12 +61,13 @@ internal static partial class ChangelogClassifier
     private static partial Regex ListItemRegex();
 
     /// <summary>
-    /// A break announcement opening its line: <c>**[BREAKING]**</c> or <c>BREAKING CHANGE:</c>. Only the
-    /// position makes it a marker, so "contains no breaking change" and a "[Breaking Changes](#…)" link
-    /// don't match, and neither does "Breaking changes: none".
+    /// A break announcement opening its line or following its package tag: <c>**[BREAKING]**</c>,
+    /// <c>[**BREAKING**]</c> or <c>BREAKING CHANGE:</c>. Only the position makes it a marker, so "contains no
+    /// breaking change" and a "[Breaking Changes](#…)" link don't match, and neither does "Breaking changes: none".
     /// </summary>
     [GeneratedRegex(
-        "^" + ListItemPrefix + "?" + Emphasis + @"(?:\[\s*BREAKING(?:[ -]CHANGES?)?\s*\]"
+        "^" + ListItemPrefix + "?" + PackageTag + "?" + Emphasis
+        + @"(?:\[\s*" + Emphasis + "BREAKING(?:[ -]CHANGES?)?" + Emphasis + @"\s*\]"
         + "|" + @"BREAKING(?:[ -]CHANGES?)?" + Emphasis + @"\s*:(?!" + Emphasis + @"\s*(?:none|nothing|n/?a)\b))",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: MatchTimeoutMs)]
     private static partial Regex BreakingMarkerRegex();
