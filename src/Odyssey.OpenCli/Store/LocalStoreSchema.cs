@@ -138,11 +138,11 @@ internal static class LocalStoreSchema
         CREATE INDEX IF NOT EXISTS idx_change_reports_integration ON change_reports(integration_id);
 
         -- Keyed by GitHub repository (owner/name, lower case), so packages that share one share its
-        -- guides. guides is a JSON array of MigrationGuide.
-        CREATE TABLE IF NOT EXISTS migration_guides (
+        -- listing. listing is a JSON MigrationGuideListing.
+        CREATE TABLE IF NOT EXISTS repository_guides (
             repository TEXT NOT NULL PRIMARY KEY,
             listed_at  TEXT NOT NULL,
-            guides     TEXT NOT NULL DEFAULT '[]'
+            listing    TEXT NOT NULL
         );
 
         INSERT INTO schema_version(id, version) VALUES (1, $v)
@@ -208,7 +208,7 @@ internal static class LocalStoreSchema
             DROP TABLE IF EXISTS advisory_pass;
             DROP TABLE IF EXISTS transitive_packages;
             DROP TABLE IF EXISTS locked_ecosystems;
-            DROP TABLE IF EXISTS migration_guides;
+            DROP TABLE IF EXISTS repository_guides;
             DROP TABLE IF EXISTS integrations;
             """, transaction, cancellationToken).ConfigureAwait(false);
 

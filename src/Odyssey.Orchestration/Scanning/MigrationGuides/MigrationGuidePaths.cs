@@ -4,8 +4,8 @@ using System.Text.RegularExpressions;
 namespace Odyssey.Orchestration.Scanning.MigrationGuides;
 
 /// <summary>
-/// Picks a repository's migration guides from its file paths: one per major its path names, plus one guide that
-/// names none, at the root or directly in <c>docs/</c>.
+/// Finds a repository's migration guides by their file paths: those that name a major, plus those that name none, at
+/// the root or directly in <c>docs/</c>.
 /// </summary>
 internal static partial class MigrationGuidePaths
 {
@@ -13,8 +13,8 @@ internal static partial class MigrationGuidePaths
 
     private const int MaxMajor = 999;
 
-    /// <summary>The guides among <paramref name="paths"/>, by major, the one that names none last.</summary>
-    public static IReadOnlyList<(int? Major, string Path)> Pick(IEnumerable<string> paths)
+    /// <summary>The guides among <paramref name="paths"/>, by major, shortest path first, the ones that name none last.</summary>
+    public static IReadOnlyList<(int? Major, string Path)> Candidates(IEnumerable<string> paths)
     {
         var guides = paths
             .Where(IsDocument)
@@ -32,13 +32,10 @@ internal static partial class MigrationGuidePaths
         var untied = guides.Where(g => g.Major is null && IsTopLevel(g.Path));
         return
         [
-            .. tied.GroupBy(g => g.Major).OrderBy(g => g.Key).Select(g => ShortestFirst(g).First()),
-            .. ShortestFirst(untied).Take(1),
+            .. tied.OrderBy(g => g.Major).ThenBy(g => g.Path.Length).ThenBy(g => g.Path, StringComparer.Ordinal),
+            .. untied.OrderBy(g => g.Path.Length).ThenBy(g => g.Path, StringComparer.Ordinal),
         ];
     }
-
-    private static IEnumerable<(int? Major, string Path)> ShortestFirst(IEnumerable<(int? Major, string Path)> guides) =>
-        guides.OrderBy(g => g.Path.Length).ThenBy(g => g.Path, StringComparer.Ordinal);
 
     private static bool IsDocument(string path) =>
         DocumentExtensions.Any(extension => path.EndsWith(extension, StringComparison.OrdinalIgnoreCase));

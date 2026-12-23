@@ -1,6 +1,6 @@
 using System.Text.Json;
 using Odyssey.Abstractions;
-using Odyssey.Abstractions.Scanner;
+using Odyssey.Orchestration.Scanning.MigrationGuides;
 
 namespace Odyssey.OpenCli.Store;
 
@@ -8,12 +8,12 @@ namespace Odyssey.OpenCli.Store;
 internal sealed class MigrationGuideStore(SqliteWorkspaceConnection connection)
 {
     /// <summary>The guides last found in <paramref name="repository"/>, or null when it was never listed.</summary>
-    public async Task<(DateTime ListedAt, IReadOnlyList<MigrationGuide> Guides)?> GetAsync(
+    public async Task<(DateTime ListedAt, MigrationGuideListing Listing)?> GetAsync(
         GitHubRepo repository, CancellationToken cancellationToken)
     {
         await using var db = await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
         await using var command = db.CreateCommand();
-        command.CommandText = "SELECT listed_at, guides FROM migration_guides WHERE repository = $repository;";
+        command.CommandText = "SELECT listed_at, listing FROM repository_guides WHERE repository = $repository;";
         command.Parameters.AddWithValue("$repository", Key(repository));
 
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
@@ -22,22 +22,22 @@ internal sealed class MigrationGuideStore(SqliteWorkspaceConnection connection)
             return null;
         }
 
-        var guides = JsonSerializer.Deserialize<List<MigrationGuide>>(reader.GetString(1), StoreJson.Options) ?? [];
-        return (SqliteTimestamp.Parse(reader.GetString(0)), guides);
+        var listing = JsonSerializer.Deserialize<MigrationGuideListing>(reader.GetString(1), StoreJson.Options)!;
+        return (SqliteTimestamp.Parse(reader.GetString(0)), listing);
     }
 
     public async Task SaveAsync(
-        GitHubRepo repository, IReadOnlyList<MigrationGuide> guides, DateTime listedAt, CancellationToken cancellationToken)
+        GitHubRepo repository, MigrationGuideListing listing, DateTime listedAt, CancellationToken cancellationToken)
     {
         await using var db = await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
         await using var command = db.CreateCommand();
         command.CommandText = """
-            INSERT INTO migration_guides(repository, listed_at, guides) VALUES ($repository, $listed_at, $guides)
-            ON CONFLICT(repository) DO UPDATE SET listed_at = excluded.listed_at, guides = excluded.guides;
+            INSERT INTO repository_guides(repository, listed_at, listing) VALUES ($repository, $listed_at, $listing)
+            ON CONFLICT(repository) DO UPDATE SET listed_at = excluded.listed_at, listing = excluded.listing;
             """;
         command.Parameters.AddWithValue("$repository", Key(repository));
         command.Parameters.AddWithValue("$listed_at", SqliteTimestamp.Format(listedAt));
-        command.Parameters.AddWithValue("$guides", JsonSerializer.Serialize(guides, StoreJson.Options));
+        command.Parameters.AddWithValue("$listing", JsonSerializer.Serialize(listing, StoreJson.Options));
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
