@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Odyssey.Reporting.Changelogs;
 
 /// <summary>
@@ -154,12 +156,12 @@ internal static partial class ChangelogClassifier
 
         if (VerbPositionRegex().Match(line) is { Success: true } verb)
         {
-            return (CategoryOfVerb(verb.Groups["verb"].Value), labelled.Success ? Signal.Label : Signal.Verb);
+            return (CategoryOfVerbEntry(line, verb.Groups["verb"]), labelled.Success ? Signal.Label : Signal.Verb);
         }
 
         if (bareEntryList && BareEntryVerbRegex().Match(line) is { Success: true } bareVerb)
         {
-            return (CategoryOfVerb(bareVerb.Groups["verb"].Value), Signal.BareVerb);
+            return (CategoryOfVerbEntry(line, bareVerb.Groups["verb"]), Signal.BareVerb);
         }
 
         return conventional is { } category ? (category, Signal.Conventional) : null;
@@ -212,7 +214,7 @@ internal static partial class ChangelogClassifier
     {
         if (label is not ChangeCategory.Silent
             || VerbPositionRegex().Match(line) is not { Success: true } verb
-            || CategoryOfVerb(verb.Groups["verb"].Value) is not ChangeCategory.BreakingChanges)
+            || CategoryOfVerbEntry(line, verb.Groups["verb"]) is not ChangeCategory.BreakingChanges)
         {
             return null;
         }
@@ -249,6 +251,16 @@ internal static partial class ChangelogClassifier
             _ when ImperativeRegex().IsMatch(headingText) => ChangeCategory.MigrationSteps,
             _ => ChangeCategory.Unrecognized
         };
+
+    private static ChangeCategory CategoryOfVerbEntry(string line, Group verb)
+    {
+        var category = CategoryOfVerb(verb.Value);
+        return category is ChangeCategory.BreakingChanges
+            && line.Length <= MaxFileRemovalLength
+            && OnlyFilesOutsideTheApiRegex().IsMatch(line[(verb.Index + verb.Length)..])
+                ? ChangeCategory.Silent
+                : category;
+    }
 
     /// <summary>
     /// Every verb the patterns match is listed, so a verb added to a pattern but not here files nowhere

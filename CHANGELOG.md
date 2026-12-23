@@ -83,6 +83,10 @@ below, so add each change under Unreleased as it lands.
   1 to 2 is Critical again. Prereleases stay out of the version list. At most the newest 50 are read, and reading
   stops after five in a row without notes. When their notes cannot be read, such as offline or when GitHub refuses
   the request, the major bump stays High.
+- A breaking marker written as `[**BREAKING**]`, or after a package name in brackets such as `[jest-config]`, is no
+  longer missed. `jest` 29 to 30 is Critical and lists its breaking changes.
+- An entry that only removes documentation, tests, examples or repository files such as `.editorconfig` no longer
+  counts as a breaking change. `cors` 2.8.5 to 2.8.6 lists none.
 - "You must ..." and "Action required" entries listed under a breaking changes heading count as breaking changes,
   not as migration steps.
 - A NuGet package whose release notes link to its whole changelog file no longer has the breaking changes of older

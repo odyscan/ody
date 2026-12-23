@@ -12,6 +12,9 @@ internal static partial class ChangelogClassifier
 
     private const int MaxSectionNameWords = 2;
 
+    /// <summary>A longer entry says more than which files went, and a long run of spaces makes the pattern slow.</summary>
+    private const int MaxFileRemovalLength = 300;
+
     private const string ListItemPrefix = @"(?:[-*+]\s+|\d+[.)]\s+)";
 
     /// <summary>Bold or italic emphasis, which changelogs wrap their labels in.</summary>
@@ -42,6 +45,29 @@ internal static partial class ChangelogClassifier
     private const string PresentVerbs =
         "Adds?|Introduces?|Implements?|Removes?|Drops?|Deprecates?|Obsoletes?";
 
+    /// <summary>The package a monorepo's entry is about, such as jest's <c>`[jest-config]`</c>.</summary>
+    private const string PackageTag = @"(?:`?\[[^\]`]+\]`?\s+)";
+
+    private const string UnusedOrOld =
+        "(?:the|an?|all|any|some|old|legacy|unused|unnecessary|unneeded|additional|extra|obsolete|outdated|stale"
+        + "|redundant|duplicate|leftover|remaining|unit|integration)";
+
+    /// <summary>
+    /// Files no caller can depend on. A bare <c>`docs`</c> in backticks is left out, since it can be an option's name.
+    /// </summary>
+    private const string FileOutsideTheApi =
+        @"(?:`(?:docs|tests?|examples?|benchmarks?)/`"
+        + "|`?(?:readme|changelog)(?:\\.md)?`?"
+        + @"|`?(?:makefile|\.(?:editorconfig|npmignore|gitignore|gitattributes|travis\.yml))`?(?:\s+files?)?"
+        + @"|(?:markdown|documentation|docs?|tests?|examples?|benchmarks?|ci)"
+        + @"\s+(?:files?|folders?|director(?:y|ies)|scripts?|cases?|suites?)"
+        + "|(?:documentation|docs|tests|examples|benchmarks)/?)";
+
+    /// <summary>Who made a change or where: <c>(thanks @x)</c>, a pull request, a commit link, <c>by @x in https://…</c>.</summary>
+    private const string Attribution =
+        @"(?:\s+\((?:thanks\s+(?:to\s+)?@[\w-]+|#\d+|\[(?:#\d+|[0-9a-f]{7,40})\]\([^()\s]+\))\)"
+        + @"|\s+by\s+@[\w-]+(?:\s+in\s+https:\S+)?)";
+
     [GeneratedRegex(
         @"^(?<hashes>#{1,6})\s+(?<text>.+)$",
         RegexOptions.CultureInvariant,
@@ -60,10 +86,11 @@ internal static partial class ChangelogClassifier
     /// <summary>
     /// A break announcement opening its line: <c>**[BREAKING]**</c> or <c>BREAKING CHANGE:</c>. Only the
     /// position makes it a marker, so "contains no breaking change" and a "[Breaking Changes](#…)" link
-    /// don't match, and neither does "Breaking changes: none".
+    /// don't match, and neither does "Breaking changes: none". A package tag may come before it.
     /// </summary>
     [GeneratedRegex(
-        "^" + ListItemPrefix + "?" + Emphasis + @"(?:\[\s*BREAKING(?:[ -]CHANGES?)?\s*\]"
+        "^" + ListItemPrefix + "?" + PackageTag + "?" + Emphasis
+        + @"(?:\[\s*" + Emphasis + "BREAKING(?:[ -]CHANGES?)?" + Emphasis + @"\s*\](?!\()"
         + "|" + @"BREAKING(?:[ -]CHANGES?)?" + Emphasis + @"\s*:(?!" + Emphasis + @"\s*(?:none|nothing|n/?a)\b))",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: MatchTimeoutMs)]
     private static partial Regex BreakingMarkerRegex();
@@ -98,6 +125,18 @@ internal static partial class ChangelogClassifier
         + "(?<verb>" + PastVerbs + "|" + PresentVerbs + ")" + WordEnd + @"(?![*_\s]*$)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: MatchTimeoutMs)]
     private static partial Regex BareEntryVerbRegex();
+
+    /// <summary>
+    /// The rest of a line after "Removed", when documentation, tests or repository files are all it names. It must match
+    /// to the end: any other text can name a real break, as in "Remove tests; rename foo to bar".
+    /// </summary>
+    [GeneratedRegex(
+        @"^[*_]*\s+(?:" + UnusedOrOld + @"\s+)*" + FileOutsideTheApi
+        + @"(?:(?:\s*,\s*(?:and\s+)?|\s+(?:and|or)\s+)(?:" + UnusedOrOld + @"\s+)*" + FileOutsideTheApi + ")*"
+        + @"(?:\s+from\s+(?:the\s+)?(?:(?:npm|nuget|published)\s+)?(?:package|tarball|repo|repository))?"
+        + Attribution + @"*\s*\.?$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: MatchTimeoutMs)]
+    private static partial Regex OnlyFilesOutsideTheApiRegex();
 
     /// <summary>
     /// A category label opening a bullet, matched on its own so the label can name the category
