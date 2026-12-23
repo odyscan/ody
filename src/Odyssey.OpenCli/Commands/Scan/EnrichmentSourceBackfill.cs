@@ -5,6 +5,7 @@ using Odyssey.Abstractions.Scanner;
 using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.Npm;
 using Odyssey.NuGet;
+using Odyssey.OpenCli.Output;
 using Odyssey.OpenCli.Store;
 using Odyssey.Orchestration.Discovery.Services;
 
@@ -26,13 +27,13 @@ internal sealed class EnrichmentSourceBackfill(
 
     /// <summary>
     /// Saves the sources found with <paramref name="stamp"/> as their discovered-at time, and writes a progress
-    /// line to <paramref name="error"/> as each lookup ends.
+    /// line to <paramref name="context"/> as each lookup ends.
     /// </summary>
     public async Task RunAsync(
         IReadOnlyList<InventoryEntry> candidates,
         DateTime stamp,
         Func<InventoryEntry, CancellationToken, Task<AuthCredential>> credentialFor,
-        TextWriter error,
+        OutputContext context,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(candidates);
@@ -66,7 +67,7 @@ internal sealed class EnrichmentSourceBackfill(
                 {
                     failed += sources is null && rateLimitedBy.Count == 0 ? 1 : 0;
                     limitedHosts.UnionWith(rateLimitedBy);
-                    ScanProgressLines.FindingSources(error, ++ended, pending.Count);
+                    ScanProgressLines.FindingSources(context, ++ended, pending.Count);
                 }
             }).ConfigureAwait(false);
 
@@ -74,12 +75,12 @@ internal sealed class EnrichmentSourceBackfill(
         {
             logger.LogWarning(
                 "Could not look up changelog sources for {Failed} package(s); the next scan tries again.", failed);
-            ScanProgressLines.SourceLookupsFailed(error, failed);
+            ScanProgressLines.SourceLookupsFailed(context, failed);
         }
 
         foreach (var host in limitedHosts.Order(StringComparer.Ordinal))
         {
-            ScanProgressLines.SourceLookupsRateLimited(error, host);
+            ScanProgressLines.SourceLookupsRateLimited(context, host);
         }
     }
 

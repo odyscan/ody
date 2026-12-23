@@ -49,11 +49,12 @@ public sealed class ScanTableSplitTests
                 []),
         };
 
-    private static string Write(IReadOnlyList<ScanIntegrationResult> results, IReadOnlyList<ChangeReportRecord> reports)
+    private static string Write(
+        IReadOnlyList<ScanIntegrationResult> results, IReadOnlyList<ChangeReportRecord> reports, bool shell = false)
     {
         var sw = new StringWriter();
         ScanTextWriter.Write(
-            OutputContext.Text(sw),
+            OutputContext.Text(sw) with { Interactive = shell },
             new ScanOutcome("/repo", results, [], PrunedReports: 0, TransitiveScanSummary.None) { OpenReports = reports });
         return sw.ToString();
     }
@@ -83,6 +84,22 @@ public sealed class ScanTableSplitTests
         await Assert.That(text).DoesNotContain("│ plain").And.DoesNotContain("│ current");
         await Assert.That(text).Contains("1 other upgrade with no known breaking change: ody report list");
         await Assert.That(text).Contains("1 up to date");
+    }
+
+    [Test]
+    public async Task Write_InTheShell_NamesCommandsWithoutOdy()
+    {
+        var frozen = Result("frozen");
+        var plain = Result("plain");
+
+        var text = Write(
+            [frozen, plain],
+            [Report(frozen, Severity.High) with { IsSuppressed = true }, Report(plain, Severity.High)],
+            shell: true);
+
+        await Assert.That(text).Contains("no known breaking change: report list");
+        await Assert.That(text).Contains("held back: report list --all");
+        await Assert.That(text).DoesNotContain("ody report");
     }
 
     [Test]

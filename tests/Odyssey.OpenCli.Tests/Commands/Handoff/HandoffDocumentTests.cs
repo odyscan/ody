@@ -66,7 +66,7 @@ public sealed class HandoffDocumentTests
         var report = Report("npm", "lodash", Severity.Critical, breaking: ["drops `_.pluck`"], advisories: [advisory], suppressed: true);
 
         var handoff = TerminalMarkdown.Render(Build([report]).Text);
-        var digest = TerminalMarkdown.Render(report.ToDigestMarkdown());
+        var digest = TerminalMarkdown.Render(report.ToDigestMarkdown("ody report show --full"));
 
         await Assert.That(handoff).Contains(Ink.Critical.Ansi("Critical")).And.Contains($"advisory {Ink.Error.Ansi(advisory.Id)} (High)")
             .And.Contains(Ink.Accent.Ansi("ody report show npm:lodash"));
