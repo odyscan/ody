@@ -11,6 +11,7 @@ keeps its own license. This file goes in every release archive.
 | SQLitePCLRaw | Apache-2.0 | Copyright 2014-2025 SourceGear, LLC | https://github.com/ericsink/SQLitePCL.raw |
 | SQLite | Public domain | | https://sqlite.org/copyright.html |
 | Spectre.Console, Spectre.Console.Ansi | MIT | Copyright (c) Patrik Svensson, Phil Scott, Nils Andresen, Cédric Luthi | https://github.com/spectreconsole/spectre.console |
+| AngleSharp | MIT | Copyright 2013-2027, AngleSharp | https://github.com/AngleSharp/AngleSharp |
 | YamlDotNet | MIT | Copyright (c) Antoine Aubry and contributors | https://github.com/aaubry/YamlDotNet |
 | TextCopy | MIT | Copyright (c) 2018 Simon Cropp | https://github.com/CopyText/TextCopy |
 | PrettyPrompt | MPL-2.0 | The PrettyPrompt contributors | https://github.com/waf/PrettyPrompt |

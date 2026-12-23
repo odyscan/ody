@@ -3,6 +3,7 @@ using Odyssey.Abstractions.Scanner;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json;
+using Odyssey.Orchestration.ReleasePages;
 using Odyssey.Tests.Common;
 
 namespace Odyssey.Orchestration.Enrichers.Tests;
@@ -33,8 +34,10 @@ internal static class GitHubReleasesEnricherSetup
         var handler = new FakeHttpMessageHandler();
         var httpClient = new HttpClient(handler) { BaseAddress = new Uri("https://api.github.com/") };
         var logger = new CapturingLogger<GitHubReleasesEnricher>();
+        var clock = timeProvider ?? TimeProvider.System;
+        var clients = new SingleClientHttpClientFactory(httpClient);
         var enricher = new GitHubReleasesEnricher(
-            new SingleClientHttpClientFactory(httpClient), logger, timeProvider ?? TimeProvider.System);
+            clients, new ReleasePageReader(clients, new CapturingLogger<ReleasePageReader>(), clock), logger, clock);
         return (enricher, handler, logger);
     }
 

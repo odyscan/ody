@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -6,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Scanner;
+using Odyssey.Orchestration.ReleasePages;
 using Odyssey.Orchestration.Scanning.Models;
 
 namespace Odyssey.Orchestration.Enrichers;
@@ -17,6 +19,7 @@ namespace Odyssey.Orchestration.Enrichers;
 /// </remarks>
 internal sealed partial class GitHubReleasesEnricher(
     IHttpClientFactory httpClientFactory,
+    ReleasePageReader releasePages,
     ILogger<GitHubReleasesEnricher> logger,
     TimeProvider timeProvider) : IVersionEnricher
 {
@@ -89,7 +92,8 @@ internal sealed partial class GitHubReleasesEnricher(
 
             logger.LogInformation("Found GitHub release notes for {Version} at {Owner}/{Repo}", version, owner, repoName);
             activity?.SetStatus(ActivityStatusCode.Ok);
-            return new VersionEnrichment(ScanSourceType.GitHubReleases, release.Body, release.HtmlUrl, EnrichmentKind.PublishedRelease);
+            return await NotesOfAsync(
+                new GitHubRepo(owner, repoName), source.Credential, release, normalizedVersion, cancellationToken);
         }
         catch (TransientHttpRequestException ex)
         {
@@ -174,8 +178,10 @@ internal sealed partial class GitHubReleasesEnricher(
         [JsonPropertyName("tag_name")]
         public string TagName { get; set; } = string.Empty;
 
+        /// <summary>GitHub sends null for a release without text.</summary>
         [JsonPropertyName("body")]
-        public string Body { get; set; } = string.Empty;
+        [AllowNull]
+        public string Body { get; set => field = value ?? string.Empty; } = string.Empty;
 
         [JsonPropertyName("html_url")]
         public string HtmlUrl { get; set; } = string.Empty;
@@ -183,7 +189,14 @@ internal sealed partial class GitHubReleasesEnricher(
         [JsonPropertyName("draft")]
         public bool Draft { get; set; }
 
+        [JsonPropertyName("prerelease")]
+        public bool Prerelease { get; set; }
+
         [JsonPropertyName("published_at")]
         public DateTimeOffset? PublishedAt { get; set; }
+
+        /// <summary>The page of the release list it came on, from 1; 0 when it was looked up by its tag.</summary>
+        [JsonIgnore]
+        public int Page { get; set; }
     }
 }

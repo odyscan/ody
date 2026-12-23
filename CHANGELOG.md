@@ -22,6 +22,12 @@ below, so add each change under Unreleased as it lands.
 - A migration or upgrade guide that a major's release notes link to is shown too, such as the ones on the React,
   Tailwind CSS and FluentValidation docs sites. It needs no request. The built-in list comes first, then these
   links, then the files in the repository.
+- A GitHub release that only links to its notes, such as TypeScript's "release announcement", now gives the text of
+  the linked page. A page that lists many versions, such as Cypress's or NUnit's, gives only the section of the
+  version. When several releases link to one article, the first of them gets it. The page is read over HTTPS from
+  public hosts only, with no credential.
+- "Notable Behavioral Changes" and headings that end in "breaking changes" are read as breaking changes. When such a
+  section has subheadings and no list, each subheading is listed.
 - `ody handoff` lists the migration guides of the open reports before its entries, each guide once with the
   packages it applies to. It shows the first 10 and names up to 3 packages for each; `handoff --json` carries
   them all as `migrationGuides`.

@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Odyssey.Abstractions.Security.CredentialTrust;
@@ -6,6 +7,7 @@ using Odyssey.Abstractions.Scanner;
 using Odyssey.Npm.Scanner;
 using Odyssey.NuGet.Scanner;
 using Odyssey.Orchestration.Enrichers;
+using Odyssey.Orchestration.ReleasePages;
 using Odyssey.Orchestration.Scanning.Probers;
 using Odyssey.Abstractions.Telemetry;
 
@@ -32,11 +34,23 @@ public static class IntegrationScannerServiceCollectionExtensions
                 client.Timeout = TimeSpan.FromSeconds(30);
             }).AddCredentialSafeRedirects(HostNamedBy.Tenant);
 
+            services.AddHttpClient(ReleasePageReader.HttpClientName, client =>
+            {
+                client.DefaultRequestHeaders.Add("User-Agent", "Odyssey-IntegrationScanner");
+                client.Timeout = TimeSpan.FromSeconds(30);
+            })
+                .AddCredentialSafeRedirects(
+                    HostNamedBy.Feed,
+                    automaticDecompression: DecompressionMethods.All,
+                    maxResponseBytes: ReleasePageReader.MaxPageBytes)
+                .AddHttpMessageHandler(() => new ReleasePageHopGuard());
+
             services.AddEnrichmentProber();
 
             services.AddNuGetScanner();
             services.AddNpmScanner();
             services.AddKeyedSingleton<IVersionEnricher, GitHubChangelogEnricher>(ScanSourceType.Changelog);
+            services.AddSingleton<ReleasePageReader>();
             services.AddKeyedSingleton<IVersionEnricher, GitHubReleasesEnricher>(ScanSourceType.GitHubReleases);
             services.AddKeyedSingleton<IPackageChangelogLocator, NpmPackageChangelogLocator>(ScanSourceType.Npm);
 
