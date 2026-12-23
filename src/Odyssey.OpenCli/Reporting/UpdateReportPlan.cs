@@ -29,6 +29,9 @@ internal sealed record UpdateReportPlan
     /// <summary>The advisories the update row this one replaces states, when the check could not run.</summary>
     public required IReadOnlyList<SecurityAdvisory> Carried { get; init; }
 
+    /// <summary>The maintainers' guides for the majors the update crosses.</summary>
+    public MigrationGuideAnswer MigrationGuides { get; init; } = MigrationGuideAnswer.None;
+
     /// <summary>The newest stable new version the registry offers, which the update moves to.</summary>
     public VersionDelta Newest => Deltas[^1];
 
@@ -70,6 +73,7 @@ internal sealed record UpdateReportPlan
             [.. Deltas.Select(Changelog)])
         {
             BaselineMetadata = baselineMetadata,
+            MayHaveMajorMigrationGuide = MigrationGuides.MayNameAMajor,
         };
 
     /// <summary>Every source's notes, best first, so the generator can pass over a stub.</summary>
@@ -116,7 +120,10 @@ internal sealed record UpdateReportPlan
                 result,
                 [.. Deltas.Select(Reported)],
                 Inputs.ManifestPaths,
-                stated),
+                stated)
+            {
+                MigrationGuides = MigrationGuides.Guides,
+            },
         }.WithFreeze(Update.IsSuppressed, Inputs.AdvisoryUnavailable);
     }
 

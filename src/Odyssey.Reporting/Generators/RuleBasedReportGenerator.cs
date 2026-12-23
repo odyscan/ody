@@ -112,8 +112,8 @@ public sealed class RuleBasedReportGenerator(
             : VersionMetadataComparison.None;
 
     /// <summary>
-    /// Critical on any breaking change. A breaking bump is High only with migration steps or a line
-    /// nobody could read; otherwise the bump grades it.
+    /// Critical on any breaking change. A breaking bump is High only with migration steps, a migration guide for a
+    /// crossed major, or notes or guides nobody could read; otherwise the bump grades it.
     /// </summary>
     private Severity Graded(ReportRequest request, int breakingChanges, int migrationSteps)
     {
@@ -123,7 +123,8 @@ public sealed class RuleBasedReportGenerator(
         }
 
         var bump = DetermineSemverBump(request);
-        return bump == Severity.High && migrationSteps == 0 && CrossedLinesWereRead(request) ? Severity.Medium : bump;
+        var mayNeedMigration = migrationSteps > 0 || request.MayHaveMajorMigrationGuide;
+        return bump == Severity.High && !mayNeedMigration && CrossedLinesWereRead(request) ? Severity.Medium : bump;
     }
 
     /// <summary>

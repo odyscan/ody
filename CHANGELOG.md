@@ -38,6 +38,10 @@ below, so add each change under Unreleased as it lands.
   none: they are then taken from the next source that has some, such as its changelog. `express` 4 to 5 is now
   Critical and lists its breaking changes.
 - Entries under a "Major Changes" heading, which changesets changelogs use, count as breaking changes.
+- A major bump whose notes show no breaking change stays High when the report has a migration guide that names a
+  major it crosses, such as `vue` 2 to 3 and `tailwindcss` 3 to 4. It was Medium. A guide that names no major does
+  not count. It also stays High when the guide could not be looked up, such as offline or when GitHub refuses the
+  request.
 - "You must ..." and "Action required" entries listed under a breaking changes heading count as breaking changes,
   not as migration steps.
 - A NuGet package whose release notes link to its whole changelog file no longer has the breaking changes of older

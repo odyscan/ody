@@ -21,4 +21,10 @@ public sealed record ReportRequest(
     /// last changelog's <see cref="VersionChangelog.Metadata"/>.
     /// </summary>
     public JsonObject? BaselineMetadata { get; init; }
+
+    /// <summary>
+    /// Whether a migration guide names a major this upgrade crosses, or may do because nobody could look. It keeps
+    /// a major bump High when the notes show no breaking change.
+    /// </summary>
+    public bool MayHaveMajorMigrationGuide { get; init; }
 }

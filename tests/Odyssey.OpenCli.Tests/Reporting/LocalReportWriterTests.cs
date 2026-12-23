@@ -28,28 +28,70 @@ public sealed class LocalReportWriterTests : IDisposable
     [Test]
     public async Task WriteReportsAsync_UpdateAcrossAMajor_KeepsTheGuideForIt()
     {
+        var guide = new MigrationGuide(13, "https://github.com/AutoMapper/AutoMapper/blob/HEAD/docs/source/13.0-Upgrade-Guide.md");
+
+        var row = await MajorUpdateWithGuideAsync(guide);
+
+        await Assert.That(row.Content.MigrationGuides).IsEquivalentTo([guide])
+            .Because("the kept listing names the crossed major's guide, so no lookup is sent");
+    }
+
+    [Test]
+    [Arguments(13, Severity.High, "the maintainers wrote a guide for this major, so moving to it takes work")]
+    [Arguments(null, Severity.Medium, "a guide that names no major may be about an older one")]
+    public async Task WriteReportsAsync_MajorWhoseNotesShowNoBreak_IsGradedByItsGuide(
+        int? major, Severity expected, string because)
+    {
+        var row = await MajorUpdateWithGuideAsync(new MigrationGuide(major, "https://example.test/guide.md"));
+
+        await Assert.That(row.Content.MigrationGuides).Count().IsEqualTo(1);
+        await Assert.That(row.Content.Report.Severity).IsEqualTo(expected).Because(because);
+    }
+
+    [Test]
+    public async Task WriteReportsAsync_MajorWhoseGuideNobodyCouldLookFor_StaysHigh()
+    {
+        var row = await MajorUpdateWithGuideAsync(guide: null);
+
+        await Assert.That(row.Content.MigrationGuides).IsEmpty();
+        await Assert.That(row.Content.Report.Severity).IsEqualTo(Severity.High)
+            .Because("Medium means ody was able to look");
+    }
+
+    /// <summary>
+    /// The row of an update from 12.0.1 to 13.0.0, whose repository has <paramref name="guide"/>, or is not listed
+    /// when that is null because the scan is offline.
+    /// </summary>
+    private async Task<ChangeReportRecord> MajorUpdateWithGuideAsync(MigrationGuide? guide)
+    {
         await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
         var entry = await _fixture.SeedAsync("nuget", "AutoMapper", "12.0.1", "src/App.csproj");
         await _fixture.LocalStore.SaveEnrichmentSourcesAsync(
             entry.Id,
             [new DiscoveredEnrichmentSource(ScanSourceType.GitHubReleases, "https://api.github.com/repos/AutoMapper/AutoMapper/releases", "GitHub Releases", "", false)],
             DateTime.UtcNow, CancellationToken.None);
-        var guide = new MigrationGuide(13, "https://github.com/AutoMapper/AutoMapper/blob/HEAD/docs/source/13.0-Upgrade-Guide.md");
-        await new MigrationGuideStore(_fixture.Connection).SaveAsync(
-            new GitHubRepo("AutoMapper", "AutoMapper"), [guide], DateTime.UtcNow, CancellationToken.None);
-        var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
+        if (guide is not null)
+        {
+            await new MigrationGuideStore(_fixture.Connection).SaveAsync(
+                new GitHubRepo("AutoMapper", "AutoMapper"), [guide], DateTime.UtcNow, CancellationToken.None);
+        }
 
-        await writer.WriteReportsAsync(
+        var delta = new VersionDelta(
+            "13.0.0", new DateTime(2024, 2, 1, 0, 0, 0, DateTimeKind.Utc),
+            [new VersionEnrichment(ScanSourceType.GitHubReleases, "- Added faster mapping.")], Metadata: null);
+
+        await _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean).WriteReportsAsync(
             new ReportWriteContext(
                 entry.Id,
                 LatestKnownVersion: "12.0.1",
-                VersionDeltas: [new VersionDelta("13.0.1", new DateTime(2024, 2, 1, 0, 0, 0, DateTimeKind.Utc), [], Metadata: null)],
-                VersionToTransitionId: new Dictionary<string, Guid> { ["13.0.1"] = Guid.NewGuid() }),
+                VersionDeltas: [delta],
+                VersionToTransitionId: new Dictionary<string, Guid> { ["13.0.0"] = Guid.NewGuid() })
+            {
+                CheckAdvisories = guide is not null,
+            },
             CancellationToken.None);
 
-        var row = (await _fixture.RowsAsync(entry.Id)).Single();
-        await Assert.That(row.Content.MigrationGuides).IsEquivalentTo([guide])
-            .Because("the kept listing names the crossed major's guide, so no lookup is sent");
+        return (await _fixture.RowsAsync(entry.Id)).Single();
     }
 
     [Test]

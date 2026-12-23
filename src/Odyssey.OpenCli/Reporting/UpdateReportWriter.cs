@@ -36,13 +36,13 @@ internal sealed class UpdateReportWriter(
 
         var plan = UpdateReportPlan.For(inputs, context.LatestKnownVersion, newDeltas);
         activity?.SetTag("freeze.disposition", plan.Update.Disposition.ToString());
-
-        var baselineStanding = context.ConcludedStanding(plan.FromVersion);
-        var (row, verdict, baselineRow) = await BuildRowsAsync(plan, baselineStanding, ct).ConfigureAwait(false);
         var guides = await migrationGuides
             .ForAsync(inputs.Entry, plan.FromVersion, plan.Deltas, online: context.CheckAdvisories, ct)
             .ConfigureAwait(false);
-        row = row with { Content = row.Content with { MigrationGuides = guides } };
+        plan = plan with { MigrationGuides = guides };
+
+        var baselineStanding = context.ConcludedStanding(plan.FromVersion);
+        var (row, verdict, baselineRow) = await BuildRowsAsync(plan, baselineStanding, ct).ConfigureAwait(false);
 
         var created = await UpsertAsync(inputs, row, baselineRow, ct).ConfigureAwait(false);
 
