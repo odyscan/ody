@@ -6,6 +6,34 @@ namespace Odyssey.ConsoleUi.Tests;
 public sealed class ReplStatusBarTests
 {
     [Test]
+    [Arguments("cd ..", 80, 1)]
+    [Arguments("", 80, 1)]
+    [Arguments("rep\nshow", 80, 2)]
+    [Arguments("rep\r\nshow", 80, 2)]
+    [Arguments("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 40, 1)]
+    [Arguments("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 40, 2)]
+    [Arguments("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 40, 2)]
+    public async Task EraseAbove_RemovesTheBarAndKeepsTheSubmittedLine(string submitted, int width, int promptRows)
+    {
+        var erase = ReplStatusBar.EraseAbove(submitted, promptWidth: 2, drawnWidth: width, (width, 30));
+
+        await Assert.That(erase).IsEqualTo($"\u001b[{promptRows + 3}A\u001b[3M\u001b[{promptRows}B\r")
+            .Because("the prompt wraps two columns early and takes one more row when the line ends a full row");
+    }
+
+    [Test]
+    [Arguments(80, 100, 30)]
+    [Arguments(20, 20, 30)]
+    [Arguments(80, 80, 4)]
+    public async Task EraseAbove_WhenTheBarMayNotBeWhereItWasDrawn_ErasesNothing(int drawnWidth, int width, int height)
+    {
+        var erase = ReplStatusBar.EraseAbove("scan", promptWidth: 2, drawnWidth, (width, height));
+
+        await Assert.That(erase).IsEmpty()
+            .Because("after a resize, under the bar's smallest width or scrolled off the top, deleting rows would delete output");
+    }
+
+    [Test]
     public async Task BuildStatusSegments_BothFit_PadsBetween()
     {
         var (left, right, pad) = ReplStatusBar.BuildStatusSegments("ab", "cd", 20);

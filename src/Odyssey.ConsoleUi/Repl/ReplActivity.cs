@@ -5,7 +5,7 @@ namespace Odyssey.ConsoleUi.Repl;
 /// terminal directly instead of through the dispatch writers, such as a Spectre prompt, calls
 /// <see cref="StopCurrent"/> first.
 /// </summary>
-public static class ReplActivity
+internal static class ReplActivity
 {
     private static readonly AsyncLocal<IReplActivity?> CurrentActivity = new();
 
@@ -21,16 +21,4 @@ public static class ReplActivity
 
     /// <summary>Stops the current activity, if any. Safe to call at any time.</summary>
     internal static void StopCurrent() => CurrentActivity.Value?.Stop();
-
-    /// <summary>
-    /// Wraps a writer that outlives one command so its first byte stops the running activity. The console
-    /// logger writes to <see cref="Console.Error"/> directly, so a host that logs during a command wraps
-    /// that stream here, or log lines and the activity line overwrite each other.
-    /// </summary>
-    public static TextWriter WrapWriter(TextWriter writer)
-    {
-        ArgumentNullException.ThrowIfNull(writer);
-
-        return new ActivityStoppingTextWriter(writer, StopCurrent);
-    }
 }

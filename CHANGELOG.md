@@ -32,6 +32,15 @@ below, so add each change under Unreleased as it lands.
   packages it applies to. It shows the first 10 and names up to 3 packages for each; `handoff --json` carries
   them all as `migrationGuides`.
 
+### Changed
+
+- In the shell, a command and its progress share one line with a spinner and the time it has run, such as
+  `⠴ ody scan: [44/160] nuget Serilog · 1m12s`. Before, `scan` printed one line for each package there and
+  showed no spinner. `ody scan` on a terminal shows the same spinner and time. Piped progress still has one
+  line for each step.
+- The shell's status bar is erased when you enter a line, so the scrollback holds your commands and their
+  output, not one bar for each command. `cd <path>` prints nothing, because the bar shows the new workspace.
+
 ### Fixed
 
 - Breaking changes are no longer missed when a version's best source, such as a one-line GitHub release, lists
@@ -46,6 +55,9 @@ below, so add each change under Unreleased as it lands.
   not as migration steps.
 - A NuGet package whose release notes link to its whole changelog file no longer has the breaking changes of older
   versions listed for each new one, once the version's own section is found.
+- `ody` writes UTF-8, to the console and to a pipe or file, and puts the console's encoding back when it exits.
+  On Windows an arrow such as the one in `1.0.0 → 2.0.0` printed as a wrong character, and the spinner fell
+  back to ASCII.
 
 ### Security
 

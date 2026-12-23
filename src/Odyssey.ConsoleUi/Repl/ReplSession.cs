@@ -116,7 +116,7 @@ public static class ReplSession
                 parseResult,
                 context.Config,
                 ActivityStoppingTextWriter.Wrap(context.Console.Profile.Out.Writer, activity),
-                ActivityStoppingTextWriter.Wrap(context.Error, activity),
+                context.Error,
                 cancellationToken).ConfigureAwait(false);
         }
         finally
@@ -253,7 +253,6 @@ public static class ReplSession
         }
 
         state.WorkspacePath = resolved;
-        console.WriteLine($"workspace: {resolved}");
     }
 
     /// <summary>

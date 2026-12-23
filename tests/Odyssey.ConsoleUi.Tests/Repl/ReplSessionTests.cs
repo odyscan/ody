@@ -204,6 +204,28 @@ public sealed class ReplSessionTests
     }
 
     [Test]
+    public async Task Run_CdToADirectory_PrintsNothing()
+    {
+        var (console, writer) = SyntheticCli.RecordingAnsi();
+        var input = new FakeReplInputSource($"cd {Path.GetTempPath()}", "exit");
+
+        await RunAsync(console, input, new StringWriter());
+
+        await Assert.That(writer.ToString()).IsEmpty()
+            .Because("the status bar under the command already shows the new workspace");
+    }
+
+    [Test]
+    public async Task Run_BareCd_PrintsTheWorkspace()
+    {
+        var (console, writer) = SyntheticCli.RecordingAnsi();
+
+        await RunAsync(console, new FakeReplInputSource("cd", "exit"), new StringWriter());
+
+        await Assert.That(writer.ToString()).Contains($"workspace: {AppContext.BaseDirectory}");
+    }
+
+    [Test]
     public async Task Run_UnknownCommand_IsNotRecordedInHistory()
     {
         var (console, writer) = SyntheticCli.RecordingAnsi();

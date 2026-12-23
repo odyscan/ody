@@ -5,11 +5,14 @@ using Odyssey.OpenCli;
 using Odyssey.OpenCli.Logging;
 using Odyssey.OpenCli.Repl;
 
-var error = StatusLineWriter.ForConsole();
+var startedWith = Console.OutputEncoding;
+var replacedEncoding = Terminal.TryUseUtf8();
+var error = StatusLineWriter.ForConsole(
+    Terminal.ShowsUnicode(startedWith, replacedEncoding is not null, OperatingSystem.IsWindows()));
 try
 {
     IReplLauncher? launcher = ReplActivation.ShouldOfferRepl(Console.IsInputRedirected, Console.IsOutputRedirected)
-        ? new PrettyPromptReplLauncher()
+        ? new PrettyPromptReplLauncher(error)
         : null;
     using var traceExport = CliTraceExport.Start(OpenCliTelemetry.ServiceName);
     var root = CliBootstrapper.BuildRootCommand(
@@ -23,4 +26,5 @@ catch (Exception ex)
 finally
 {
     (error as StatusLineWriter)?.Dispose();
+    _ = Terminal.TryRestoreEncoding(replacedEncoding);
 }
