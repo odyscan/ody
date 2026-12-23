@@ -35,6 +35,12 @@ internal sealed record ChangeReportContent(
     /// <summary>The maintainers' guides for the majors this update crosses, lowest first; empty when it crosses none.</summary>
     public IReadOnlyList<MigrationGuide> MigrationGuides { get; init; } = [];
 
+    /// <summary>
+    /// Whether release notes or migration guides may exist that the scan could not read, as offline or when
+    /// rate-limited. A later scan that can read them updates the report. False on rows from before it.
+    /// </summary>
+    public bool HasUnreadNotes { get; init; }
+
     /// <summary>One version the scan found between <c>from</c> and <c>to</c>, the to-version included.</summary>
     public sealed record IntermediateVersion(
         string VersionString,
@@ -48,5 +54,8 @@ internal sealed record ChangeReportContent(
         /// Where the version's kept notes can be read in full; empty when unknown, and on rows from before it.
         /// </summary>
         public string NotesUrl { get; init; } = string.Empty;
+
+        /// <summary>The kind of the version's kept notes; null when it has none, and on rows from before it.</summary>
+        public EnrichmentKind? NotesKind { get; init; }
     }
 }

@@ -180,4 +180,21 @@ public sealed class ScanParkedSourceWriterTests
         await Assert.That(document.RootElement.GetProperty("summary").GetProperty("notesUpgraded").GetInt32())
             .IsEqualTo(3);
     }
+
+    /// <summary>An updated report is not counted as created, so its new grade would otherwise go unseen.</summary>
+    [Test]
+    public async Task ReportsUpdated_AreCountedInTextAndJson()
+    {
+        ScanIntegrationResult[] results = [ResultParking() with { ReportsUpdated = 1 }, ResultParking()];
+
+        await Assert.That(await TextFor(results, gitHubAnonymous: false))
+            .Contains("Reports updated with newly read release notes or guides: 1");
+        await Assert.That(await TextFor([ResultParking()], gitHubAnonymous: false)).DoesNotContain("Reports updated");
+
+        var sw = new StringWriter();
+        ScanJsonWriter.Write(sw, new ScanOutcome("/repo", results, [], PrunedReports: 0, TransitiveScanSummary.None), pretty: false);
+        using var document = JsonDocument.Parse(sw.ToString());
+        await Assert.That(document.RootElement.GetProperty("summary").GetProperty("reportsUpdated").GetInt32())
+            .IsEqualTo(1);
+    }
 }

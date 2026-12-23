@@ -88,7 +88,10 @@ internal sealed record UpdateReportPlan
         };
     }
 
-    /// <summary>The version as the report lists it, with only the notes it keeps.</summary>
+    /// <summary>The versions as the report lists them, each with only the notes it keeps.</summary>
+    public static IReadOnlyList<ChangeReportContent.IntermediateVersion> Listed(IReadOnlyList<VersionDelta> deltas) =>
+        [.. deltas.Select(Reported)];
+
     private static ChangeReportContent.IntermediateVersion Reported(VersionDelta delta)
     {
         var kept = delta.Enrichments.StoredNotes();
@@ -97,17 +100,15 @@ internal sealed record UpdateReportPlan
         {
             NoNotesReason = delta.NoNotesReason,
             NotesUrl = kept?.Url ?? string.Empty,
+            NotesKind = kept?.Kind,
         };
     }
 
     /// <summary>The update row, graded by the worse of the generated body and the advisories it states.</summary>
     /// <param name="generated">The report body the generator wrote.</param>
-    public ChangeReportRecord Row(ChangeReportResult generated)
-    {
-        var stated = ReportRows.Picked(Update.StatedAdvisories, Inputs.Advisories, Carried);
-        var result = generated with { Severity = generated.Severity.GradedBy(stated) };
-
-        return new ChangeReportRecord
+    /// <param name="hasUnreadNotes">Whether notes or guides may exist that this scan could not read.</param>
+    public ChangeReportRecord Row(ChangeReportResult generated, bool hasUnreadNotes) =>
+        new ChangeReportRecord
         {
             IntegrationId = Inputs.Entry.Id,
             Ecosystem = Inputs.Entry.Ecosystem,
@@ -115,17 +116,23 @@ internal sealed record UpdateReportPlan
             FromVersion = FromVersion,
             ToVersion = ToVersion,
             GeneratedAt = DateTime.UtcNow,
-            Content = new ChangeReportContent(
-                Newest.ReleaseDate,
-                result,
-                [.. Deltas.Select(Reported)],
-                Inputs.ManifestPaths,
-                stated)
-            {
-                MigrationGuides = MigrationGuides.Guides,
-            },
+            Content = Content(
+                generated, ReportRows.Picked(Update.StatedAdvisories, Inputs.Advisories, Carried), hasUnreadNotes),
         }.WithFreeze(Update.IsSuppressed, Inputs.AdvisoryUnavailable);
-    }
+
+    /// <summary>The report's content, graded by the worse of <paramref name="generated"/> and <paramref name="stated"/>.</summary>
+    public ChangeReportContent Content(
+        ChangeReportResult generated, IReadOnlyList<SecurityAdvisory> stated, bool hasUnreadNotes) =>
+        new(
+            Newest.ReleaseDate,
+            generated with { Severity = generated.Severity.GradedBy(stated) },
+            Listed(Deltas),
+            Inputs.ManifestPaths,
+            stated)
+        {
+            MigrationGuides = MigrationGuides.Guides,
+            HasUnreadNotes = hasUnreadNotes,
+        };
 
     /// <summary>
     /// Grades the baseline this update moves off. An update report says nothing about where the registry

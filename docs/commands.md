@@ -95,6 +95,10 @@ advisory, a known breaking change, or a version its registry removed. The rest a
 upgrades, the frozen integrations with an upgrade held back, those with a notice on their current version,
 and those up to date. `ody report list` shows every open report, and `scan --json` lists every integration.
 
+A scan that can read release notes or migration guides that an earlier one could not, such as after a rate limit,
+updates the open report and prints how many it updated (`summary.reportsUpdated` in `--json`). Held-back reports of
+frozen packages are updated too, but not counted.
+
 - `--no-enrichment` skips looking online for missing release-note and changelog sources, and skips the
   security advisory checks, for direct and transitive packages. Release-note sources found earlier are still
   used. Leave it off when you need advisories.

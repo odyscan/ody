@@ -42,6 +42,9 @@ internal sealed record ScanIntegrationResult(
     /// <summary>Stored versions whose weak notes this scan replaced with a better kind.</summary>
     public int NotesUpgraded { get; init; }
 
+    /// <summary>Open reports that say something new because this scan read what an earlier one could not.</summary>
+    public int ReportsUpdated { get; init; }
+
     public bool IsFailed => Status == ScanIntegrationStatus.Failed;
 
     /// <summary>The status as the text and JSON output print it.</summary>
