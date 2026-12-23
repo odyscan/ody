@@ -15,6 +15,12 @@ public sealed record VersionChangelog(
     JsonObject? Metadata
 )
 {
+    /// <summary>
+    /// How many of the last <see cref="Notes"/> are weak: registry text that can cover every version, so it adds no
+    /// breaking changes to better notes.
+    /// </summary>
+    public int WeakNotes { get; init; }
+
     /// <summary>Where the version's kept notes can be read in full; empty when unknown.</summary>
     public string NotesUrl { get; init; } = string.Empty;
 }

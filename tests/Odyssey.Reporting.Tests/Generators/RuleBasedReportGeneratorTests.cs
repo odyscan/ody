@@ -76,6 +76,45 @@ public sealed class RuleBasedReportGeneratorTests
     }
 
     [Test]
+    public async Task GenerateAsync_FirstNotesWithoutABreak_TakesOnlyTheBreaksOfTheNextNotesThatHaveSome()
+    {
+        var request = new ReportRequest("Test", NpmEcosystem.Key, "4.21.0", "5.0.1", [
+            new VersionChangelog(
+                "5.0.0",
+                DateTime.UtcNow,
+                [
+                    "* feat: support promises",
+                    "### Added\n- Promise support",
+                    "### Added\n- Promises\n\n### Removed\n- The `app.del()` method",
+                    "### Removed\n- `app.del`",
+                ],
+                null),
+            new VersionChangelog("5.0.1", DateTime.UtcNow, ["### Fixed\n- A typo"], null)
+        ]);
+
+        var result = await _generator.GenerateAsync(request, CancellationToken.None);
+
+        await Assert.That(result.Metadata.BreakingChanges).IsEquivalentTo(["The `app.del()` method"]);
+        await Assert.That(result.Metadata.NewFeatures).IsEquivalentTo(["feat: support promises"])
+            .Because("every other kind of item still comes from one source, so nothing is listed twice");
+        await Assert.That(result.Metadata.BreakingChangeVersions["The `app.del()` method"]).IsEqualTo("5.0.0");
+        await Assert.That(result.Severity).IsEqualTo(Severity.Critical);
+    }
+
+    [Test]
+    public async Task GenerateAsync_SameBreakInTwoVersions_IsTheOldestVersions()
+    {
+        var request = new ReportRequest("Test", NpmEcosystem.Key, "1.0.0", "1.2.0", [
+            new VersionChangelog("1.1.0", DateTime.UtcNow, ["### Removed\n- The v1 endpoint"], null),
+            new VersionChangelog("1.2.0", DateTime.UtcNow, ["### Removed\n- The v1 endpoint"], null)
+        ]);
+
+        var result = await _generator.GenerateAsync(request, CancellationToken.None);
+
+        await Assert.That(result.Metadata.BreakingChangeVersions["The v1 endpoint"]).IsEqualTo("1.1.0");
+    }
+
+    [Test]
     public async Task GenerateAsync_SameItemInTwoVersions_IsReportedOnce()
     {
         var request = new ReportRequest("Test", NpmEcosystem.Key, "1.0.0", "1.2.0", [

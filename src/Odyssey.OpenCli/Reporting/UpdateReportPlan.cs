@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Advisories;
+using Odyssey.Abstractions.Scanner;
 using Odyssey.OpenCli.Store;
 using Odyssey.Orchestration.Scanning;
 using Odyssey.Orchestration.Scanning.Models;
@@ -78,6 +79,7 @@ internal sealed record UpdateReportPlan
         return new VersionChangelog(
             delta.VersionString, delta.ReleaseDate, [.. notes.Select(n => n.Text)], delta.Metadata)
         {
+            WeakNotes = notes.Count(n => n.Kind <= EnrichmentKind.RegistryMetadata),
             NotesUrl = notes.FirstOrDefault()?.Url ?? string.Empty,
         };
     }

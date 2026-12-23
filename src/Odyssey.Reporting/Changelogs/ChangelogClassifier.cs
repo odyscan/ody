@@ -26,24 +26,37 @@ internal static partial class ChangelogClassifier
     }
 
     /// <summary>
-    /// The items of the first of one version's notes that has any. The rest repeat the same items in their own
-    /// spelling; a stub that only points at a changelog has none. The signals count every notes read, the
-    /// skipped stubs included, so a source that stops matching still shows in the telemetry.
+    /// The items of the first of one version's notes that has any, since the rest repeat them in their own
+    /// spelling. When it lists no breaking change, those come from the next notes that do, but not from the last
+    /// <paramref name="weakNotes"/>. The signals count every notes read, so a source that stops matching shows.
     /// </summary>
-    public static ChangelogClassification ClassifyVersion(IEnumerable<string> notes)
+    public static ChangelogClassification ClassifyVersion(IReadOnlyList<string> notes, int weakNotes = 0)
     {
         var signals = default(ChangelogSignalCounts);
-        foreach (var text in notes)
+        ChangelogClassification? version = null;
+        for (var i = 0; i < notes.Count; i++)
         {
-            var classification = Classify([text]);
-            signals += classification.Signals;
-            if (classification.Signals.LinesClassified > 0)
+            if (version is not null && i >= notes.Count - weakNotes)
             {
-                return classification with { Signals = signals };
+                break;
+            }
+
+            var read = Classify([notes[i]]);
+            signals += read.Signals;
+            if (read.Signals.LinesClassified == 0)
+            {
+                continue;
+            }
+
+            version ??= read;
+            if (read.BreakingChanges.Length > 0)
+            {
+                version = version with { BreakingChanges = read.BreakingChanges };
+                break;
             }
         }
 
-        return ChangelogClassification.Empty with { Signals = signals };
+        return (version ?? ChangelogClassification.Empty) with { Signals = signals };
     }
 
     private static void ClassifyDocument(string document, Accumulator accumulator)
@@ -99,7 +112,7 @@ internal static partial class ChangelogClassifier
             return (ChangeCategory.BreakingChanges, Signal.Conventional);
         }
 
-        if (ImperativeRegex().IsMatch(line))
+        if (IsInstruction(line, section))
         {
             return (ChangeCategory.MigrationSteps, Signal.Imperative);
         }
@@ -126,6 +139,11 @@ internal static partial class ChangelogClassifier
 
         return conventional is { } category ? (category, Signal.Conventional) : null;
     }
+
+    /// <summary>An instruction listed in a breaking section is that section's entry, not a migration step.</summary>
+    private static bool IsInstruction(string line, ChangeCategory section) =>
+        ImperativeRegex().IsMatch(line)
+        && !(section is ChangeCategory.BreakingChanges && ListItemRegex().IsMatch(line));
 
     /// <summary>The non-blank lines, trimmed. The indent is kept to tell which items sit under a label.</summary>
     private static Line[] TrimmedLines(string document) =>
@@ -187,6 +205,7 @@ internal static partial class ChangelogClassifier
             "added" or "features" or "feature" or "new" => ChangeCategory.NewFeatures,
             "deprecated" or "deprecations" or "deprecation" => ChangeCategory.Deprecations,
             "removed" or "deleted" or "breaking" => ChangeCategory.BreakingChanges,
+            "major" when MajorChangesRegex().IsMatch(headingText) => ChangeCategory.BreakingChanges,
             "migration" or "migrating" or "upgrading" or "upgrade" => ChangeCategory.MigrationSteps,
             "changed" or "fixed" or "fixes" or "fix" or "bug" or "security" => ChangeCategory.Silent,
             _ when ImperativeRegex().IsMatch(headingText) => ChangeCategory.MigrationSteps,

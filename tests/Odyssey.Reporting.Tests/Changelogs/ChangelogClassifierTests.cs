@@ -39,6 +39,66 @@ public sealed class ChangelogClassifierTests
     }
 
     [Test]
+    [Arguments("### Major Changes", true)]
+    [Arguments("## Major change", true)]
+    [Arguments("## 💥 Major changes", true)]
+    [Arguments("## **Major Changes**", true)]
+    [Arguments("## Major features", false)]
+    [Arguments("## Major", false)]
+    [Arguments("## Notes on major changes", false)]
+    public async Task Classify_UnderAMajorChangesHeading_ListsBreakingChanges(string heading, bool breaking)
+    {
+        var result = ChangelogClassifier.Classify([$"{heading}\n\n- The client takes an options object"]);
+
+        await Assert.That(result.BreakingChanges.Length).IsEqualTo(breaking ? 1 : 0);
+    }
+
+    [Test]
+    [Arguments("### Breaking Changes")]
+    [Arguments("### Major Changes")]
+    public async Task Classify_InstructionListedUnderABreakingHeading_IsABreakingChange(string heading)
+    {
+        var result = ChangelogClassifier.Classify([$"{heading}\n- You must replace the legacy router\n\nYou must read this."]);
+
+        await Assert.That(result.BreakingChanges).IsEquivalentTo(["You must replace the legacy router"]);
+        await Assert.That(result.MigrationSteps).IsEquivalentTo(["You must read this."])
+            .Because("only a section's list items are its entries");
+    }
+
+    [Test]
+    public async Task ClassifyVersion_StubThenNotesWithoutABreak_TakesTheBreaksOfTheThirdAndCountsEveryLine()
+    {
+        var result = ChangelogClassifier.ClassifyVersion(
+            ["See CHANGELOG.md.", "- Added a retry policy", "### Removed\n- The v1 endpoint", "### Removed\n- Never read"]);
+
+        await Assert.That(result.NewFeatures).IsEquivalentTo(["Added a retry policy"]);
+        await Assert.That(result.BreakingChanges).IsEquivalentTo(["The v1 endpoint"]);
+        await Assert.That(result.Signals.LinesScanned).IsEqualTo(3);
+        await Assert.That(result.Signals.LinesClassified).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task ClassifyVersion_WeakNotes_AddNoBreaksToBetterNotes()
+    {
+        string[] notes = ["### Features Added\n- Batch receive", "## 7.20.0\n- Fix\n## 1.0.0\n### Breaking Changes\n- Renamed the client"];
+
+        var result = ChangelogClassifier.ClassifyVersion(notes, weakNotes: 1);
+
+        await Assert.That(result.BreakingChanges).IsEmpty()
+            .Because("registry notes can hold the package's whole history, whose breaks are not this version's");
+        await Assert.That(result.NewFeatures).IsEquivalentTo(["Batch receive"]);
+    }
+
+    [Test]
+    public async Task ClassifyVersion_WeakNotesAfterAStub_AreTheVersionsNotes()
+    {
+        var result = ChangelogClassifier.ClassifyVersion(
+            ["See the package page.", "### Removed\n- The v1 endpoint"], weakNotes: 1);
+
+        await Assert.That(result.BreakingChanges).IsEquivalentTo(["The v1 endpoint"]);
+    }
+
+    [Test]
     public async Task Classify_WithKeepAChangelogSections_ClassifiesBySection()
     {
         var document = """
@@ -360,11 +420,10 @@ public sealed class ChangelogClassifierTests
             ### Removed
             - The v1 endpoint
             - BREAKING CHANGE: the adapter was renamed
-            - Action required: regenerate your API tokens
             """;
 
         var signals = ChangelogClassifier
-            .Classify([document, "- Added a retry policy", "* feat: add tracing"])
+            .Classify([document, "- Action required: regenerate your API tokens", "- Added a retry policy", "* feat: add tracing"])
             .Signals;
 
         await Assert.That(

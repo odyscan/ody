@@ -42,8 +42,10 @@ public sealed class RuleBasedReportGenerator(
                 request.ToVersion,
                 request.VersionChangelogs.Count);
 
-            var classification = ChangelogClassification.Combine(
-                [.. request.VersionChangelogs.Select(c => ChangelogClassifier.ClassifyVersion(c.Notes))]);
+            var versions = request.VersionChangelogs
+                .Select(c => (c.VersionString, Changes: ChangelogClassifier.ClassifyVersion(c.Notes, c.WeakNotes)))
+                .ToList();
+            var classification = ChangelogClassification.Combine([.. versions.Select(v => v.Changes)]);
 
             var registry = CompareRegistryMetadata(request);
             string[] breakingChanges = [.. classification.BreakingChanges, .. registry.BreakingChanges];
@@ -60,6 +62,10 @@ public sealed class RuleBasedReportGenerator(
             )
             {
                 CompatibilityNotes = [.. registry.CompatibilityNotes],
+                BreakingChangeVersions = versions
+                    .SelectMany(v => v.Changes.BreakingChanges, (v, text) => (text, v.VersionString))
+                    .DistinctBy(b => b.text, StringComparer.Ordinal)
+                    .ToDictionary(b => b.text, b => b.VersionString, StringComparer.Ordinal),
                 Versions = [.. request.VersionChangelogs.Select(Reported)],
                 LicenseChange = registry.LicenseChange,
             };

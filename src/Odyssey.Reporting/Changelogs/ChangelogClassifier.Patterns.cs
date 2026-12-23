@@ -125,6 +125,13 @@ internal static partial class ChangelogClassifier
         matchTimeoutMilliseconds: MatchTimeoutMs)]
     private static partial Regex NewContributorsRegex();
 
+    /// <summary>The "Major Changes" heading, which changesets writes above a release's breaking changes.</summary>
+    [GeneratedRegex(
+        @"^[^\p{L}\p{N}']*major\s+changes?\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: MatchTimeoutMs)]
+    private static partial Regex MajorChangesRegex();
+
     /// <summary>
     /// A release opening a line by itself: the line ends after the version or goes on with punctuation, so
     /// <c>2.5x faster startup</c> and <c>1.2.3 was skipped</c> are prose. Must accept the same forms as
