@@ -3,8 +3,10 @@ using Odyssey.ConsoleUi.Logging;
 using Odyssey.ConsoleUi.Output;
 using Odyssey.ConsoleUi.Repl;
 using Odyssey.OpenCli.Commands;
+using Odyssey.OpenCli.Commands.Report;
 using Odyssey.OpenCli.Logging;
 using Odyssey.OpenCli.Output;
+using Odyssey.OpenCli.Store;
 using Spectre.Console;
 
 namespace Odyssey.OpenCli.Repl;
@@ -49,6 +51,7 @@ internal sealed class PrettyPromptReplLauncher(TextWriter error) : IReplLauncher
                 RenderBanner = ReplBanner.Render,
                 WorkspaceOption = CommandHost.WorkspaceOptionFor,
                 ActivityIndicator = statusLine is null ? null : new StatusLineActivityIndicator(statusLine),
+                ArgumentValues = command => ReportIdsFor(command, state.WorkspacePath),
                 ReportException = CliBootstrapper.ReportReplException,
             };
             return await PrettyPromptReplRunner.RunAsync(options, cancellationToken).ConfigureAwait(false);
@@ -58,4 +61,11 @@ internal sealed class PrettyPromptReplLauncher(TextWriter error) : IReplLauncher
             Console.SetError(consoleError);
         }
     }
+
+    internal static IReadOnlyList<string> ReportIdsFor(string command, string? workspacePath) =>
+        command == ReportShowCommand.CommandLabel
+        && !string.IsNullOrWhiteSpace(workspacePath)
+        && ReportPackageIds.TryRead(new OdysseyWorkspace(workspacePath), out var packages)
+            ? packages
+            : [];
 }

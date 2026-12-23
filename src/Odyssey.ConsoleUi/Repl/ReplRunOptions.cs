@@ -47,6 +47,12 @@ public sealed class ReplRunOptions
     /// <summary>See <see cref="ReplSessionConfig.ActivityIndicator"/>.</summary>
     public IReplActivityIndicator? ActivityIndicator { get; init; }
 
+    /// <summary>
+    /// The values a command's argument can take right now, by command name, which completion offers before the
+    /// command's flags. Asked on each keystroke, so it must be quick.
+    /// </summary>
+    public Func<string, IReadOnlyList<string>>? ArgumentValues { get; init; }
+
     /// <summary>See <see cref="ReplSessionConfig.ReportException"/>.</summary>
     public Action<ParseResult, Exception, TextWriter>? ReportException { get; init; }
 }

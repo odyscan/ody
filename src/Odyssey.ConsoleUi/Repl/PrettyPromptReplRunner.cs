@@ -14,6 +14,7 @@ public static class PrettyPromptReplRunner
         ArgumentNullException.ThrowIfNull(options.Root);
 
         var registry = CommandRegistryFactory.Create(options.Root, options.IncludeWorkspaceCommands);
+        registry.ArgumentValues = options.ArgumentValues ?? registry.ArgumentValues;
         var prompt = new ReplPrompt(registry, options.Theme);
 
         await using var input = new StatusBarReplInputSource(

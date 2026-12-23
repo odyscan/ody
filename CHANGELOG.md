@@ -33,6 +33,7 @@ below, so add each change under Unreleased as it lands.
 - `ody handoff` lists the migration guides of the open reports before its entries, each guide once with the
   packages it applies to. It shows the first 10 and names up to 3 packages for each; `handoff --json` carries
   them all as `migrationGuides`.
+- In the shell, Tab after `report show` completes the packages that have a report, such as `npm:zod`.
 
 ### Changed
 

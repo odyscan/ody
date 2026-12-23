@@ -45,10 +45,12 @@ internal static partial class ReportListTextWriter
 
         console.Write(table);
         console.WriteLine($"Total: {reports.Count} report(s)", context.StyleFor(Ink.Dim));
-        var example = reports.Select(r => r.Package).FirstOrDefault(p => SafeToType().IsMatch(p)) ?? "<ecosystem:name>";
+        var example = reports.Select(r => r.Package).FirstOrDefault(IsSafeToType) ?? "<ecosystem:name>";
         console.WriteLine($"Show one: {context.Invocation($"report show {example}")}", context.StyleFor(Ink.Dim));
         context.Out.Flush();
     }
+
+    public static bool IsSafeToType(string package) => SafeToType().IsMatch(package);
 
     /// <summary>
     /// A package a shell reads as one plain word. The name comes from the scanned repository and the line is

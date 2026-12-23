@@ -12,6 +12,9 @@ public sealed class CommandRegistry
         new(StringComparer.OrdinalIgnoreCase);
     private string[]? _names;
 
+    /// <summary>The values a command's argument can take right now, by command name, for completion.</summary>
+    internal Func<string, IReadOnlyList<string>> ArgumentValues { get; set; } = _ => [];
+
     /// <summary>Adds a command and its aliases, replacing any command with the same name.</summary>
     internal CommandRegistry Add(CommandDefinition command)
     {
