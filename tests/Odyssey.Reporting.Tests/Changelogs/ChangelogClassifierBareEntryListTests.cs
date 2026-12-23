@@ -115,6 +115,11 @@ public sealed class ChangelogClassifierBareEntryListTests
     [Arguments("[12.0.0] - 2024-01-01")]
     [Arguments("V1.2.3:")]
     [Arguments("12.0.0 [yanked]")]
+    [Arguments("9.13.6 / 2026-12-15")]
+    [Arguments("12.0.0 – 5 May 2025")]
+    [Arguments("12.0.0 — 5 May 2025")]
+    [Arguments("12.0.0 (5 May 2025)")]
+    [Arguments("12.0.0, 5 May 2025")]
     public async Task Classify_WithAReleaseLineTheExtractorAccepts_OpensABareEntryList(string releaseLine)
     {
         var result = ChangelogClassifier.Classify([releaseLine + "\nRemoves the legacy adapter"]);

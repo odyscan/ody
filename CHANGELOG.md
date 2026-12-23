@@ -31,6 +31,9 @@ below, so add each change under Unreleased as it lands.
 - A package whose link redirects to its GitHub repository, such as SkiaSharp's `go.microsoft.com` link, now gets that
   repository's releases and changelog. Only the package's most trusted link counts: its repository link, or its
   homepage when it has none.
+- More changelog headings are read: `# 21.2.28` and `#### 13.6.1`, headings with words before the version such as
+  `## NUnit 4.0.0` and `### Version 6.2.2`, `9.13.6 / 2026-12-15`, and one heading for several versions, such as
+  `## 5.0.0 – 5.0.3` and `# 1.6.0, 1.6.1`.
 - "Notable Behavioral Changes" and headings that end in "breaking changes" are read as breaking changes. When such a
   section has subheadings and no list, each subheading is listed.
 - `ody handoff` lists the migration guides of the open reports before its entries, each guide once with the
@@ -84,6 +87,10 @@ below, so add each change under Unreleased as it lands.
   not as migration steps.
 - A NuGet package whose release notes link to its whole changelog file no longer has the breaking changes of older
   versions listed for each new one, once the version's own section is found.
+- In a changelog that uses `#` for minor versions and `##` for patches, a patch's notes no longer run on into the
+  next minor's. `rxjs` 7.0.0 to 7.8.2 listed 60 breaking changes, nearly all of them 7.0.0's own; it lists 1.
+- A version's notes no longer stop at a numbered subheading such as `### 2.5 Migration guide`, or at a version heading
+  in a code block.
 - A package link to one of GitHub's own pages, such as `github.com/topics/dotnet`, is no longer read as a repository.
 - `ody` writes UTF-8, to the console and to a pipe or file, and puts the console's encoding back when it exits.
   On Windows an arrow such as the one in `1.0.0 → 2.0.0` printed as a wrong character, and the spinner fell

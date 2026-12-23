@@ -147,10 +147,9 @@ internal static partial class ChangelogClassifier
     /// <summary>
     /// A release opening a line by itself: the line ends after the version or goes on with punctuation, so
     /// <c>2.5x faster startup</c> and <c>1.2.3 was skipped</c> are prose. Must accept the same forms as
-    /// <c>GitHubChangelogEnricher</c>'s <c>VersionHeaderRegex</c> and <c>ReleaseSeparators</c>, or a bare
-    /// section the enricher hands over is left unclassified.
+    /// <c>ChangelogHeading</c> in the scanner, or a bare section it hands over is left unclassified.
     /// </summary>
-    [GeneratedRegex(@"^\[?v?\d+(?:\.\d+)+\S*\s*(?:[-–—(:,\[]|$)",
+    [GeneratedRegex(@"^\[?v?\d+(?:\.\d+)+\S*\s*(?:[-–—(:,\[/]|$)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
         matchTimeoutMilliseconds: MatchTimeoutMs)]
     private static partial Regex BareReleaseLineRegex();

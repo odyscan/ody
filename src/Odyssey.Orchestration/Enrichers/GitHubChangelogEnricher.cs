@@ -52,11 +52,7 @@ internal sealed partial class GitHubChangelogEnricher(
     private readonly ExpiringCache<(string Owner, string Repo, string FileUrl, AuthCredential Credential), Changelog?> _cache =
         new("GitHub changelog", CacheDuration, MaxCacheEntries, logger, timeProvider);
 
-    /// <summary>
-    /// A changelog split into lines and its dialect decided, once per file. <c>Length</c> is kept for the miss
-    /// warning, so the cache does not hold the text twice.
-    /// </summary>
-    private sealed record Changelog(string Url, string[] Lines, int Length, ChangelogDialect Dialect);
+    private sealed record Changelog(string Url, ChangelogText Text);
 
     private static readonly ScanSourceType[] EnrichableSourceTypes = [ScanSourceType.GitHubReleases, ScanSourceType.Changelog];
 
@@ -91,7 +87,7 @@ internal sealed partial class GitHubChangelogEnricher(
                 return null;
             }
 
-            var section = ExtractVersionSection(changelog.Lines, changelog.Dialect, normalizedVersion);
+            var section = changelog.Text.SectionOf(normalizedVersion);
             var enrichment = string.IsNullOrEmpty(section)
                 ? null
                 : new VersionEnrichment(ScanSourceType.Changelog, section, changelog.Url, EnrichmentKind.ChangelogSection);
@@ -180,30 +176,26 @@ internal sealed partial class GitHubChangelogEnricher(
     /// </summary>
     private bool IsCacheable(Changelog changelog)
     {
-        if (changelog.Length <= MaxCacheableChars && changelog.Lines.Length <= MaxCacheableLines)
+        if (changelog.Text.Length <= MaxCacheableChars && changelog.Text.LineCount <= MaxCacheableLines)
             return true;
 
         logger.LogDebug(
             "Changelog {Url} ({Length} characters, {Lines} lines) is too large to cache; using it "
             + "without caching.",
-            changelog.Url.ToCredentialSafeUrl(), changelog.Length, changelog.Lines.Length);
+            changelog.Url.ToCredentialSafeUrl(), changelog.Text.Length, changelog.Text.LineCount);
         return false;
     }
 
-    private static Changelog Parse(string url, string content)
-    {
-        var lines = content.Split('\n');
-        return new Changelog(url, lines, content.Length, DialectOf(lines));
-    }
+    private static Changelog Parse(string url, string content) => new(url, new ChangelogText(content));
 
     /// <summary>Tags and logs why <paramref name="changelog"/> gave <paramref name="version"/> no section.</summary>
     private void RecordMiss(Changelog changelog, string version, Activity? activity)
     {
-        var unreadable = !IsOrdinaryAbsence(changelog.Lines, version);
+        var unreadable = !changelog.Text.LacksOnly(version);
         activity?.SetTag(
             EnrichmentEnding.SpanTagName, (unreadable ? EnrichmentEnding.Unreadable : EnrichmentEnding.Absent).SpanTag);
         if (unreadable)
-            LogUnreadable(changelog.Url, changelog.Length, version);
+            LogUnreadable(changelog.Url, changelog.Text.Length, version);
         else
             logger.LogDebug("Changelog {Url} has no section for {Version}.", changelog.Url.ToCredentialSafeUrl(), version);
     }
