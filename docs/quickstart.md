@@ -87,7 +87,7 @@ A report shows the advisories, license changes, breaking changes and deprecation
 version and the newest, each with the version that brought it. Add `--full` for every version and its
 release notes.
 
-![The commander report: severity, the 13.1.0 to 15.1.0 upgrade, release notes per version, and the breaking changes](assets/ody-report-show.png)
+![The commander report on a terminal: severity, the 13.1.0 to 15.1.0 upgrade, then the breaking changes and deprecations with the version that brought each](assets/ody-report-show.png)
 
 ### Why is the list empty?
 

@@ -46,7 +46,7 @@ that shares a repository shows its guide a single time. The index stays near 4k 
 agent, or paste it into a chat. It works without the skills. On a terminal the index is styled for reading, so
 to paste the Markdown itself write it to a file with `ody handoff > handoff.md`, or add `--no-color`.
 
-![ody handoff prints one Markdown document that starts with the number of open reports](assets/ody-handoff.png)
+![ody handoff on a terminal: the number of open reports, the Express migration guide, then one entry for each report with the command that shows it](assets/ody-handoff.png)
 
 The handoff and the reports it points to can hold internal package names, manifest paths and release
 notes from private feeds. Read them first, and give them only to an agent your team allows for this
