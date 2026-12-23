@@ -33,56 +33,60 @@ internal sealed class MigrationGuideLookup(
     /// The guides for <paramref name="entry"/>'s update through <paramref name="versions"/>, lowest first; offline,
     /// only a kept repository listing is used.
     /// </summary>
-    public async Task<IReadOnlyList<MigrationGuide>> ForAsync(
+    public async Task<MigrationGuideAnswer> ForAsync(
         InventoryEntry entry, string fromVersion, IReadOnlyList<VersionDelta> versions, bool online, CancellationToken cancellationToken)
     {
         var crossed = CrossedMajors(fromVersion, versions[^1].VersionString);
         if (crossed.Count == 0)
         {
-            return [];
+            return MigrationGuideAnswer.None;
         }
 
         var repository = await RepositoryOfAsync(entry, cancellationToken).ConfigureAwait(false);
         var known = repository is null ? [] : KnownMigrationGuides.Of(repository, entry.Identifier, crossed);
         List<MigrationGuide> guides = [.. known, .. LinkedMigrationGuides.Of(Missing(crossed, known), versions)];
 
+        var couldNotLook = false;
         var missing = Missing(crossed, guides);
         if (missing.Count > 0 && repository is not null)
         {
             var listed = await ListedAsync(repository, missing, online, cancellationToken).ConfigureAwait(false);
-            guides.AddRange(listed.Where(g => g.Major is not { } major || missing.Contains(major)));
+            couldNotLook = listed.CouldNotLook;
+            guides.AddRange(listed.Guides.Where(g => g.Major is not { } major || missing.Contains(major)));
         }
 
-        return Picked(guides);
+        return new MigrationGuideAnswer(Picked(guides), couldNotLook);
     }
 
     private static List<int> Missing(IReadOnlyList<int> majors, IReadOnlyList<MigrationGuide> guides) =>
         [.. majors.Where(major => guides.All(g => g.Major != major))];
 
     /// <summary>The guides in the repository, listed again when the kept ones miss a major.</summary>
-    private async Task<IReadOnlyList<MigrationGuide>> ListedAsync(
+    private async Task<MigrationGuideAnswer> ListedAsync(
         GitHubRepo repository, IReadOnlyList<int> majors, bool online, CancellationToken cancellationToken)
     {
         var kept = await store.GetAsync(repository, cancellationToken).ConfigureAwait(false);
         var now = time.GetUtcNow().UtcDateTime;
-        var guides = kept?.Guides ?? [];
-        if (online
-            && (kept is null || (Missing(majors, guides).Count > 0 && now - kept.Value.ListedAt >= ListAgainAfter))
-            && !(_failedAt.TryGetValue(repository.FullName, out var failedAt) && now - failedAt < RetryFailedAfter))
+        if (kept is { } listing && (Missing(majors, listing.Guides).Count == 0 || now - listing.ListedAt < ListAgainAfter))
         {
-            var found = await finder.FindAsync(repository, cancellationToken).ConfigureAwait(false);
-            if (found is null)
-            {
-                _failedAt[repository.FullName] = now;
-            }
-            else
-            {
-                await store.SaveAsync(repository, found, now, cancellationToken).ConfigureAwait(false);
-                guides = found;
-            }
+            return new MigrationGuideAnswer(listing.Guides, CouldNotLook: false);
         }
 
-        return guides;
+        var unanswered = new MigrationGuideAnswer(kept?.Guides ?? [], CouldNotLook: true);
+        if (!online || (_failedAt.TryGetValue(repository.FullName, out var failedAt) && now - failedAt < RetryFailedAfter))
+        {
+            return unanswered;
+        }
+
+        var found = await finder.FindAsync(repository, cancellationToken).ConfigureAwait(false);
+        if (found is null)
+        {
+            _failedAt[repository.FullName] = now;
+            return unanswered;
+        }
+
+        await store.SaveAsync(repository, found, now, cancellationToken).ConfigureAwait(false);
+        return new MigrationGuideAnswer(found, CouldNotLook: false);
     }
 
     private async Task<GitHubRepo?> RepositoryOfAsync(InventoryEntry entry, CancellationToken cancellationToken) =>

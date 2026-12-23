@@ -86,7 +86,7 @@ public sealed class MigrationGuideLookupTests : IDisposable
     {
         var package = await PackageAsync();
 
-        var guides = await Lookup().ForAsync(package, from, To(to), online: true, CancellationToken.None);
+        var (guides, _) = await Lookup().ForAsync(package, from, To(to), online: true, CancellationToken.None);
 
         await Assert.That(guides.Select(g => g.Major)).IsEquivalentTo(majors.Select(m => (int?)m));
         await Assert.That(_github.SendCount).IsEqualTo(majors.Length == 0 ? 0 : 1)
@@ -98,7 +98,7 @@ public sealed class MigrationGuideLookupTests : IDisposable
     {
         var package = await PackageAsync();
 
-        var guides = await Lookup().ForAsync(package, "17.0.0", To("18.0.0"), online: true, CancellationToken.None);
+        var (guides, _) = await Lookup().ForAsync(package, "17.0.0", To("18.0.0"), online: true, CancellationToken.None);
 
         await Assert.That(guides).IsEquivalentTo([new MigrationGuide(null, Blob + "UPGRADING.md")]);
     }
@@ -110,13 +110,16 @@ public sealed class MigrationGuideLookupTests : IDisposable
         await Lookup().ForAsync(package, "15.0.0", To("17.0.0"), online: true, CancellationToken.None);
 
         await Lookup().ForAsync(package, "16.0.0", To("17.0.0"), online: true, CancellationToken.None);
-        await Lookup().ForAsync(package, "17.0.0", To("18.0.0"), online: true, CancellationToken.None);
+        var (_, freshUnread) = await Lookup().ForAsync(package, "17.0.0", To("18.0.0"), online: true, CancellationToken.None);
+        await Assert.That(freshUnread).IsFalse();
         await Assert.That(_github.SendCount).IsEqualTo(1)
             .Because("the stored listing names 17's guide, and was taken less than a day ago");
 
         _paths = [.. _paths, "UPGRADING-18.md"];
         _clock.Advance(TimeSpan.FromDays(1));
-        var guides = await Lookup().ForAsync(package, "17.0.0", To("18.0.0"), online: true, CancellationToken.None);
+        var (_, staleUnread) = await Lookup().ForAsync(package, "17.0.0", To("18.0.0"), online: false, CancellationToken.None);
+        await Assert.That(staleUnread).IsTrue().Because("18's guide may be newer than the kept listing");
+        var (guides, _) = await Lookup().ForAsync(package, "17.0.0", To("18.0.0"), online: true, CancellationToken.None);
 
         await Assert.That(_github.SendCount).IsEqualTo(2);
         await Assert.That(guides).IsEquivalentTo([new MigrationGuide(18, Blob + "UPGRADING-18.md")]);
@@ -129,18 +132,21 @@ public sealed class MigrationGuideLookupTests : IDisposable
         var lookup = Lookup();
         _down = true;
 
-        await lookup.ForAsync(package, "15.0.0", To("17.0.0"), online: true, CancellationToken.None);
+        var (_, failed) = await lookup.ForAsync(package, "15.0.0", To("17.0.0"), online: true, CancellationToken.None);
         var failedSends = _github.SendCount;
-        await lookup.ForAsync(package, "16.0.0", To("17.0.0"), online: true, CancellationToken.None);
+        var (_, waiting) = await lookup.ForAsync(package, "16.0.0", To("17.0.0"), online: true, CancellationToken.None);
+        await Assert.That(failed).IsTrue();
+        await Assert.That(waiting).IsTrue();
         await Assert.That(_github.SendCount).IsEqualTo(failedSends)
             .Because("other packages from a rate-limited repository must not ask it again in the same run");
 
         _down = false;
         _clock.Advance(TimeSpan.FromMinutes(10));
-        var guides = await lookup.ForAsync(package, "16.0.0", To("17.0.0"), online: true, CancellationToken.None);
+        var (guides, couldNotLook) = await lookup.ForAsync(package, "16.0.0", To("17.0.0"), online: true, CancellationToken.None);
 
         await Assert.That(guides).IsEquivalentTo([new MigrationGuide(17, Blob + "UPGRADING-17.md")])
             .Because("a failed lookup is not kept as finding none");
+        await Assert.That(couldNotLook).IsFalse();
     }
 
     [Test]
@@ -150,9 +156,11 @@ public sealed class MigrationGuideLookupTests : IDisposable
     {
         var package = await PackageAsync(releasesUrl);
 
-        var guides = await Lookup().ForAsync(package, "15.0.0", To("17.0.0"), online, CancellationToken.None);
+        var (guides, couldNotLook) = await Lookup().ForAsync(package, "15.0.0", To("17.0.0"), online, CancellationToken.None);
 
         await Assert.That(guides).IsEmpty();
+        await Assert.That(couldNotLook).IsEqualTo(!online)
+            .Because("a package without a repository has nowhere to look, but offline a guide may be missed");
         await Assert.That(_github.SendCount).IsEqualTo(0);
     }
 
@@ -163,7 +171,7 @@ public sealed class MigrationGuideLookupTests : IDisposable
     {
         var package = await PackageAsync("https://api.github.com/repos/angular/angular/releases");
 
-        var guides = await Lookup().ForAsync(package, "16.0.0", To("18.0.0"), online, CancellationToken.None);
+        var (guides, _) = await Lookup().ForAsync(package, "16.0.0", To("18.0.0"), online, CancellationToken.None);
 
         await Assert.That(guides.Select(g => g.Url)).IsEquivalentTo(
         [
@@ -180,7 +188,7 @@ public sealed class MigrationGuideLookupTests : IDisposable
         _paths = ["UPGRADING-22.md", "UPGRADING-23.md", "UPGRADING.md"];
         var package = await PackageAsync("https://api.github.com/repos/angular/angular/releases");
 
-        var guides = await Lookup().ForAsync(package, "21.0.0", To("23.0.0"), online: true, CancellationToken.None);
+        var (guides, _) = await Lookup().ForAsync(package, "21.0.0", To("23.0.0"), online: true, CancellationToken.None);
 
         await Assert.That(guides.Select(g => g.Url)).IsEquivalentTo(
         [
@@ -195,7 +203,7 @@ public sealed class MigrationGuideLookupTests : IDisposable
         var package = await PackageFromAsync(
             "https://api.github.com/repos/dotnet/core/releases", "https://api.github.com/repos/dotnet/efcore/releases");
 
-        var guides = await Lookup().ForAsync(package, "9.0.0", To("10.0.0"), online: true, CancellationToken.None);
+        var (guides, _) = await Lookup().ForAsync(package, "9.0.0", To("10.0.0"), online: true, CancellationToken.None);
 
         await Assert.That(guides).IsEquivalentTo(
             [new MigrationGuide(10, "https://learn.microsoft.com/en-us/ef/core/what-is-new/ef-core-10.0/breaking-changes")]);
@@ -206,7 +214,7 @@ public sealed class MigrationGuideLookupTests : IDisposable
     {
         var package = await PackageAsync("https://api.github.com/repos/dotnet/core/releases");
 
-        var guides = await Lookup().ForAsync(package, "9.0.0", To("10.0.0"), online: true, CancellationToken.None);
+        var (guides, _) = await Lookup().ForAsync(package, "9.0.0", To("10.0.0"), online: true, CancellationToken.None);
 
         await Assert.That(guides).IsEmpty();
         await Assert.That(_github.SendCount).IsEqualTo(0);
@@ -217,7 +225,7 @@ public sealed class MigrationGuideLookupTests : IDisposable
     {
         var package = await PackageAsync("https://api.github.com/repos/angular/angular/releases");
 
-        var guides = await Lookup().ForAsync(package, "21.0.0", To("23.0.0"), online: false, CancellationToken.None);
+        var (guides, _) = await Lookup().ForAsync(package, "21.0.0", To("23.0.0"), online: false, CancellationToken.None);
 
         await Assert.That(guides).IsEquivalentTo(
             [new MigrationGuide(22, "https://angular.dev/update-guide?v=21.0-22.0&l=3")]);
@@ -233,7 +241,7 @@ public sealed class MigrationGuideLookupTests : IDisposable
         var package = await PackageAsync(releasesUrl);
         var versions = To("16.0.0", "[upgrade guide](https://example.com/upgrade)");
 
-        var guides = await Lookup().ForAsync(package, "15.0.0", versions, online, CancellationToken.None);
+        var (guides, _) = await Lookup().ForAsync(package, "15.0.0", versions, online, CancellationToken.None);
 
         await Assert.That(guides).IsEquivalentTo([new MigrationGuide(16, "https://example.com/upgrade")]);
         await Assert.That(_github.SendCount).IsEqualTo(0);
@@ -245,7 +253,7 @@ public sealed class MigrationGuideLookupTests : IDisposable
         var package = await PackageAsync();
         var versions = To("17.0.0", "[upgrade guide](https://example.com/upgrade)");
 
-        var guides = await Lookup().ForAsync(package, "15.0.0", versions, online: true, CancellationToken.None);
+        var (guides, _) = await Lookup().ForAsync(package, "15.0.0", versions, online: true, CancellationToken.None);
 
         await Assert.That(guides.Select(g => g.Url)).IsEquivalentTo(
             [Blob + "UPGRADING-16.md", "https://example.com/upgrade"], CollectionOrdering.Matching);
@@ -257,7 +265,7 @@ public sealed class MigrationGuideLookupTests : IDisposable
         var package = await PackageAsync("https://api.github.com/repos/angular/angular/releases");
         var versions = To("22.0.0", "[upgrade guide](https://example.com/upgrade)");
 
-        var guides = await Lookup().ForAsync(package, "21.0.0", versions, online: true, CancellationToken.None);
+        var (guides, _) = await Lookup().ForAsync(package, "21.0.0", versions, online: true, CancellationToken.None);
 
         await Assert.That(guides).IsEquivalentTo(
             [new MigrationGuide(22, "https://angular.dev/update-guide?v=21.0-22.0&l=3")]);
