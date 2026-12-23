@@ -23,23 +23,23 @@ internal static class ScanTextWriter
         WriteRows(context, console, table.Rows);
         if (table.MoreRows > 0)
         {
-            var failed = table.MoreFailed > 0 ? $"; {Counted.Of(table.MoreFailed, "failed scan")}: {context.Invocation("scan --json")}" : string.Empty;
-            Line(console, $"and {table.MoreRows} more that need action: {context.Invocation("report list")}{failed}");
+            var failed = table.MoreFailed > 0 ? $"; {Counted.Of(table.MoreFailed, "failed scan")}: {context.Suggestion("scan --json")}" : string.Empty;
+            context.WriteCommandLine($"and {table.MoreRows} more that need action: {context.Suggestion("report list")}{failed}");
         }
 
         if (Counted.IfAny(table.Upgrades, "other upgrade") is { } upgrades)
         {
-            Note(context, console, $"{upgrades} with no known breaking change: {context.Invocation("report list")}");
+            context.WriteCommandLine($"{upgrades} with no known breaking change: {context.Suggestion("report list")}", Ink.Dim);
         }
 
         if (table.Frozen > 0)
         {
-            Note(context, console, $"{table.Frozen} frozen with an upgrade held back: {context.Invocation("report list --all")}");
+            context.WriteCommandLine($"{table.Frozen} frozen with an upgrade held back: {context.Suggestion("report list --all")}", Ink.Dim);
         }
 
         if (table.Notices > 0)
         {
-            Note(context, console, $"{table.Notices} with a notice on its current version: {context.Invocation("report list")}");
+            context.WriteCommandLine($"{table.Notices} with a notice on its current version: {context.Suggestion("report list")}", Ink.Dim);
         }
 
         if (table.UpToDate > 0)
@@ -87,7 +87,7 @@ internal static class ScanTextWriter
 
         if (outcome.Results.Count == 0)
         {
-            Line(console, $"No integrations found. Run '{context.Invocation("discover")}' first.");
+            context.WriteCommandLine($"No integrations found. Run {context.QuotedSuggestion("discover")} first.");
             WriteTransitive(context, console, outcome.Transitive);
             context.Out.Flush();
             return;

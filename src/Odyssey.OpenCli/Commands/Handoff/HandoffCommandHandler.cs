@@ -43,7 +43,7 @@ internal sealed class HandoffCommandHandler(
             .ThenBy(r => r.Identifier, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        var document = HandoffDocument.Build(reports, filter, includeSuppressed, DateTime.UtcNow);
+        var document = HandoffDocument.Build(reports, filter, includeSuppressed, DateTime.UtcNow, context.WorkspaceCommandOutsideShell);
 
         if (context.Format == OutputFormat.Json)
         {

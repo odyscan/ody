@@ -26,9 +26,9 @@ internal static class MarkdownReportFormatter
         /// <summary>
         /// Renders the report's digest: the same header and findings, then each change with its version and counts
         /// for the rest, instead of every version's notes. <paramref name="showFull"/> is the command that prints the
-        /// whole report, as the reader types it.
+        /// whole report, as the reader types it, or null when the workspace's path is not safe to paste.
         /// </summary>
-        public string ToDigestMarkdown(string showFull, int headingLevel = 1) =>
+        public string ToDigestMarkdown(string? showFull, int headingLevel = 1) =>
             MarkdownDigestFormatter.Format(report, headingLevel, showFull);
     }
 

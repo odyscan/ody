@@ -70,7 +70,7 @@ public sealed class HandoffCommandTests : IDisposable
         await Assert.That(stdout).Contains(
             "\n## nuget FluentValidation 12.1.1 → 12.3.0 · Medium\n"
             + "1 breaking change (12.3.0)\n"
-            + "→ `ody report show nuget:FluentValidation`\n");
+            + $"→ `ody report show nuget:FluentValidation --path {_repoRoot}`\n");
         await Assert.That(stdout).DoesNotContain("removed legacy API")
             .Because("the index names how many changes break, and the digest says which");
     }
@@ -175,7 +175,7 @@ public sealed class HandoffCommandTests : IDisposable
         await Assert.That(report.GetProperty("advisories")[0].GetProperty("severity").GetString()).IsEqualTo("Critical");
         await Assert.That(report.GetProperty("breakingChanges").GetProperty("count").GetInt32()).IsEqualTo(1);
         await Assert.That(report.GetProperty("breakingChanges").GetProperty("versions")[0].GetString()).IsEqualTo("12.3.0");
-        await Assert.That(report.GetProperty("show").GetString()).IsEqualTo("ody report show nuget:FluentValidation");
+        await Assert.That(report.GetProperty("show").GetString()).IsEqualTo($"ody report show nuget:FluentValidation --path {_repoRoot}");
         await Assert.That(report.TryGetProperty("markdown", out _)).IsFalse()
             .Because("the index leaves each report's text to report show");
     }

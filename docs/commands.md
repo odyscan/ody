@@ -157,7 +157,7 @@ versions, the severity, one line of why it matters and the `ody report show` com
 migration guides come first, each one once with the packages it applies to. The index stays near 4k tokens;
 past that, upgrades with no advisory and no breaking change are named in one closing line, unless the name is
 unsafe to paste. Without `-e` or `-i` it covers every integration. `--all` adds the reports hidden because
-their integration is frozen. An entry whose package name is not safe to paste into a shell has no command, and
+their integration is frozen. An entry whose package name or `--path` is not safe to paste into a shell has no command, and
 its `show` in `--json` is null. See [use ody with coding agents](agents.md#hand-off-the-reports).
 
 ## search / details

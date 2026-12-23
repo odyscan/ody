@@ -20,15 +20,17 @@ internal sealed class CommandHost
     private readonly bool _noColor;
     private readonly bool _stdoutIsTerminal;
     private readonly string _userLogDirectory;
+    private readonly Func<string?> _shellWorkspace;
 
     /// <param name="userLogDirectory">Where a run outside a workspace writes its log.</param>
+    /// <param name="shellWorkspace">The workspace the REPL adds to a line with no <c>--path</c>; null outside the REPL.</param>
     /// <param name="verbose">Makes <c>--verbose</c> the default: <c>ody --verbose</c> reaches each REPL line.</param>
     /// <param name="interactive">The REPL's tree: every command may use colour and prompt.</param>
     /// <param name="stdoutIsTerminal">Stdout is a terminal that takes ANSI codes, so text output may be colored.</param>
-    /// <param name="noColor">Turns color off for every command, as <c>--no-color</c> does: from <c>NO_COLOR</c>, or
-    /// a bare <c>ody --no-color</c> that starts the REPL.</param>
+    /// <param name="noColor">Turns color off for every command: from <c>NO_COLOR</c> or a bare <c>ody --no-color</c>.</param>
     public CommandHost(
         string userLogDirectory,
+        Func<string?> shellWorkspace,
         bool verbose = false,
         bool interactive = false,
         bool stdoutIsTerminal = false,
@@ -38,6 +40,7 @@ internal sealed class CommandHost
         _interactive = interactive;
         _stdoutIsTerminal = stdoutIsTerminal;
         _noColor = noColor;
+        _shellWorkspace = shellWorkspace;
         if (verbose)
         {
             _globalOptions.Verbose.DefaultValueFactory = _ => true;
@@ -119,7 +122,7 @@ internal sealed class CommandHost
 
         command.SetAction(async (parseResult, cancellationToken) =>
         {
-            var context = CreateContext(parseResult);
+            var context = WithWorkspacePath(CreateContext(parseResult), pathOption is null ? null : parseResult.GetValue(pathOption));
             var repositoryRoot = string.Empty;
             var log = new RunLog(
                 () => RunLogFolder.For(repositoryRoot, _userLogDirectory),
@@ -198,6 +201,25 @@ internal sealed class CommandHost
             Pretty: Pretty(parseResult),
             Color: colorAllowed && (_interactive || _stdoutIsTerminal),
             Interactive: _interactive);
+    }
+
+    private OutputContext WithWorkspacePath(OutputContext context, string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return context;
+        }
+
+        if (!_interactive)
+        {
+            return context with { WorkspacePath = path };
+        }
+
+        return context with
+        {
+            WorkspacePath = Path.GetFullPath(path) == Environment.CurrentDirectory ? string.Empty : path,
+            ShellWorkspacePath = path == _shellWorkspace() ? string.Empty : path,
+        };
     }
 
     /// <summary>The option that takes the REPL's <c>cd</c> workspace, or <c>null</c> if the command has none.</summary>

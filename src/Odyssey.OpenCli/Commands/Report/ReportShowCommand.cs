@@ -62,8 +62,8 @@ internal static class ReportShowCommand
             {
                 return invocation.Context.Fail(
                     CommandLabel, ExitCodes.InvalidUsage,
-                    $"name a package: {invocation.Context.Invocation("report show npm:aws-sdk")}, or -i <name>; "
-                    + $"'{invocation.Context.Invocation("report list")}' shows what is open.");
+                    $"name a package: {invocation.Context.Suggestion("report show npm:aws-sdk")}, or -i <name>; "
+                    + $"{invocation.Context.QuotedSuggestion("report list")} shows what is open.");
             }
 
             var handler = invocation.Services.GetRequiredService<ReportShowCommandHandler>();

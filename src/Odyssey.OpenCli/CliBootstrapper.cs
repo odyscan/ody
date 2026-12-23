@@ -49,9 +49,10 @@ internal static class CliBootstrapper
         bool verbose = false,
         bool interactive = false,
         bool stdoutIsTerminal = false,
-        bool noColor = false)
+        bool noColor = false,
+        Func<string?>? shellWorkspace = null)
     {
-        var host = new CommandHost(userLogDirectory, verbose, interactive, stdoutIsTerminal, noColor);
+        var host = new CommandHost(userLogDirectory, shellWorkspace ?? (() => null), verbose, interactive, stdoutIsTerminal, noColor);
 
         var rootCommand = new RootCommand(Description);
         host.AddGlobalOptions(rootCommand);

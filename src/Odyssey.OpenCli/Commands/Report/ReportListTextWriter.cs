@@ -29,7 +29,7 @@ internal static class ReportListTextWriter
 
         if (reports.Count == 0)
         {
-            console.WriteLine($"No reports found. Run '{context.Invocation("scan")}' to generate change reports.");
+            context.WriteCommandLine($"No reports found. Run {context.QuotedSuggestion("scan")} to generate change reports.");
             context.Out.Flush();
             return;
         }
@@ -45,7 +45,7 @@ internal static class ReportListTextWriter
         console.Write(table);
         console.WriteLine($"Total: {reports.Count} report(s)", context.StyleFor(Ink.Dim));
         var example = reports.Select(r => r.TypedPackage).FirstOrDefault(p => p is not null) ?? "<ecosystem:name>";
-        console.WriteLine($"Show one: {context.Invocation($"report show {example}")}", context.StyleFor(Ink.Dim));
+        context.WriteCommandLine($"Show one: {context.Suggestion($"report show {example}")}", Ink.Dim);
         context.Out.Flush();
     }
 
