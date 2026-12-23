@@ -125,8 +125,10 @@ ody report show <ecosystem:name> [-p <path>] [--full]
 ody report show -i <glob> [-p <path>] [-e <ecosystem>] [--full]
 ```
 
-`report list` shows the open reports, newest first. `--all` adds the reports hidden because their
-integration is frozen (see [the quickstart](quickstart.md#why-is-the-list-empty)).
+`report list` shows the open reports, the most severe first and then the newest. A report on the version you
+run now, such as an advisory on a transitive package, has no upgrade, so its To column shows `—`. `--all`
+adds the reports hidden because their integration is frozen (see
+[the quickstart](quickstart.md#why-is-the-list-empty)) and a Status column that marks them `suppressed`.
 
 `report show` prints a digest of the open reports for the matching integrations: the advisories, the
 maintainers' migration guide for each major the upgrade crosses, then the breaking changes, deprecations

@@ -78,6 +78,9 @@ internal sealed record OutputContext(
         return exitCode;
     }
 
+    /// <summary><paramref name="command"/> as the user types it here: bare in the shell, after <c>ody</c> elsewhere.</summary>
+    public string Invocation(string command) => Interactive ? command : $"{RootCommand} {command}";
+
     /// <summary>A Spectre console over <see cref="Out"/>; plain (no ANSI) unless <see cref="Color"/> is on.</summary>
     public IAnsiConsole CreateConsole()
     {

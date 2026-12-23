@@ -95,23 +95,44 @@ public sealed class ReportListCommandTests : IDisposable
     }
 
     [Test]
-    public async Task List_OrdersNewestFirst()
+    public async Task List_OrdersBySeverityThenNewestFirst()
     {
-        await ReportRows.SeedAsync(_repoRoot, "nuget", "Older", ("1.0.0", "1.1.0"), new()
-        {
-            GeneratedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
-        });
-        await ReportRows.SeedAsync(_repoRoot, "nuget", "Newer", ("1.0.0", "1.1.0"), new()
-        {
-            GeneratedAt = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc),
-        });
+        var january = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var february = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc);
+        await ReportRows.SeedAsync(_repoRoot, "nuget", "LowNewer", ("1.0.0", "1.0.1"), new() { GeneratedAt = february });
+        await ReportRows.SeedAsync(_repoRoot, "nuget", "HighOlder", ("1.0.0", "2.0.0"), new() { Severity = "High", GeneratedAt = january });
+        await ReportRows.SeedAsync(_repoRoot, "nuget", "HighNewer", ("1.0.0", "2.0.0"), new() { Severity = "High", GeneratedAt = february });
+        await ReportRows.SeedAsync(_repoRoot, "nuget", "Critical", ("1.0.0", "1.0.0"), new() { Severity = "Critical", GeneratedAt = january });
 
         var (_, stdout, _) = await OdyCli.InvokeAsync("report", "list", "--path", _repoRoot, "--json");
 
         using var document = JsonDocument.Parse(stdout);
         var packages = document.RootElement.GetProperty("reports").EnumerateArray()
             .Select(r => r.GetProperty("package").GetString() ?? string.Empty).ToList();
-        await Assert.That(packages).IsEquivalentTo(["Newer", "Older"], CollectionOrdering.Matching);
+        await Assert.That(packages).IsEquivalentTo(["Critical", "HighNewer", "HighOlder", "LowNewer"], CollectionOrdering.Matching)
+            .Because("what needs action first leads the list, whenever it was found");
+    }
+
+    [Test]
+    public async Task List_TextMode_HasNoStatusColumn()
+    {
+        await ReportRows.SeedAsync(_repoRoot, "npm", "left-pad", ("1.0.0", "1.3.0"));
+
+        var (_, stdout, _) = await OdyCli.InvokeAsync("report", "list", "--path", _repoRoot);
+
+        await Assert.That(stdout).DoesNotContain("Status").Because("without --all every row is active");
+    }
+
+    [Test]
+    public async Task List_AllInTextMode_MarksTheSuppressedRows()
+    {
+        await ReportRows.SeedAsync(_repoRoot, "nuget", "Active", ("1.0.0", "1.1.0"));
+        await ReportRows.SeedAsync(_repoRoot, "nuget", "Frozen", ("2.0.0", "2.1.0"), new() { Suppressed = true });
+
+        var (_, stdout, _) = await OdyCli.InvokeAsync("report", "list", "--path", _repoRoot, "--all");
+
+        await Assert.That(stdout).Contains("Status");
+        await Assert.That(stdout).Contains("suppressed");
     }
 
     [Test]

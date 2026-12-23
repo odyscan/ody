@@ -38,6 +38,10 @@ below, so add each change under Unreleased as it lands.
   `⠴ ody scan: [44/160] nuget Serilog · 1m12s`. Before, `scan` printed one line for each package there and
   showed no spinner. `ody scan` on a terminal shows the same spinner and time. Piped progress still has one
   line for each step.
+- `ody report list` is sorted by severity, then newest first, in text and in `--json`. In text, a report on
+  the version you run now shows `—` under To, where it repeated the version; Generated says how long ago,
+  such as `3h ago`; the Status column appears only with `--all`; and a last line names the command that
+  shows one report. `--json` keeps the timestamp and the status.
 - The shell's status bar is erased when you enter a line, so the scrollback holds your commands and their
   output, not one bar for each command. `cd <path>` prints nothing, because the bar shows the new workspace.
 
