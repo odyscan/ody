@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.Abstractions.Discovery;
 using Odyssey.Abstractions.Reporting;
 using Odyssey.Abstractions.Scanner;
+using Odyssey.NuGet.Scanner.Tests.Fakes;
 
 namespace Odyssey.NuGet.Scanner.Tests;
 
@@ -50,7 +51,11 @@ public sealed class NuGetScannerServiceCollectionExtensionsTests
     [Test]
     public async Task AddNuGetScanner_RegistersTheMetadataEnricherUnderTheNuGetKey()
     {
-        using var provider = new ServiceCollection().AddLogging().AddNuGetScanner().BuildServiceProvider();
+        using var provider = new ServiceCollection()
+            .AddLogging()
+            .AddSingleton<ILinkedNotesReader>(new FakeLinkedNotesReader())
+            .AddNuGetScanner()
+            .BuildServiceProvider();
 
         var enricher = provider.GetRequiredKeyedService<IVersionEnricher>(ScanSourceType.NuGet);
 

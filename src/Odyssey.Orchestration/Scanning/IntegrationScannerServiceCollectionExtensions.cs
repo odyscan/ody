@@ -51,6 +51,7 @@ public static class IntegrationScannerServiceCollectionExtensions
             services.AddNpmScanner();
             services.AddKeyedSingleton<IVersionEnricher, GitHubChangelogEnricher>(ScanSourceType.Changelog);
             services.AddSingleton<ReleasePageReader>();
+            services.AddSingleton<ILinkedNotesReader, LinkedNotesReader>();
             services.AddKeyedSingleton<IVersionEnricher, GitHubReleasesEnricher>(ScanSourceType.GitHubReleases);
             services.AddKeyedSingleton<IPackageChangelogLocator, NpmPackageChangelogLocator>(ScanSourceType.Npm);
 

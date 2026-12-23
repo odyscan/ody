@@ -134,10 +134,14 @@ internal sealed partial class ReleasePage
     [GeneratedRegex(@"^(?<major>\d{1,9})\.(?<minor>\d{1,9})", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex MajorMinorRegex();
 
-    /// <summary>A version in a title or an address: <c>5.8</c>, <c>typescript-5-8</c>, or a lone <c>7</c>.</summary>
+    /// <summary>
+    /// A version in a title or an address: <c>5.8</c>, <c>typescript-5-8</c>, or a lone <c>7</c>. The word that makes it a
+    /// prerelease, as in <c>5.8 Beta</c>, is only looked at, not part of the match.
+    /// </summary>
     [GeneratedRegex(
-        @"(?<![\d.])(?<major>\d{1,9})(?:[.-](?<minor>\d{1,9}))?(?:[.-]\d+)*",
-        RegexOptions.None,
+        @"(?<![\d.])(?<major>\d{1,9})(?:[.-](?<minor>\d{1,9}))?(?:[.-]\d+)*"
+        + @"(?:(?=(?<prerelease>[ .-]?\(?(?:alpha|beta|canary|nightly|pre|preview|rc|release candidate)(?![a-z])))|)",
+        RegexOptions.IgnoreCase,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex NumbersRegex();
 }

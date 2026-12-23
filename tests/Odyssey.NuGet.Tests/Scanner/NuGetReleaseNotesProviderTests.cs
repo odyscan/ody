@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using Microsoft.Extensions.Logging;
+using Odyssey.Abstractions.Scanner;
 using Odyssey.Abstractions.Security;
 using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.NuGet.Scanner.Tests.Fakes;
@@ -28,13 +29,15 @@ public sealed partial class NuGetReleaseNotesProviderTests
     private static NuGetReleaseNotesProvider CreateProvider(
         FakeCatalogHttpHandler handler,
         out SingleClientHttpClientFactory factory,
-        CapturingLogger<NuGetReleaseNotesProvider>? logger = null)
+        CapturingLogger<NuGetReleaseNotesProvider>? logger = null,
+        ILinkedNotesReader? linkedNotes = null)
     {
         factory = new SingleClientHttpClientFactory(new HttpClient(handler));
         var serviceIndex = new FakeServiceIndex(registrationsBaseUrl: RegistrationsBaseUrl);
         return new NuGetReleaseNotesProvider(
             factory,
             serviceIndex,
+            linkedNotes ?? new FakeLinkedNotesReader(),
             logger ?? new CapturingLogger<NuGetReleaseNotesProvider>());
     }
 

@@ -26,6 +26,8 @@ below, so add each change under Unreleased as it lands.
   the linked page. A page that lists many versions, such as Cypress's or NUnit's, gives only the section of the
   version. When several releases link to one article, the first of them gets it. The page is read over HTTPS from
   public hosts only, with no credential.
+- NuGet release notes that only point to a web page, such as xunit's, MySqlConnector's and NUnit's, now give what that
+  page says about the version. A page about one release counts only for the version it names.
 - "Notable Behavioral Changes" and headings that end in "breaking changes" are read as breaking changes. When such a
   section has subheadings and no list, each subheading is listed.
 - `ody handoff` lists the migration guides of the open reports before its entries, each guide once with the
