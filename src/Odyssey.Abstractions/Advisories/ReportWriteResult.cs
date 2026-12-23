@@ -38,7 +38,13 @@ public sealed record ReportWriteResult
     /// </summary>
     public int Vulnerable { get; }
 
+    /// <summary>Reports users act on that say something new because this run read what an earlier one could not.</summary>
+    public int Updated { get; private init; }
+
     public static readonly ReportWriteResult None = new(0, 0, 0, 0);
+
+    /// <summary>One open report updated in place, so not counted as written.</summary>
+    public static readonly ReportWriteResult UpdatedOnly = new(0, 0, 0, 0) { Updated = 1 };
 
     /// <summary>Adds two results. Kept on the record, the one place sure to change when a counter is added.</summary>
     public static ReportWriteResult operator +(ReportWriteResult a, ReportWriteResult b) =>
@@ -46,14 +52,20 @@ public sealed record ReportWriteResult
             a.Suppressed + b.Suppressed,
             a.Overrides + b.Overrides,
             a.NotChecked + b.NotChecked,
-            a.Vulnerable + b.Vulnerable);
+            a.Vulnerable + b.Vulnerable)
+        {
+            Updated = a.Updated + b.Updated,
+        };
 
     /// <summary>
     /// The same result less <paramref name="dropped"/> writes that lost a duplicate race. Clamped, not
     /// checked, because the caller has already saved; it logs the gap.
     /// </summary>
     public ReportWriteResult MinusDroppedWrites(int dropped) =>
-        new(Written - Math.Clamp(dropped, 0, Written), Suppressed, Overrides, NotChecked, Vulnerable);
+        new(Written - Math.Clamp(dropped, 0, Written), Suppressed, Overrides, NotChecked, Vulnerable)
+        {
+            Updated = Updated,
+        };
 
     /// <summary>One report written with no freeze involved. An unavailable check is still counted beside it.</summary>
     internal static ReportWriteResult SurfacedUpdate(bool notVulnChecked) => new(1, 0, 0, notVulnChecked ? 1 : 0);

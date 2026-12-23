@@ -137,6 +137,12 @@ internal static class ScanTextWriter
             Note(context, console, $"Release notes improved for {notesUpgraded} stored version(s)");
         }
 
+        var reportsUpdated = outcome.Results.Sum(r => r.ReportsUpdated);
+        if (reportsUpdated > 0)
+        {
+            Line(console, $"Reports updated with newly read release notes or guides: {reportsUpdated}");
+        }
+
         context.Out.Flush();
     }
 

@@ -6,6 +6,7 @@ using Odyssey.OpenCli.Store;
 using Odyssey.Orchestration.Scanning;
 using Odyssey.Orchestration.Scanning.Models;
 using Odyssey.Reporting.Generators;
+using Odyssey.Reporting.Models;
 
 namespace Odyssey.OpenCli.Reporting;
 
@@ -35,12 +36,8 @@ internal sealed class UpdateReportWriter(
             return ReportWriteResult.None;
         }
 
-        var plan = UpdateReportPlan.For(inputs, context.LatestKnownVersion, newDeltas);
+        var plan = await PlanAsync(inputs, context, newDeltas, ct).ConfigureAwait(false);
         activity?.SetTag("freeze.disposition", plan.Update.Disposition.ToString());
-        var guides = await migrationGuides
-            .ForAsync(inputs.Entry, plan.FromVersion, plan.Deltas, online: context.CheckAdvisories, ct)
-            .ConfigureAwait(false);
-        plan = plan with { MigrationGuides = guides };
 
         var (row, verdict, baselineRow) = await BuildRowsAsync(plan, context, ct).ConfigureAwait(false);
 
@@ -53,6 +50,59 @@ internal sealed class UpdateReportWriter(
         }
 
         return plan.Update.Result(created) + baselineResult;
+    }
+
+    /// <summary>
+    /// Updates <paramref name="open"/> in place when this scan, which found <paramref name="deltas"/>, can say more than
+    /// the scan that wrote it. Its advisories and freeze stay: the current-version write that follows grades them.
+    /// </summary>
+    public async Task<ReportWriteResult> RefreshAsync(
+        ReportWriteContext context, ChangeReportRecord open, IReadOnlyList<VersionDelta> deltas, CancellationToken ct)
+    {
+        if (!ReportRefresh.MayImprove(open.Content, UpdateReportPlan.Listed(deltas))
+            || await FreshContentAsync(context, open, deltas, ct).ConfigureAwait(false) is not { } fresh)
+        {
+            return ReportWriteResult.None;
+        }
+
+        var refresh = new ReportRefresh(open.Content, fresh);
+        if (!refresh.Improves)
+        {
+            return ReportWriteResult.None;
+        }
+
+        await reports
+            .UpsertAsync(open with { GeneratedAt = DateTime.UtcNow, Content = fresh }, [], ct)
+            .ConfigureAwait(false);
+        LogUpdated(open, refresh.SaysSomethingNew);
+        return refresh.SaysSomethingNew && !open.IsSuppressed ? ReportWriteResult.UpdatedOnly : ReportWriteResult.None;
+    }
+
+    /// <summary>What this scan would say in <paramref name="open"/>, or null when the integration is gone.</summary>
+    private async Task<ChangeReportContent?> FreshContentAsync(
+        ReportWriteContext context, ChangeReportRecord open, IReadOnlyList<VersionDelta> deltas, CancellationToken ct)
+    {
+        var inputs = await reader
+            .ReadAsync(context.IntegrationId, context.LatestKnownVersion, context.CheckAdvisories, ct)
+            .ConfigureAwait(false);
+        if (inputs is null)
+        {
+            return null;
+        }
+
+        var plan = await PlanAsync(inputs, context, deltas, ct).ConfigureAwait(false);
+        var body = await GenerateAsync(plan, context, ct).ConfigureAwait(false);
+        return plan.Content(body.Generated, open.Content.SecurityAdvisories, body.HasUnreadNotes);
+    }
+
+    private async Task<UpdateReportPlan> PlanAsync(
+        ReportInputs inputs, ReportWriteContext context, IReadOnlyList<VersionDelta> deltas, CancellationToken ct)
+    {
+        var plan = UpdateReportPlan.For(inputs, context.LatestKnownVersion, deltas);
+        var guides = await migrationGuides
+            .ForAsync(inputs.Entry, plan.FromVersion, plan.Deltas, online: context.CheckAdvisories, ct)
+            .ConfigureAwait(false);
+        return plan with { MigrationGuides = guides };
     }
 
     /// <summary>Writes the update and baseline rows, and retires every other open row.</summary>
@@ -73,6 +123,18 @@ internal sealed class UpdateReportWriter(
     private async Task<(ChangeReportRecord Row, CurrentVersionVerdict Verdict, ChangeReportRecord? BaselineRow)> BuildRowsAsync(
         UpdateReportPlan plan, ReportWriteContext context, CancellationToken ct)
     {
+        var body = await GenerateAsync(plan, context, ct).ConfigureAwait(false);
+
+        var verdict = plan.GradeBaseline(context.ConcludedStanding(plan.FromVersion), body.BaselineDeprecation);
+        return (plan.Row(body.Generated, body.HasUnreadNotes), verdict, plan.BaselineRow(verdict));
+    }
+
+    /// <summary>The report body, whether notes or guides went unread, and the baseline's deprecation note or empty.</summary>
+    private sealed record ReportBody(ChangeReportResult Generated, bool HasUnreadNotes, string BaselineDeprecation);
+
+    private async Task<ReportBody> GenerateAsync(
+        UpdateReportPlan plan, ReportWriteContext context, CancellationToken ct)
+    {
         var (baselineMetadata, baselineDeprecation) = await reader
             .ReadVersionAsync(plan.Inputs.Entry, plan.FromVersion, canBeStored: plan.HasBaseline, ct)
             .ConfigureAwait(false);
@@ -81,8 +143,11 @@ internal sealed class UpdateReportWriter(
             .ConfigureAwait(false);
         var generated = await reportGenerator.GenerateAsync(request, ct).ConfigureAwait(false);
 
-        var verdict = plan.GradeBaseline(context.ConcludedStanding(plan.FromVersion), baselineDeprecation);
-        return (plan.Row(generated), verdict, plan.BaselineRow(verdict));
+        var hasUnreadNotes = !context.CheckAdvisories
+            || request.HasUnreadPrereleaseNotes
+            || plan.MigrationGuides.CouldNotLook
+            || plan.Deltas.Any(d => d.HasUnansweredSource);
+        return new ReportBody(generated, hasUnreadNotes, baselineDeprecation);
     }
 
     private ReportWriteResult CountBaseline(UpdateReportPlan plan, CurrentVersionVerdict verdict, ChangeReportRecord baselineRow)
@@ -100,6 +165,16 @@ internal sealed class UpdateReportWriter(
 
         return verdict.Result(created, suppressionStands: true);
     }
+
+    private void LogUpdated(ChangeReportRecord open, bool saysSomethingNew) =>
+        logger.Log(
+            saysSomethingNew ? LogLevel.Information : LogLevel.Debug,
+            "Updated change report for {Ecosystem}/{Name} {From}→{To} ({Change}).",
+            open.Ecosystem,
+            open.Identifier,
+            open.FromVersion,
+            open.ToVersion,
+            saysSomethingNew ? "newly read notes or guides" : "nothing new to read");
 
     private void LogWritten(UpdateReportPlan plan, Activity? activity)
     {

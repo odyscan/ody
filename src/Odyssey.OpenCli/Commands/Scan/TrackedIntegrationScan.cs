@@ -208,6 +208,7 @@ internal sealed class TrackedIntegrationScan(
             VersionsWithoutNotes = progress.VersionsWithoutNotes,
             NotesRecovered = progress.NotesRecovered,
             NotesUpgraded = progress.NotesUpgraded,
+            ReportsUpdated = result.Updated,
         };
 
     /// <summary>Logs the failure, writes it to <paramref name="context"/>, and returns the failed result.</summary>

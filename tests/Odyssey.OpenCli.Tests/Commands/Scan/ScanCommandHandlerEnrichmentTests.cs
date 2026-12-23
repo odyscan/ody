@@ -2,6 +2,7 @@ using Odyssey.Abstractions.Discovery;
 using Odyssey.Abstractions.Scanner;
 using Odyssey.OpenCli.Output;
 using Odyssey.OpenCli.Store;
+using Odyssey.Reporting.Models;
 using Odyssey.Tests.Common;
 using Odyssey.Tests.Common.Orchestration;
 using ScannerSource = Odyssey.Abstractions.Scanner.DiscoveredEnrichmentSource;
@@ -113,6 +114,31 @@ public sealed class ScanCommandHandlerEnrichmentTests : IDisposable
         var refreshed = (await _localStore.ListIntegrationsAsync(CancellationToken.None)).Single(i => i.Identifier == "Polly");
         await Assert.That(refreshed.EnrichmentSourcesDiscoveredAt).IsNull();
         await Assert.That(_scanner.Calls.Single().Sources[0].Url).IsEqualTo("https://feed.test/v3/index.json");
+    }
+
+    [Test]
+    public async Task Run_NotesReadAfterAnOfflineScan_UpdatesTheReportAndSaysSo()
+    {
+        await _localStore.InitializeAsync(CancellationToken.None);
+        var entry = await SeedAsync("npm", "ua-parser-js", "1.0.42");
+        var release = NewDelta("2.0.0", new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc));
+        _scanner.WithVersions(entry.Id, release with { Enrichments = [] });
+        await InvokeAsync(OutputFormat.Text, noEnrichment: true);
+
+        _scanner.WithVersions(entry.Id, release with
+        {
+            Enrichments =
+            [
+                new VersionEnrichment(
+                    ScanSourceType.GitHubReleases, "### Removed\n- The old parser", Kind: EnrichmentKind.PublishedRelease),
+            ],
+        });
+        var (_, stdout, _) = await InvokeAsync(OutputFormat.Text);
+
+        var report = (await _fixture.ReportsAsync()).Single().Content.Report;
+        await Assert.That(report.Severity).IsEqualTo(Severity.Critical);
+        await Assert.That(report.Metadata.BreakingChanges).Count().IsEqualTo(1);
+        await Assert.That(stdout).Contains("Reports updated with newly read release notes or guides: 1");
     }
 
     [Test]

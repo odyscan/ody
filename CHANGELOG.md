@@ -64,6 +64,10 @@ below, so add each change under Unreleased as it lands.
 - Breaking changes are no longer missed when a version's best source, such as a one-line GitHub release, lists
   none: they are then taken from the next source that has some, such as its changelog. `express` 4 to 5 is now
   Critical and lists its breaking changes.
+- A report is updated when a later scan can read release notes or migration guides that an earlier one could not, such
+  as after `--no-enrichment` or a rate limit, or when the maintainers publish notes late. Before, it kept missing
+  their breaking changes until a new version came out. A scan that reads less than the last one leaves the report as
+  it is. `scan` prints how many reports it updated, and `scan --json` has the count as `summary.reportsUpdated`.
 - Entries under a "Major Changes" heading, which changesets changelogs use, count as breaking changes.
 - A major bump whose notes show no breaking change stays High when the report has a migration guide that names a
   major it crosses, such as `vue` 2 to 3 and `tailwindcss` 3 to 4. It was Medium. A guide that names no major does

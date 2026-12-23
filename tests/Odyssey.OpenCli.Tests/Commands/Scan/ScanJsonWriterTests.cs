@@ -97,7 +97,8 @@ public sealed class ScanJsonWriterTests
             "failed": 1,
             "credentialDenied": 0,
             "notesRecovered": 2,
-            "notesUpgraded": 0
+            "notesUpgraded": 0,
+            "reportsUpdated": 0
           }
         }
         """;
