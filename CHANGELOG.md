@@ -13,7 +13,10 @@ below, so add each change under Unreleased as it lands.
   major, such as `docs/upgrading/version-16.md` or `13.0-Upgrade-Guide.md`. When none names a crossed major,
   a root `MIGRATION.md` or `UPGRADING.md` is shown. `report show --json` carries them as
   `digest.migrationGuides`. With a GitHub token, the repository's root and its `docs` folder are listed;
-  without one, only the root names are tried. Packages that share a repository share one lookup.
+  without one, only the root names are tried. Packages that share a repository share one lookup, and a guide whose
+  path names another of them is left out: `@tanstack/vue-query` shows the Vue guide, and
+  `@tanstack/react-query` the React one. For this, the repository's `packages` folder is listed too, when a
+  guide's path could name a package.
 - Angular, ASP.NET Core, EF Core, .NET, Next.js, Vite, Storybook, ESLint, Prisma, NServiceBus and about 20 more
   packages show the guides on their docs sites, such as Angular's update guide. These come from a built-in list,
   so they need no token and no request; a major that is not on the list is looked up elsewhere. Anyone can add a

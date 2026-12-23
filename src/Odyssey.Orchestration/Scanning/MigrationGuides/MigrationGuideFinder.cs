@@ -12,7 +12,8 @@ namespace Odyssey.Orchestration.Scanning.MigrationGuides;
 
 /// <summary>
 /// Finds a repository's migration guides. With a GitHub token on a developer's own scan, the root and its <c>docs</c>
-/// folder are listed, two requests at most; otherwise only the root names are tried, which costs no API quota.
+/// folder are listed, and <c>packages</c> when a guide's path could name a package: three requests at most. Otherwise
+/// only the root names are tried, which costs no API quota.
 /// </summary>
 public sealed class MigrationGuideFinder(
     IHttpClientFactory httpClientFactory,
@@ -23,24 +24,14 @@ public sealed class MigrationGuideFinder(
     private static readonly string[] RootNames = ["MIGRATION.md", "UPGRADING.md", "UPGRADE.md", "BREAKING_CHANGES.md"];
 
     /// <summary>The guides found, or null when GitHub gave no answer, so the next scan looks again.</summary>
-    public async Task<IReadOnlyList<MigrationGuide>?> FindAsync(GitHubRepo repository, CancellationToken cancellationToken)
+    public async Task<MigrationGuideListing?> FindAsync(GitHubRepo repository, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(repository);
         var client = httpClientFactory.CreateClient(EnrichmentSourceProber.HttpClientName);
         try
         {
-            var paths = await ListTreeAsync(client, repository, cancellationToken).ConfigureAwait(false)
+            return await ListTreeAsync(client, repository, cancellationToken).ConfigureAwait(false)
                 ?? await GuessRootNamesAsync(client, repository, cancellationToken).ConfigureAwait(false);
-            if (paths is null)
-            {
-                return null;
-            }
-
-            return
-            [
-                .. MigrationGuidePaths.Pick(paths)
-                    .Select(guide => new MigrationGuide(guide.Major, repository.BlobUrl($"HEAD/{Escaped(guide.Path)}"))),
-            ];
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException
                                    || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
@@ -50,13 +41,19 @@ public sealed class MigrationGuideFinder(
         }
     }
 
+    private static MigrationGuideListing ListingOf(
+        GitHubRepo repository, IEnumerable<(int? Major, string Path)> guides, IReadOnlyList<string> packageFolders) =>
+        new(
+            [.. guides.Select(g => new MigrationGuide(g.Major, repository.BlobUrl($"HEAD/{Escaped(g.Path)}")))],
+            packageFolders);
+
     private static string Escaped(string path) => string.Join('/', path.Split('/').Select(Uri.EscapeDataString));
 
     /// <summary>
-    /// The root's files and every file under its <c>docs</c> folder, or null to guess the root names instead. Not the
-    /// whole tree: a large monorepo's runs to megabytes, and guides sit at the root or under <c>docs</c>.
+    /// The guides at the root and anywhere under its <c>docs</c> folder, or null to guess the root names instead. Not
+    /// the whole tree: a large monorepo's runs to megabytes, and guides sit at the root or under <c>docs</c>.
     /// </summary>
-    private async Task<IReadOnlyList<string>?> ListTreeAsync(
+    private async Task<MigrationGuideListing?> ListTreeAsync(
         HttpClient client, GitHubRepo repository, CancellationToken cancellationToken)
     {
         if (gitHubToken is null || tenancy != Tenancy.SingleTenant)
@@ -72,14 +69,38 @@ public sealed class MigrationGuideFinder(
         }
 
         var root = await EntriesAsync(client, credential, $"{trees}/HEAD", cancellationToken).ConfigureAwait(false);
-        if (root?.FirstOrDefault(e => e.Type == "tree" && e.Path.Equals("docs", StringComparison.OrdinalIgnoreCase)) is not { } docs)
+        if (root is null)
         {
-            return root is null ? null : Files(root, prefix: string.Empty);
+            return null;
         }
 
-        var underDocs = await EntriesAsync(client, credential, $"{trees}/{docs.Sha}?recursive=1", cancellationToken).ConfigureAwait(false);
-        return underDocs is null ? null : [.. Files(root, prefix: string.Empty), .. Files(underDocs, prefix: docs.Path + "/")];
+        IReadOnlyList<TreeEntry>? underDocs = [];
+        var docs = FolderIn(root, "docs");
+        if (docs is not null)
+        {
+            underDocs = await EntriesAsync(client, credential, $"{trees}/{docs.Sha}?recursive=1", cancellationToken).ConfigureAwait(false);
+        }
+
+        if (underDocs is null)
+        {
+            return null;
+        }
+
+        var guides = MigrationGuidePaths.Candidates(
+            [.. Files(root, prefix: string.Empty), .. Files(underDocs, prefix: docs?.Path + "/")]);
+        if (!guides.Any(g => MigrationGuideListing.CouldNameAPackage(g.Path)) || FolderIn(root, "packages") is not { } packages)
+        {
+            return ListingOf(repository, guides, packageFolders: []);
+        }
+
+        var underPackages = await EntriesAsync(client, credential, $"{trees}/{packages.Sha}", cancellationToken).ConfigureAwait(false);
+        return underPackages is null
+            ? throw new HttpRequestException($"The packages of {repository.FullName} could not be listed")
+            : ListingOf(repository, guides, [.. underPackages.Where(e => e.Type == "tree").Select(e => e.Path)]);
     }
+
+    private static TreeEntry? FolderIn(IEnumerable<TreeEntry> entries, string name) =>
+        entries.FirstOrDefault(e => e.Type == "tree" && e.Path.Equals(name, StringComparison.OrdinalIgnoreCase));
 
     private static string[] Files(IEnumerable<TreeEntry> entries, string prefix) =>
         [.. entries.Where(e => e.Type == "blob").Select(e => prefix + e.Path)];
@@ -120,8 +141,8 @@ public sealed class MigrationGuideFinder(
                 : null;
     }
 
-    /// <summary>The root names that exist, or null when a guess was rate-limited or failed, so none is taken as absent.</summary>
-    private async Task<IReadOnlyList<string>?> GuessRootNamesAsync(
+    /// <summary>The root guides that exist, or null when a guess was rate-limited or failed, so none is taken as absent.</summary>
+    private async Task<MigrationGuideListing?> GuessRootNamesAsync(
         HttpClient client, GitHubRepo repository, CancellationToken cancellationToken)
     {
         var answers = await Task.WhenAll(RootNames.Select(async name =>
@@ -137,6 +158,7 @@ public sealed class MigrationGuideFinder(
             return null;
         }
 
-        return [.. answers.Where(a => a.Status is >= 200 and < 300).Select(a => a.Name)];
+        var found = answers.Where(a => a.Status is >= 200 and < 300).Select(a => a.Name);
+        return ListingOf(repository, MigrationGuidePaths.Candidates(found), packageFolders: []);
     }
 }

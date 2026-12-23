@@ -8,6 +8,7 @@ using Odyssey.Npm.Scanner;
 using Odyssey.OpenCli.Reporting;
 using Odyssey.OpenCli.Store;
 using Odyssey.Orchestration.Scanning;
+using Odyssey.Orchestration.Scanning.MigrationGuides;
 using Odyssey.Orchestration.Scanning.Models;
 using Odyssey.Reporting.Digest;
 using Odyssey.Reporting.Generators;
@@ -73,7 +74,7 @@ public sealed class LocalReportWriterTests : IDisposable
         if (guide is not null)
         {
             await new MigrationGuideStore(_fixture.Connection).SaveAsync(
-                new GitHubRepo("AutoMapper", "AutoMapper"), [guide], DateTime.UtcNow, CancellationToken.None);
+                new GitHubRepo("AutoMapper", "AutoMapper"), new MigrationGuideListing([guide], []), DateTime.UtcNow, CancellationToken.None);
         }
 
         var delta = new VersionDelta(

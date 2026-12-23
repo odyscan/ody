@@ -11,7 +11,7 @@ namespace Odyssey.OpenCli.Reporting;
 /// <summary>
 /// The migration guides for an update that crosses a major: one per major crossed, or, when none names one, the
 /// guide that names no major. A known guide wins, then one the major's release notes link to. The rest come from the
-/// repository of the package's GitHub Releases source, listed once for all its packages.
+/// repository of the package's GitHub Releases source, listed once for all its packages, each of which picks its own.
 /// </summary>
 internal sealed class MigrationGuideLookup(
     ILocalStore localStore, MigrationGuideStore store, MigrationGuideFinder finder, TimeProvider time)
@@ -50,7 +50,7 @@ internal sealed class MigrationGuideLookup(
         var missing = Missing(crossed, guides);
         if (missing.Count > 0 && repository is not null)
         {
-            var listed = await ListedAsync(repository, missing, online, cancellationToken).ConfigureAwait(false);
+            var listed = await ListedAsync(repository, entry.Identifier, missing, online, cancellationToken).ConfigureAwait(false);
             couldNotLook = listed.CouldNotLook;
             guides.AddRange(listed.Guides.Where(g => g.Major is not { } major || missing.Contains(major)));
         }
@@ -61,18 +61,19 @@ internal sealed class MigrationGuideLookup(
     private static List<int> Missing(IReadOnlyList<int> majors, IReadOnlyList<MigrationGuide> guides) =>
         [.. majors.Where(major => guides.All(g => g.Major != major))];
 
-    /// <summary>The guides in the repository, listed again when the kept ones miss a major.</summary>
+    /// <summary>The guides in the repository for <paramref name="package"/>, listed again when the kept ones miss a major.</summary>
     private async Task<MigrationGuideAnswer> ListedAsync(
-        GitHubRepo repository, IReadOnlyList<int> majors, bool online, CancellationToken cancellationToken)
+        GitHubRepo repository, string package, IReadOnlyList<int> majors, bool online, CancellationToken cancellationToken)
     {
         var kept = await store.GetAsync(repository, cancellationToken).ConfigureAwait(false);
+        var keptGuides = kept?.Listing.For(package) ?? [];
         var now = time.GetUtcNow().UtcDateTime;
-        if (kept is { } listing && (Missing(majors, listing.Guides).Count == 0 || now - listing.ListedAt < ListAgainAfter))
+        if (kept is { ListedAt: var listedAt } && (Missing(majors, keptGuides).Count == 0 || now - listedAt < ListAgainAfter))
         {
-            return new MigrationGuideAnswer(listing.Guides, CouldNotLook: false);
+            return new MigrationGuideAnswer(keptGuides, CouldNotLook: false);
         }
 
-        var unanswered = new MigrationGuideAnswer(kept?.Guides ?? [], CouldNotLook: true);
+        var unanswered = new MigrationGuideAnswer(keptGuides, CouldNotLook: true);
         if (!online || (_failedAt.TryGetValue(repository.FullName, out var failedAt) && now - failedAt < RetryFailedAfter))
         {
             return unanswered;
@@ -86,7 +87,7 @@ internal sealed class MigrationGuideLookup(
         }
 
         await store.SaveAsync(repository, found, now, cancellationToken).ConfigureAwait(false);
-        return new MigrationGuideAnswer(found, CouldNotLook: false);
+        return new MigrationGuideAnswer(found.For(package), CouldNotLook: false);
     }
 
     private async Task<GitHubRepo?> RepositoryOfAsync(InventoryEntry entry, CancellationToken cancellationToken) =>
