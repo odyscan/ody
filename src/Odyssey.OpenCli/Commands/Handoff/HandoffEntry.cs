@@ -2,6 +2,7 @@ using System.Text;
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Advisories;
 using Odyssey.ConsoleUi.Output;
+using Odyssey.OpenCli.Output;
 using Odyssey.OpenCli.Reporting;
 using Odyssey.OpenCli.Store;
 using Odyssey.Reporting.Digest;
@@ -16,18 +17,22 @@ internal sealed class HandoffEntry
     private const int VersionsShown = 5;
 
     private readonly ReportDigest _digest;
+    private readonly Func<string, string?> _command;
 
-    public HandoffEntry(ChangeReportRecord report)
+    /// <param name="report">The report the entry is about.</param>
+    /// <param name="command">Turns an ody command into the line an agent runs, or null when the workspace's path is not safe to paste.</param>
+    public HandoffEntry(ChangeReportRecord report, Func<string, string?> command)
     {
         ArgumentNullException.ThrowIfNull(report);
         Report = report;
         _digest = report.Digest();
+        _command = command;
     }
 
     public ChangeReportRecord Report { get; }
 
-    /// <summary>The command that shows the digest, or null when the package's name is not safe to type.</summary>
-    public string? ShowCommand => Report.TypedPackage is { } package ? $"ody report show {package}" : null;
+    /// <summary>The command that shows the digest, or null when the package's name or the workspace's path is not safe to type.</summary>
+    public string? ShowCommand => Report.TypedPackage is { } package ? _command($"report show {package}") : null;
 
     public int BreakingChanges => _digest.BreakingChanges.Count + _digest.MoreBreakingChanges;
 
@@ -67,7 +72,7 @@ internal sealed class HandoffEntry
 
         sb.AppendLine();
         sb.AppendLine(Why());
-        sb.Append("→ ").AppendLine(ShowCommand?.ToMarkdownCodeSpan() ?? $"no command: {ChangeReportRecord.UnsafeToType}");
+        sb.Append("→ ").AppendLine(ShowCommand?.ToMarkdownCodeSpan() ?? $"no command: {(Report.TypedPackage is null ? ChangeReportRecord.UnsafeToType : OutputContext.UnsafePath)}");
         return sb.ToString();
     }
 

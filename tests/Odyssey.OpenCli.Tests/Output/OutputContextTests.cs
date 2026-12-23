@@ -45,6 +45,29 @@ public sealed class OutputContextTests
     }
 
     [Test]
+    [Arguments("", "ody scan")]
+    [Arguments("../other", "ody scan --path ../other")]
+    [Arguments("/home/me/my repo", "ody scan --path \"/home/me/my repo\"")]
+    public async Task WorkspaceCommand_QuotesThePathWhenItNeedsIt(string path, string expected)
+    {
+        var context = OutputContext.Text(TextWriter.Null) with { WorkspacePath = path };
+
+        await Assert.That(context.WorkspaceCommand("scan")).IsEqualTo(expected);
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task WriteCommandLine_ControlCharacters_AreRemoved(bool color)
+    {
+        var stdout = new StringWriter();
+
+        (OutputContext.Text(stdout) with { Color = color }).WriteCommandLine("Show one: a\u001b[2Kb", Ink.Dim);
+
+        await Assert.That(stdout.ToString()).Contains("Show one: a[2Kb");
+    }
+
+    [Test]
     public async Task StyleFor_ColorOff_IsPlain()
     {
         var style = OutputContext.Text(TextWriter.Null).StyleFor(Ink.Dim);

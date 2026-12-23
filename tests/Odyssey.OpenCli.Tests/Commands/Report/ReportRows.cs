@@ -45,7 +45,7 @@ internal static class ReportRows
                 new ChangeReportResult(
                     row.Summary,
                     Enum.Parse<Severity>(row.Severity),
-                    new ChangeReportMetadata(["removed legacy API"], [], [], [])),
+                    new ChangeReportMetadata(["removed legacy API"], [], row.NewFeatures, [])),
                 [],
                 row.Transitive ? ["package-lock.json"] : ["src/App.csproj"],
                 row.Advisories ?? [])
@@ -68,6 +68,8 @@ internal static class ReportRows
         public DateTime? GeneratedAt { get; init; }
 
         public string Summary { get; init; } = "Summary.";
+
+        public string[] NewFeatures { get; init; } = [];
 
         public IReadOnlyList<SecurityAdvisory>? Advisories { get; init; }
 

@@ -85,7 +85,7 @@ public sealed class CommandHostTests : IDisposable
     {
         CommandInvocation? seen = null;
 
-        await InvokeAsync(new CommandHost(TestLogFolder.Path, interactive: true), workspace: false, invocation => seen = invocation, "group", "run");
+        await InvokeAsync(new CommandHost(TestLogFolder.Path, () => null, interactive: true), workspace: false, invocation => seen = invocation, "group", "run");
 
         await Assert.That(seen!.Context.Color).IsTrue();
         await Assert.That(seen.Context.Interactive).IsTrue();
@@ -96,7 +96,7 @@ public sealed class CommandHostTests : IDisposable
     {
         CommandInvocation? seen = null;
 
-        await InvokeAsync(new CommandHost(TestLogFolder.Path, stdoutIsTerminal: true), workspace: false, invocation => seen = invocation, "group", "run");
+        await InvokeAsync(new CommandHost(TestLogFolder.Path, () => null, stdoutIsTerminal: true), workspace: false, invocation => seen = invocation, "group", "run");
 
         await Assert.That(seen!.Context.Color).IsTrue();
         await Assert.That(seen.Context.Interactive).IsFalse();
@@ -109,7 +109,7 @@ public sealed class CommandHostTests : IDisposable
     {
         CommandInvocation? seen = null;
 
-        await InvokeAsync(new CommandHost(TestLogFolder.Path, interactive: true), workspace: false, invocation => seen = invocation, "group", "run", flag);
+        await InvokeAsync(new CommandHost(TestLogFolder.Path, () => null, interactive: true), workspace: false, invocation => seen = invocation, "group", "run", flag);
 
         await Assert.That(seen!.Context.Color).IsFalse();
     }
@@ -118,7 +118,7 @@ public sealed class CommandHostTests : IDisposable
     public async Task SetInvocation_HostWithNoColor_WritesNoColourOnATerminal()
     {
         CommandInvocation? seen = null;
-        var host = new CommandHost(TestLogFolder.Path, interactive: true, stdoutIsTerminal: true, noColor: true);
+        var host = new CommandHost(TestLogFolder.Path, () => null, interactive: true, stdoutIsTerminal: true, noColor: true);
 
         await InvokeAsync(host, workspace: false, invocation => seen = invocation, "group", "run");
 
@@ -131,7 +131,7 @@ public sealed class CommandHostTests : IDisposable
     [Arguments(new[] { "--no-color" }, false)]
     public async Task SetInvocation_StatusLineStderr_IsColoredUnlessTurnedOff(string[] flags, bool expected)
     {
-        var host = new CommandHost(TestLogFolder.Path);
+        var host = new CommandHost(TestLogFolder.Path, () => null);
         var command = new Command("run");
         host.SetInvocation(command, Label, workspace: false, (_, _, _) => Task.FromResult(ExitCodes.Success));
         var root = new RootCommand { command };
@@ -245,7 +245,7 @@ public sealed class CommandHostTests : IDisposable
     public async Task SetInvocation_CredentialHosts_ReachTheAllowlist()
     {
         var allowed = false;
-        var host = new CommandHost(TestLogFolder.Path);
+        var host = new CommandHost(TestLogFolder.Path, () => null);
         var command = new Command("run");
         host.SetInvocation(
             command,
@@ -266,7 +266,7 @@ public sealed class CommandHostTests : IDisposable
     [Test]
     public async Task SetInvocation_CommandWarnsThenThrows_StillEndsWithTheClosingLine()
     {
-        var host = new CommandHost(TestLogFolder.Path);
+        var host = new CommandHost(TestLogFolder.Path, () => null);
         var command = new Command("run");
         host.SetInvocation(command, Label, workspace: false, (invocation, _, _) =>
         {
@@ -297,7 +297,7 @@ public sealed class CommandHostTests : IDisposable
 
     private static Task<(int Exit, string Stderr)> InvokeAsync(
         bool workspace, Action<CommandInvocation> run, params string[] args) =>
-        InvokeAsync(new CommandHost(TestLogFolder.Path), workspace, run, args);
+        InvokeAsync(new CommandHost(TestLogFolder.Path, () => null), workspace, run, args);
 
     private static Task<(int Exit, string Stderr)> InvokeAsync(
         CommandHost host, bool workspace, Action<CommandInvocation> run, params string[] args)

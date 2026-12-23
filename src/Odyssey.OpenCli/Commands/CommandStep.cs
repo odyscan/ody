@@ -35,7 +35,7 @@ internal sealed class CommandStep(ILogger logger, OutputContext context, string 
 
         logger.LogInformation("No workspace at '{Workspace}'; {Command} reads nothing.", workspace.RepositoryRoot, label);
         context.Error.WriteLine($"{context.StderrInvocation(label)}: no ody workspace in '{workspace.RepositoryRoot}'. "
-            + $"Run '{context.StderrInvocation("discover")}' first.");
+            + $"Run {context.QuotedStderrSuggestion("discover")} first.");
         return false;
     }
 

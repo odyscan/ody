@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Odyssey.Abstractions.Discovery;
 using Odyssey.ConsoleUi.Output;
+using Odyssey.OpenCli.Output;
 using Odyssey.OpenCli.Store;
 using Odyssey.Reporting.Formatting;
 
@@ -26,15 +27,23 @@ internal sealed record HandoffDocument(
     /// <summary>The guides shown in the text, so they leave room for the entries; the JSON has them all.</summary>
     private const int GuidesShown = 10;
 
-    /// <summary>Room kept for the closing line once anything shrinks: its words, counts and at least one name.</summary>
-    private const int TailReserve = 200;
+    /// <summary>
+    /// Room kept for the closing line once anything shrinks, besides the command in it: its words, counts and at least
+    /// one name.
+    /// </summary>
+    private const int TailReserve = 180;
 
     /// <summary>
     /// The index of <paramref name="reports"/>, which come most urgent first. <paramref name="includeSuppressed"/> is
-    /// whether <c>--all</c> was given, which the closing line's hint repeats.
+    /// whether <c>--all</c> was given, which the closing line's hint repeats. <paramref name="command"/> turns an ody
+    /// command into the line an agent runs, or null when the workspace's path is not safe to paste.
     /// </summary>
     public static HandoffDocument Build(
-        IReadOnlyList<ChangeReportRecord> reports, DiscoveryFilter scope, bool includeSuppressed, DateTime preparedAt)
+        IReadOnlyList<ChangeReportRecord> reports,
+        DiscoveryFilter scope,
+        bool includeSuppressed,
+        DateTime preparedAt,
+        Func<string, string?> command)
     {
         ArgumentNullException.ThrowIfNull(reports);
         ArgumentNullException.ThrowIfNull(scope);
@@ -44,14 +53,17 @@ internal sealed record HandoffDocument(
             return new(NothingToHandOff + Environment.NewLine, [], [], []);
         }
 
-        var hint = Hint(scope, includeSuppressed);
+        var hint = Shown(HandoffJsonCommand(scope, includeSuppressed), command);
         var guides = HandoffGuide.Of(reports);
-        var top = Top(reports, scope, preparedAt, guides.Count > 0 ? GuidesNote(hint) : "") + GuidesBlock(guides, hint);
+        var refresh = command("discover") is { } discover && command("scan") is { } scan
+            ? $"{discover} && {scan}".ToMarkdownCodeSpan()
+            : OutputContext.InWords("discover and scan");
+        var top = Top(reports, scope, preparedAt, refresh, guides.Count > 0 ? GuidesNote(hint) : "") + GuidesBlock(guides, hint);
         var entries = reports
-            .Select(r => new HandoffEntry(r))
+            .Select(r => new HandoffEntry(r, command))
             .Select(e => (Entry: e, Markdown: Environment.NewLine + e.ToMarkdown()))
             .ToList();
-        var shrink = ToShrink(entries, top.Length + entries.Sum(e => e.Markdown.Length));
+        var shrink = ToShrink(entries, top.Length + entries.Sum(e => e.Markdown.Length), TailReserve + hint.Length);
         var kept = entries.Where(e => !shrink.Contains(e.Entry)).ToList();
         HandoffEntry[] shrunk = [.. entries.Select(e => e.Entry).Where(shrink.Contains)];
 
@@ -70,9 +82,12 @@ internal sealed record HandoffDocument(
         return new(sb.ToString(), guides, [.. kept.Select(e => e.Entry)], shrunk);
     }
 
+    private static string Shown(string odyCommand, Func<string, string?> command) =>
+        command(odyCommand)?.ToMarkdownCodeSpan() ?? OutputContext.InWords(odyCommand).EscapeMarkdownInline();
+
     private static string GuidesNote(string hint) =>
         " Migration guides come first, by the major version they move to; "
-        + $"{hint.ToMarkdownCodeSpan()} names every package a guide applies to.";
+        + $"{hint} names every package a guide applies to.";
 
     private static string GuidesBlock(IReadOnlyList<HandoffGuide> guides, string hint)
     {
@@ -91,7 +106,7 @@ internal sealed record HandoffDocument(
         if (guides.Count > GuidesShown)
         {
             sb.AppendLine();
-            sb.AppendLine($"+{Counted.Of(guides.Count - GuidesShown, "more guide")}; {hint.ToMarkdownCodeSpan()} lists them.");
+            sb.AppendLine($"+{Counted.Of(guides.Count - GuidesShown, "more guide")}; {hint} lists them.");
         }
 
         return sb.ToString();
@@ -101,7 +116,8 @@ internal sealed record HandoffDocument(
     /// The entries to shrink, from the last: once the index is over the limit, enough that it fits with room for
     /// the closing line.
     /// </summary>
-    private static HashSet<HandoffEntry> ToShrink(IReadOnlyList<(HandoffEntry Entry, string Markdown)> entries, int length)
+    private static HashSet<HandoffEntry> ToShrink(
+        IReadOnlyList<(HandoffEntry Entry, string Markdown)> entries, int length, int reserve)
     {
         var shrink = new HashSet<HandoffEntry>();
         if (length <= MaxCharacters)
@@ -109,7 +125,7 @@ internal sealed record HandoffDocument(
             return shrink;
         }
 
-        for (var i = entries.Count - 1; i >= 0 && length + TailReserve > MaxCharacters; i--)
+        for (var i = entries.Count - 1; i >= 0 && length + reserve > MaxCharacters; i--)
         {
             if (entries[i].Entry.CanShrink)
             {
@@ -145,16 +161,16 @@ internal sealed record HandoffDocument(
         }
 
         return shown == 0
-            ? $"{upgrades}; {hint.ToMarkdownCodeSpan()} lists them."
+            ? $"{upgrades}; {hint} lists them."
             : head + string.Concat(names.Take(shown).Select(n => n + ", ")) + Rest(names.Length - shown, hint);
     }
 
-    private static string Rest(int count, string hint) => $"… and {count} more; {hint.ToMarkdownCodeSpan()} lists them.";
+    private static string Rest(int count, string hint) => $"… and {count} more; {hint} lists them.";
 
     /// <summary><c>handoff --json</c> in the same scope, which names every guide and every shrunk upgrade.</summary>
-    private static string Hint(DiscoveryFilter scope, bool includeSuppressed)
+    private static string HandoffJsonCommand(DiscoveryFilter scope, bool includeSuppressed)
     {
-        var sb = new StringBuilder("ody handoff --json");
+        var sb = new StringBuilder("handoff --json");
         foreach (var ecosystem in scope.Ecosystems)
         {
             sb.Append(" -e ").Append(ecosystem);
@@ -169,7 +185,7 @@ internal sealed record HandoffDocument(
     }
 
     private static string Top(
-        IReadOnlyList<ChangeReportRecord> reports, DiscoveryFilter scope, DateTime preparedAt, string guidesNote)
+        IReadOnlyList<ChangeReportRecord> reports, DiscoveryFilter scope, DateTime preparedAt, string refresh, string guidesNote)
     {
         var sb = new StringBuilder();
         sb.Append("# Handoff: ").AppendLine(Title(reports));
@@ -183,7 +199,7 @@ internal sealed record HandoffDocument(
           .AppendLine(" Each entry below is one open change report, most urgent first. When you take one on, run "
               + "its `ody report show` command, if it has one, to read its digest. Apply them as the `ody-apply` skill "
               + "describes: one dependency per branch and pull request. This document changes nothing; the next "
-              + "`ody discover && ody scan` replaces it.");
+              + $"{refresh} replaces it.");
         return sb.ToString();
     }
 

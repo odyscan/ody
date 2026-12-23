@@ -1,6 +1,7 @@
 using System.Text;
 using Odyssey.Abstractions.Scanner;
 using Odyssey.ConsoleUi.Output;
+using Odyssey.OpenCli.Output;
 using Odyssey.OpenCli.Store;
 using Odyssey.Reporting.Digest;
 using Odyssey.Reporting.Formatting;
@@ -13,7 +14,7 @@ namespace Odyssey.OpenCli.Reporting;
 /// </summary>
 internal static class MarkdownDigestFormatter
 {
-    public static string Format(ChangeReportRecord row, int headingLevel, string showFull)
+    public static string Format(ChangeReportRecord row, int headingLevel, string? showFull)
     {
         var sb = MarkdownReportFormatter.Top(row, headingLevel);
         var digest = row.Digest();
@@ -81,7 +82,7 @@ internal static class MarkdownDigestFormatter
             : $"{counts} Without notes: {string.Join(", ", digest.NotesGaps.Select(g => $"{g.Versions} {g.Reason.EscapeMarkdownInline()}"))}.";
     }
 
-    private static string? LeftOut(ChangeReportRecord row, ReportDigest digest, string showFull)
+    private static string? LeftOut(ChangeReportRecord row, ReportDigest digest, string? showFull)
     {
         string[] leftOut =
         [
@@ -96,7 +97,10 @@ internal static class MarkdownDigestFormatter
         return leftOut.Length == 0 ? null : $"Left out: {string.Join(", ", leftOut)}. {FullReport(row, showFull)}";
     }
 
-    private static string FullReport(ChangeReportRecord row, string showFull) => row.TypedPackage is { } package
-        ? $"Full report: {$"{showFull} {package}".ToMarkdownCodeSpan()}"
-        : $"No command for the full report: {ChangeReportRecord.UnsafeToType}.";
+    private static string FullReport(ChangeReportRecord row, string? showFull) => (row.TypedPackage, showFull) switch
+    {
+        (null, _) => $"No command for the full report: {ChangeReportRecord.UnsafeToType}.",
+        (_, null) => $"No command for the full report: {OutputContext.UnsafePath}.",
+        var (package, command) => $"Full report: {$"{command} {package}".ToMarkdownCodeSpan()}",
+    };
 }

@@ -35,7 +35,8 @@ internal sealed class PrettyPromptReplLauncher(TextWriter error) : IReplLauncher
             {
                 Console = console,
                 Root = CliBootstrapper.BuildRootCommand(
-                    replLauncher: null, RunLogFolder.UserDirectory, verbose, interactive: true, noColor: noColor),
+                    replLauncher: null, RunLogFolder.UserDirectory, verbose, interactive: true, noColor: noColor,
+                    shellWorkspace: () => state.WorkspacePath),
                 Theme = ReplPalette.Theme,
                 IncludeWorkspaceCommands = true,
                 Hints = "help: ?  ·  exit: Ctrl-D",

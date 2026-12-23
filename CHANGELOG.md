@@ -96,6 +96,10 @@ below, so add each change under Unreleased as it lands.
 - A version's notes no longer stop at a numbered subheading such as `### 2.5 Migration guide`, or at a version heading
   in a code block.
 - A package link to one of GitHub's own pages, such as `github.com/topics/dotnet`, is no longer read as a repository.
+- A command that `ody` suggests carries the `--path` you ran it with, such as `ody report show npm:zod --path ../other`,
+  also in `ody handoff` and its `--json`. Without it, the suggestion read the current folder. In the shell, the handoff's
+  commands name the workspace you moved to with `cd`. When no quoting keeps the path safe to paste, such as one with a `$`
+  on Windows, `ody` shows no command and says why. A long suggestion is no longer broken over two lines.
 - `ody` writes UTF-8, to the console and to a pipe or file, and puts the console's encoding back when it exits.
   On Windows an arrow such as the one in `1.0.0 → 2.0.0` printed as a wrong character, and the spinner fell
   back to ASCII.

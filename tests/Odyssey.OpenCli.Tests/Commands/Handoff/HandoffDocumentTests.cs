@@ -37,7 +37,7 @@ public sealed class HandoffDocumentTests
     [Test]
     public async Task Build_NarrowedScope_NamesBothAxesEscaped()
     {
-        var document = HandoffDocument.Build([Report("npm", "polly")], new DiscoveryFilter(["npm"], "pol*"), includeSuppressed: false, PreparedAt);
+        var document = HandoffDocument.Build([Report("npm", "polly")], new DiscoveryFilter(["npm"], "pol*"), includeSuppressed: false, PreparedAt, Ody);
 
         await Assert.That(document.Text).Contains(@"for ecosystem npm, identifier pol\*.");
     }
@@ -45,7 +45,7 @@ public sealed class HandoffDocumentTests
     [Test]
     public async Task Build_SeveralPatterns_NamesEveryPatternEscaped()
     {
-        var document = HandoffDocument.Build([Report("nuget", "Polly")], new DiscoveryFilter([], "pol*", "serilog"), includeSuppressed: false, PreparedAt);
+        var document = HandoffDocument.Build([Report("nuget", "Polly")], new DiscoveryFilter([], "pol*", "serilog"), includeSuppressed: false, PreparedAt, Ody);
 
         await Assert.That(document.Text).Contains(@"for identifier pol\* or serilog.");
     }
@@ -193,7 +193,7 @@ public sealed class HandoffDocumentTests
     {
         var upgrades = Enumerable.Range(0, 2000).Select(i => Report("npm", $"upgrade-with-a-long-name-{i:D4}"));
 
-        var document = HandoffDocument.Build([.. upgrades], new DiscoveryFilter(["npm"], "up*"), includeSuppressed: true, PreparedAt);
+        var document = HandoffDocument.Build([.. upgrades], new DiscoveryFilter(["npm"], "up*"), includeSuppressed: true, PreparedAt, Ody);
 
         await Assert.That(document.Text).Contains("`ody handoff --json -e npm -i 'up*' --all` lists them.");
     }
@@ -321,7 +321,7 @@ public sealed class HandoffDocumentTests
     private static int Tokens(string text) => (text.Length + 3) / 4;
 
     private static HandoffDocument Build(IReadOnlyList<ChangeReportRecord> reports) =>
-        HandoffDocument.Build(reports, DiscoveryFilter.None, includeSuppressed: false, PreparedAt);
+        HandoffDocument.Build(reports, DiscoveryFilter.None, includeSuppressed: false, PreparedAt, Ody);
 
     private static ChangeReportRecord Report(
         string ecosystem,
@@ -347,4 +347,6 @@ public sealed class HandoffDocumentTests
                 [],
                 advisories ?? []),
         };
+
+    private static string Ody(string command) => $"ody {command}";
 }
