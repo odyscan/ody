@@ -124,11 +124,13 @@ public sealed class GhCliTokenProcessTests
     {
         SkipOnWindows();
         using var bin = new TempRepo();
-        WriteGh(bin, "good", "echo gho_from_path");
+        await WriteGhAsync(bin, "good", "echo gho_from_path");
 
-        var token = await ReadAsync(SearchPath(bin, "good"));
+        var logger = new CapturingLogger();
 
-        await Assert.That(token).IsEqualTo("gho_from_path");
+        var token = await ReadAsync(SearchPath(bin, "good"), logger);
+
+        await Assert.That(token).IsEqualTo("gho_from_path").Because(LoggedBy(logger));
     }
 
     [Test]
@@ -137,11 +139,13 @@ public sealed class GhCliTokenProcessTests
         SkipOnWindows();
         using var bin = new TempRepo();
         bin.Write("broken/gh", "#!/bin/sh\necho gho_never\n");
-        WriteGh(bin, "good", "echo gho_from_path");
+        await WriteGhAsync(bin, "good", "echo gho_from_path");
 
-        var token = await ReadAsync(SearchPath(bin, "broken", "good"));
+        var logger = new CapturingLogger();
 
-        await Assert.That(token).IsEqualTo("gho_from_path");
+        var token = await ReadAsync(SearchPath(bin, "broken", "good"), logger);
+
+        await Assert.That(token).IsEqualTo("gho_from_path").Because(LoggedBy(logger));
     }
 
     [Test]
@@ -149,8 +153,8 @@ public sealed class GhCliTokenProcessTests
     {
         SkipOnWindows();
         using var bin = new TempRepo();
-        WriteGh(bin, "slow", "sleep 10; echo gho_too_late");
-        WriteGh(bin, "good", "echo gho_from_path");
+        await WriteGhAsync(bin, "slow", "sleep 10; echo gho_too_late");
+        await WriteGhAsync(bin, "good", "echo gho_from_path");
         var logger = new CapturingLogger();
 
         var token = await GhCliToken.ReadAsync(
@@ -166,7 +170,7 @@ public sealed class GhCliTokenProcessTests
     {
         SkipOnWindows();
         using var bin = new TempRepo();
-        WriteGh(bin, "good", "echo gho_from_path");
+        await WriteGhAsync(bin, "good", "echo gho_from_path");
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
 
@@ -175,8 +179,11 @@ public sealed class GhCliTokenProcessTests
             .Throws<OperationCanceledException>();
     }
 
-    private static Task<string?> ReadAsync(string searchPath) =>
-        GhCliToken.ReadAsync(searchPath, TimeSpan.FromSeconds(30), null, null, CancellationToken.None);
+    private static Task<string?> ReadAsync(string searchPath, CapturingLogger logger) =>
+        GhCliToken.ReadAsync(searchPath, TimeSpan.FromSeconds(30), null, logger, CancellationToken.None);
+
+    private static string LoggedBy(CapturingLogger logger) =>
+        "GhCliToken logged: " + string.Join(" | ", logger.Entries.Select(e => $"{e.Message} {e.Exception?.Message}"));
 
     private static void SkipOnWindows()
     {
@@ -186,13 +193,19 @@ public sealed class GhCliTokenProcessTests
         }
     }
 
-    private static void WriteGh(TempRepo bin, string directory, string script)
+    /// <summary>
+    /// Another process writes the script. A process that a parallel test starts can inherit a file this one is writing,
+    /// and Linux refuses to run a file that is open for writing ("Text file busy").
+    /// </summary>
+    private static async Task WriteGhAsync(TempRepo bin, string directory, string script)
     {
-        var path = bin.Write($"{directory}/gh", $"#!/bin/sh\n{script}\n");
-        if (!OperatingSystem.IsWindows())
-        {
-            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        }
+        var source = bin.Write($"{directory}/gh.txt", $"#!/bin/sh\n{script}\n");
+        var gh = Path.Combine(bin.Root, directory, "gh");
+
+        using var copy = Process.Start(Shell($"cp '{source}' '{gh}' && chmod u+x '{gh}'"))!;
+        await copy.WaitForExitAsync();
+
+        await Assert.That(copy.ExitCode).IsEqualTo(0);
     }
 
     private static string SearchPath(TempRepo bin, params string[] directories) =>
