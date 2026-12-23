@@ -49,6 +49,21 @@ public sealed class IntegrationScannerServiceLinkedChangelogTests
     }
 
     [Test]
+    public async Task ScanAsync_WhenTheLinkedChangelogIsThePackagesOwn_LeavesOutTheWholeRepositorysNotes()
+    {
+        var own = Section with { Scope = NotesScope.PackageOnly };
+        _registry.EnrichVersionAsync(Arg.Is<SourceDescriptor>(d => d.Url == "Shared"), Arg.Any<string>(), Arg.Any<DateTime?>(), Arg.Any<CancellationToken>())
+            .Returns(new VersionEnrichment(ScanSourceType.GitHubReleases, "Every package", Kind: EnrichmentKind.PublishedRelease) { Scope = NotesScope.WholeRepository });
+        _changelog.EnrichVersionAsync(
+                Arg.Is<SourceDescriptor>(d => d.Url == Link && d.PackageId == "Org.Pkg"), "1.16.0", Arg.Any<DateTime?>(), Arg.Any<CancellationToken>())
+            .Returns(own);
+
+        var result = await Scan(packages: ["Org.Pkg", "Shared"], packageId: "Org.Pkg");
+
+        await Assert.That(result.Versions.Single().Enrichments).IsEquivalentTo([own, Prose]);
+    }
+
+    [Test]
     public async Task ScanAsync_WhenTheLinkedChangelogFails_KeepsTheProseAndWarns()
     {
         _changelog.EnrichVersionAsync(Arg.Any<SourceDescriptor>(), Arg.Any<string>(), Arg.Any<DateTime?>(), Arg.Any<CancellationToken>())
@@ -180,6 +195,7 @@ public sealed class IntegrationScannerServiceLinkedChangelogTests
         string[]? versions = null,
         string[]? awaitingNotes = null,
         string[]? packages = null,
+        string? packageId = null,
         FakeScannerRegistrations? registrations = null)
     {
         registrations ??= _registrations;
@@ -192,7 +208,7 @@ public sealed class IntegrationScannerServiceLinkedChangelogTests
 
         var request = new ScanRequest(Guid.NewGuid(), "Test", "nuget", "1.15.0",
             [.. (packages ?? ["OpenTelemetry.Extensions.Hosting"]).Select(p =>
-                new ConfiguredSource(ScanSourceType.NuGet, p, null, Ecosystem: NuGetEcosystem.Key) { Credential = AuthCredential.None })])
+                new ConfiguredSource(ScanSourceType.NuGet, p, packageId, Ecosystem: NuGetEcosystem.Key) { Credential = AuthCredential.None })])
         {
             VersionsAwaitingNotes = (awaitingNotes ?? []).ToDictionary(v => v, _ => (DateTime?)new DateTime(2026, 8, 1, 0, 0, 0, DateTimeKind.Utc)),
         };

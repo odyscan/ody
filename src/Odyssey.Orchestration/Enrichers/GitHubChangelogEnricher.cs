@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Scanner;
+using Odyssey.Orchestration.ReleasePages;
 using Odyssey.Orchestration.Scanning.Models;
 
 namespace Odyssey.Orchestration.Enrichers;
@@ -90,9 +91,9 @@ internal sealed partial class GitHubChangelogEnricher(
             var section = changelog.Text.SectionOf(normalizedVersion);
             var enrichment = string.IsNullOrEmpty(section)
                 ? null
-                : new VersionEnrichment(ScanSourceType.Changelog, section, changelog.Url, EnrichmentKind.ChangelogSection);
+                : SectionNotes(changelog, section, changelog.Url, source.PackageId);
             if (enrichment is null && repository is not null)
-                enrichment = await ReadAtTagAsync(changelog, normalizedVersion, source.Credential, cancellationToken);
+                enrichment = await ReadAtTagAsync(changelog, normalizedVersion, source, cancellationToken);
 
             if (enrichment is null)
             {
@@ -120,6 +121,22 @@ internal sealed partial class GitHubChangelogEnricher(
             throw;
         }
     }
+
+    /// <summary>
+    /// A section of <paramref name="changelog"/>, read from <paramref name="url"/>. One that only says where to look is
+    /// not about the package alone, so it does not replace the release's notes.
+    /// </summary>
+    private static VersionEnrichment SectionNotes(Changelog changelog, string section, string url, string? packageId) =>
+        new(ScanSourceType.Changelog, section, url, EnrichmentKind.ChangelogSection)
+        {
+            Scope = DefaultBranchFile(changelog.Url) is (_, var path) && !path.Contains('/') ? NotesScope.WholeRepository
+                : IsInFolderOf(packageId, changelog.Url) && HasNotes(section) ? NotesScope.PackageOnly
+                : NotesScope.Unspecified,
+        };
+
+    /// <summary>Whether a section says anything under its heading besides where to look.</summary>
+    private static bool HasNotes(string section) =>
+        section.Split('\n', 2) is [_, var body] && ReleasePageLink.SaysMoreThanWhereToLook(body);
 
     /// <summary>The repository's changelog, or <c>null</c> when no candidate path has one.</summary>
     /// <remarks>

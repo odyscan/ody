@@ -78,16 +78,16 @@ internal sealed partial class GitHubChangelogEnricher
     /// <c>{version}</c>, when the file on the default branch has dropped it.
     /// </summary>
     private async Task<VersionEnrichment?> ReadAtTagAsync(
-        Changelog changelog, string version, AuthCredential credential, CancellationToken cancellationToken)
+        Changelog changelog, string version, SourceDescriptor source, CancellationToken cancellationToken)
     {
         if (!changelog.Text.StartsAfter(version))
             return null;
 
         foreach (var url in TagUrls(changelog.Url, version))
         {
-            var section = await TryReadSectionAsync(url, version, credential, cancellationToken);
+            var section = await TryReadSectionAsync(url, version, source.Credential, cancellationToken);
             if (!string.IsNullOrEmpty(section))
-                return new VersionEnrichment(ScanSourceType.Changelog, section, url, EnrichmentKind.ChangelogSection);
+                return SectionNotes(changelog, section, url, source.PackageId);
         }
 
         return null;
@@ -117,17 +117,36 @@ internal sealed partial class GitHubChangelogEnricher
         }
     }
 
-    /// <summary>
-    /// The default-branch file at each tag spelling. Only a file read from <c>HEAD</c>, <c>main</c> or
-    /// <c>master</c> is followed: any other branch name may hold a slash, so the path after it is not known.
-    /// </summary>
+    /// <summary>The default-branch file at each tag spelling.</summary>
     private static IEnumerable<string> TagUrls(string rawUrl, string version) =>
-        TagSafeRegex().IsMatch(version)
-        && Uri.TryCreate(rawUrl, UriKind.Absolute, out var uri)
+        TagSafeRegex().IsMatch(version) && DefaultBranchFile(rawUrl) is var (repository, path)
+            ? new[] { $"v{version}", version }.Select(tag => repository.RawContentUrl($"{tag}/{path}"))
+            : [];
+
+    /// <summary>
+    /// The repository and path of a raw file on <c>HEAD</c>, <c>main</c> or <c>master</c>, or null: any other branch
+    /// name may hold a slash, so the path after it is not known.
+    /// </summary>
+    private static (GitHubRepo Repository, string Path)? DefaultBranchFile(string rawUrl) =>
+        Uri.TryCreate(rawUrl, UriKind.Absolute, out var uri)
+        && uri.Host.Equals("raw.githubusercontent.com", StringComparison.OrdinalIgnoreCase)
         && uri.AbsolutePath.TrimStart('/').Split('/', 4) is [var owner, var repo, var branch, var path]
         && (branch == "HEAD" || FallbackBranches.Contains(branch, StringComparer.Ordinal))
-            ? new[] { $"v{version}", version }.Select(tag => new GitHubRepo(owner, repo).RawContentUrl($"{tag}/{path}"))
-            : [];
+            ? (new GitHubRepo(owner, repo), path)
+            : null;
+
+    /// <summary>
+    /// Whether a raw file's folder is named after the package: <c>packages/cli</c> or <c>packages/org-cli</c> for
+    /// <c>@org/cli</c>. Any other folder, such as <c>docs</c>, may hold the changelog of something else.
+    /// </summary>
+    private static bool IsInFolderOf(string? packageId, string rawUrl) =>
+        packageId is not null
+        && Uri.TryCreate(rawUrl, UriKind.Absolute, out var uri)
+        && uri.Host.Equals("raw.githubusercontent.com", StringComparison.OrdinalIgnoreCase)
+        && uri.AbsolutePath.Trim('/').Split('/') is [_, _, _, .., var folder, _]
+        && GitHubReleasesEnricher.PackageNames(packageId)
+            .Append(packageId.TrimStart('@').Replace('/', '-'))
+            .Contains(folder, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>A version that is one plain path segment, since it comes from registry metadata.</summary>
     [GeneratedRegex(@"^[0-9A-Za-z][0-9A-Za-z.+_-]*$", RegexOptions.None, matchTimeoutMilliseconds: 1000)]

@@ -1,4 +1,5 @@
 ﻿using System.Text.RegularExpressions;
+using Odyssey.Orchestration.ReleasePages;
 
 namespace Odyssey.Orchestration.Enrichers;
 
@@ -22,6 +23,54 @@ internal sealed partial class GitHubReleasesEnricher
     /// <summary>A version-like tag. Its class repeats <see cref="TagSeparators"/>: a generated regex can't read one.</summary>
     [GeneratedRegex(@"^[vV]?\d|[@_/-][vV]?\d+\.\d")]
     private static partial Regex VersionTagRegex();
+
+    /// <summary>The package's own release on the page, or else its part of a release it shares.</summary>
+    private static GitHubRelease? MatchByName(ReleaseList releases, string version, string[] packageNames) =>
+        MatchByPrefix(releases, version, packageNames)?.NamedByItsTag() ?? MatchPart(releases.Parts, version, packageNames);
+
+    /// <summary>The first release among <paramref name="parts"/> that names the package and version, as its notes.</summary>
+    private static GitHubRelease? MatchPart(ReleasePart[] parts, string version, string[] packageNames) =>
+        packageNames
+            .Select(name => Array.FindAll(parts, part => part.Entry.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+            .Select(named => ExactThenPadded(padded => PartsFor(named, version, padded)))
+            .FirstOrDefault(found => found is not null) is { } found
+                ? NotesFrom(found, parts, version)
+                : null;
+
+    /// <summary>
+    /// The first release's parts for the version, or null. A prerelease may already name the stable version it leads
+    /// to, so it only gives notes to a prerelease.
+    /// </summary>
+    private static ReleasePart[]? PartsFor(ReleasePart[] named, string version, bool padded)
+    {
+        var found = Array.FindAll(named, part =>
+            part.Entry.Version.AsSpan().Spells(version, padded) && (!part.Release.Prerelease || version.Contains('-')));
+        return found is [var first, ..] ? Array.FindAll(found, part => part.IsIn(first.Release)) : null;
+    }
+
+    /// <summary>
+    /// The release of <paramref name="found"/> narrowed to those parts, or null when they only say where to look. It
+    /// stays whole when it has the version's own tag and names no other package: all of it is about this one.
+    /// </summary>
+    private static GitHubRelease? NotesFrom(ReleasePart[] found, ReleasePart[] parts, string version)
+    {
+        var (release, entry) = found[0];
+        if (IsTagOf(release.TagName, version)
+            && Array.TrueForAll(parts, part => !part.IsIn(release) || part.Entry.Name.Equals(entry.Name, StringComparison.OrdinalIgnoreCase)))
+        {
+            return release;
+        }
+
+        var narrowed = release.NarrowedTo([.. found.Select(part => part.Entry)]);
+        return ReleasePageLink.SaysMoreThanWhereToLook(narrowed.Body) ? narrowed : null;
+    }
+
+    /// <summary>Whether the tag spells the version, bare or after any prefix.</summary>
+    private static bool IsTagOf(string tag, string version) =>
+        tag.TrimVersionPrefix().Spells(version, padded: true) || SpelledPrefixLength(tag, version, padded: true) > 0;
+
+    private static ReleasePart[] PartsOf(IEnumerable<GitHubRelease> releases) =>
+        [.. releases.SelectMany(release => ReleaseEntry.In(release.Body), (release, entry) => new ReleasePart(release, entry))];
 
     /// <summary>A tag on the page whose prefix names the package.</summary>
     private static GitHubRelease? MatchByPrefix(ReleaseList releases, string version, string[] packageNames) =>
@@ -116,7 +165,7 @@ internal sealed partial class GitHubReleasesEnricher
     /// The names a tag prefix may give the package: <c>Org.Sub.Pkg</c>, <c>Sub.Pkg</c>, <c>Pkg</c>, and for a
     /// scoped npm package both <c>@scope/pkg</c> and <c>pkg</c>.
     /// </summary>
-    private static string[] PackageNames(string? packageId)
+    internal static string[] PackageNames(string? packageId)
     {
         if (string.IsNullOrEmpty(packageId))
             return [];

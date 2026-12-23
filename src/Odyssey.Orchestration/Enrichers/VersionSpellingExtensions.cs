@@ -54,6 +54,13 @@ internal static class VersionSpellingExtensions
             return paddings;
         }
 
+        /// <summary>Whether this is the first release of a major version, such as <c>8.0.0</c> or <c>8.0.0-beta.1</c>.</summary>
+        public bool StartsMajor()
+        {
+            var major = TrimZeros(Split(version.TrimVersionPrefix(), out _));
+            return !major.Contains('.') && major is not "0";
+        }
+
         /// <summary>The version without one leading <c>v</c> or <c>V</c>, to match a heading or tag with or without it.</summary>
         public string TrimVersionPrefix() =>
             version.Length > 0 && (version[0] == 'v' || version[0] == 'V')

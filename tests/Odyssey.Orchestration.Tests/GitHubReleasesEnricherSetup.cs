@@ -69,13 +69,13 @@ internal static class GitHubReleasesEnricherSetup
     internal static string MakeDatedReleaseListJson(params (string TagName, DateTime PublishedAt)[] releases) =>
         JsonSerializer.Serialize(releases.Select(release => MakeRelease(release.TagName, publishedAt: release.PublishedAt)).ToArray());
 
-    internal static object MakeRelease(string tagName, string? body = null, bool draft = false, DateTime? publishedAt = null) =>
+    internal static object MakeRelease(string tagName, string? body = null, bool draft = false, DateTime? publishedAt = null, bool prerelease = false) =>
         new
         {
             tag_name = tagName,
             name = tagName,
             body = body ?? $"Notes for {tagName}",
-            prerelease = false,
+            prerelease,
             draft,
             published_at = publishedAt ?? DateTime.UtcNow,
             html_url = $"https://github.com/owner/repo/releases/tag/{tagName}"

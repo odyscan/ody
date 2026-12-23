@@ -39,8 +39,11 @@ public sealed class GitHubReleasesEnricherLinkedPageTests
         var result = await enricher.EnrichVersionAsync(
             MakeSource(credential: new AuthCredential("secret", CredentialScheme.BearerToken)), "5.8.2", null, CancellationToken.None);
 
-        await Assert.That(result).IsEqualTo(new VersionEnrichment(
-            ScanSourceType.GitHubReleases, "# Announcing Pkg 5.8\n\nAll new.", Post, EnrichmentKind.PublishedRelease));
+        var article = new VersionEnrichment(ScanSourceType.GitHubReleases, "# Announcing Pkg 5.8\n\nAll new.", Post, EnrichmentKind.PublishedRelease)
+        {
+            Scope = NotesScope.WholeRepository,
+        };
+        await Assert.That(result).IsEqualTo(article);
         await Assert.That(handler.SentRequests.Single(r => r.RequestUri!.Host == "example.com").Headers.Authorization).IsNull();
     }
 

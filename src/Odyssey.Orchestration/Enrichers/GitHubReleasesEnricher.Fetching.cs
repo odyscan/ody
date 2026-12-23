@@ -55,14 +55,14 @@ internal sealed partial class GitHubReleasesEnricher
 
     /// <summary>
     /// The release of a version that may be past the first page: on the older pages when it is dated, else by its
-    /// tag. Nothing is read when page 1 holds a bare tag and shows no prefix that could beat it.
+    /// tag. Nothing is read when page 1 holds a bare tag and shows no prefix or shared release that could beat it.
     /// </summary>
     private async Task<GitHubRelease?> FindBeyondFirstPageAsync(
         GitHubRepo repo, AuthCredential credential, ReleaseList firstPage, VersionToFind version,
         CancellationToken cancellationToken)
     {
         var learnedPrefix = LearnedPrefix(firstPage, version.PackageNames);
-        if (version.BareOnFirstPage is not null && learnedPrefix is null)
+        if (version.BareOnFirstPage is not null && learnedPrefix is null && firstPage.Parts.Length == 0)
             return null;
 
         var older = version.ReleasedAt is { } dated
@@ -75,13 +75,15 @@ internal sealed partial class GitHubReleasesEnricher
             return older.Release;
 
         var tags = LookupTags(version.Version, learnedPrefix, version.BareOnFirstPage, BareConvention(firstPage));
-        return await TryFetchTagAsync(repo.Owner, repo.Name, tags, credential, cancellationToken) ?? older.Release;
+        return await TryFetchTagAsync(repo.Owner, repo.Name, tags, credential, cancellationToken) is { } tagged
+            ? MatchByName(ToReleaseList([tagged], page: 0), version.Version, version.PackageNames) ?? tagged
+            : older.Release;
     }
 
     /// <summary>
-    /// The version's release on the pages after the first, read while it may be older than the last page read. Only
-    /// the package's own prefixed tag ends the walk while a prefix is known; the first bare tag waits as a fallback,
-    /// since a sibling's bare tag can sit on a newer page. No lone spelling, for the same reason.
+    /// The version's release on the pages after the first, read while it may be older than the last page read. The
+    /// first bare tag waits as a fallback while a prefix is known or releases are shared, since it may be a sibling's
+    /// and a release that names the package may come later. No lone spelling, for the same reason.
     /// </summary>
     private async Task<OlderPagesResult> FindOnOlderPagesAsync(
         GitHubRepo repo, AuthCredential credential, OlderPagesLookup lookup, CancellationToken cancellationToken)
@@ -92,11 +94,11 @@ internal sealed partial class GitHubReleasesEnricher
             if (await TryGetOlderPageAsync(repo, credential, page, cancellationToken) is not { } older)
                 return OlderPagesResult.Unsettled(bare);
 
-            if (MatchByPrefix(older, lookup.Version, lookup.PackageNames) is { } prefixed)
-                return OlderPagesResult.Settled(prefixed);
+            if (MatchByName(older, lookup.Version, lookup.PackageNames) is { } named)
+                return OlderPagesResult.Settled(named);
 
             bare ??= lookup.BareAllowed ? MatchBare(older, lookup.Version) : null;
-            if (bare is not null && lookup.LearnedPrefix is null)
+            if (bare is not null && lookup.LearnedPrefix is null && older.Parts.Length == 0)
                 return OlderPagesResult.Settled(bare);
 
             if (!older.HasMore)
@@ -198,6 +200,7 @@ internal sealed partial class GitHubReleasesEnricher
             pageWasFull,
             published,
             published.Any(release => VersionTagRegex().IsMatch(release.TagName)),
+            PartsOf(published),
             published.Min(release => release.PublishedAt));
     }
 
