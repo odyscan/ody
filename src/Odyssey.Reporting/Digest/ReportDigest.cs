@@ -30,6 +30,8 @@ public sealed record ReportDigest(
     /// <summary>The reason given for versions whose scan recorded none.</summary>
     public const string NoReasonRecorded = "no reason recorded";
 
+    private static readonly IReadOnlyDictionary<string, string> NoVersions = new Dictionary<string, string>();
+
     /// <summary>The versions that brought a breaking change, newest first, the ones left out for room included.</summary>
     public IReadOnlyList<string> BreakingVersions { get; init; } = [];
 
@@ -53,13 +55,14 @@ public sealed record ReportDigest(
         ArgumentNullException.ThrowIfNull(versions);
         ArgumentNullException.ThrowIfNull(advisories);
 
-        var (breakingBy, deprecatedBy) = BroughtBy(versions);
+        var (statedBy, deprecatedBy) = BroughtBy(versions);
+        var breakingBy = metadata.BreakingChangeVersions is { Count: > 0 } recorded ? recorded : statedBy;
         var ranked = new Ranking(versions, toVersion);
         var room = Math.Max(0, MaxEntries - advisories.Count);
         var allBreaking = ranked.Entries(metadata.BreakingChanges, breakingBy);
         var (breaking, moreBreaking) = Fit(allBreaking, ref room);
         var (deprecations, moreDeprecations) = Fit(ranked.Entries(metadata.Deprecations, deprecatedBy), ref room);
-        var (compatibility, moreCompatibility) = Fit(ranked.Entries(metadata.CompatibilityNotes, []), ref room);
+        var (compatibility, moreCompatibility) = Fit(ranked.Entries(metadata.CompatibilityNotes, NoVersions), ref room);
 
         var withoutNotes = versions.Where(v => v.Notes.All(string.IsNullOrWhiteSpace)).ToList();
         return new ReportDigest(
@@ -128,7 +131,7 @@ public sealed record ReportDigest(
             .DistinctBy(v => v.Version, StringComparer.Ordinal)
             .ToDictionary(v => v.Version, v => v.index, StringComparer.Ordinal);
 
-        public DigestEntry[] Entries(IEnumerable<string> texts, Dictionary<string, string> broughtBy) =>
+        public DigestEntry[] Entries(IEnumerable<string> texts, IReadOnlyDictionary<string, string> broughtBy) =>
         [
             .. texts
                 .Select(text => new DigestEntry(broughtBy.GetValueOrDefault(text, toVersion), text))

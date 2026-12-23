@@ -40,6 +40,20 @@ public sealed class ReportDigestTests
     }
 
     [Test]
+    public async Task Build_BreakTheKeptNotesDoNotState_IsOnTheVersionTheReportRecorded()
+    {
+        var metadata = Metadata(["Drop the old API"]) with
+        {
+            BreakingChangeVersions = new Dictionary<string, string> { ["Drop the old API"] = "1.1.0" },
+        };
+
+        var digest = ReportDigest.Build(metadata, [WithNotes(1, "- Added a feature"), Plain(2)], [], "1.2.0");
+
+        await Assert.That(digest.BreakingChanges).IsEquivalentTo([new DigestEntry("1.1.0", "Drop the old API")])
+            .Because("a report keeps one source's notes per version, and the break came from another");
+    }
+
+    [Test]
     public async Task Build_ChangeNoVersionStates_IsTheTargetVersions()
     {
         var digest = ReportDigest.Build(

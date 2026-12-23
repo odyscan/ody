@@ -16,7 +16,7 @@ internal sealed class LinkedChangelogReader(IVersionEnricher? enricher, ILogger 
 
     /// <summary>
     /// <paramref name="notes"/> with the linked changelog's section ahead of the rest, so it wins a tie,
-    /// or <paramref name="notes"/> unchanged.
+    /// or <paramref name="notes"/> unchanged. Notes that are the whole file are dropped for its section.
     /// </summary>
     public async Task<List<VersionEnrichment>> AddToAsync(
         List<VersionEnrichment> notes, string versionString, CancellationToken cancellationToken)
@@ -38,7 +38,7 @@ internal sealed class LinkedChangelogReader(IVersionEnricher? enricher, ILogger 
                 versionString,
                 releasedAt: null,
                 cancellationToken);
-            return section is null ? notes : [section, .. notes];
+            return section is null ? notes : [section, .. notes.Where(n => !IsTheFile(n, link))];
         }
         catch (Exception ex) when (ex.IsFailureNotCancellation(cancellationToken))
         {
@@ -46,4 +46,7 @@ internal sealed class LinkedChangelogReader(IVersionEnricher? enricher, ILogger 
             return notes;
         }
     }
+
+    private static bool IsTheFile(VersionEnrichment note, string link) =>
+        note.Kind == EnrichmentKind.RegistryMetadata && GitHubUrl.FindLinkedChangelog(note.Url) == link;
 }

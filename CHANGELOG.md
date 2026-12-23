@@ -26,6 +26,17 @@ below, so add each change under Unreleased as it lands.
   packages it applies to. It shows the first 10 and names up to 3 packages for each; `handoff --json` carries
   them all as `migrationGuides`.
 
+### Fixed
+
+- Breaking changes are no longer missed when a version's best source, such as a one-line GitHub release, lists
+  none: they are then taken from the next source that has some, such as its changelog. `express` 4 to 5 is now
+  Critical and lists its breaking changes.
+- Entries under a "Major Changes" heading, which changesets changelogs use, count as breaking changes.
+- "You must ..." and "Action required" entries listed under a breaking changes heading count as breaking changes,
+  not as migration steps.
+- A NuGet package whose release notes link to its whole changelog file no longer has the breaking changes of older
+  versions listed for each new one, once the version's own section is found.
+
 ### Security
 
 - A crafted `pnpm-lock.yaml` or `yarn.lock` can no longer crash `ody discover`. YamlDotNet is updated to 18.1.2,

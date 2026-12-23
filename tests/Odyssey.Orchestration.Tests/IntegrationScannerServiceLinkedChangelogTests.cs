@@ -74,7 +74,7 @@ public sealed class IntegrationScannerServiceLinkedChangelogTests
     }
 
     [Test]
-    public async Task ScanAsync_WhenTheRegistryNoteWasFetchedFromAGitHubMarkdownFile_ReadsItsSectionAheadOfTheNote()
+    public async Task ScanAsync_WhenTheRegistryNoteWasFetchedFromAGitHubMarkdownFile_KeepsOnlyItsSection()
     {
         var fetched = new VersionEnrichment(ScanSourceType.NuGet,
             "## 1.16.0\n- See https://github.com/o/r/blob/main/samples/Diagnostics.md", Link, EnrichmentKind.RegistryMetadata);
@@ -85,8 +85,8 @@ public sealed class IntegrationScannerServiceLinkedChangelogTests
 
         var result = await Scan();
 
-        await Assert.That(result.Versions.Single().Enrichments).IsEquivalentTo([Section, fetched])
-            .Because("the note is the fetched file, whose own links name other files, so its URL beats them");
+        await Assert.That(result.Versions.Single().Enrichments).IsEquivalentTo([Section])
+            .Because("the note is the whole file, so it holds every other version's changes too");
         await _changelog.Received(1).EnrichVersionAsync(
             Arg.Is<SourceDescriptor>(d => d.Url == Link && d.Credential == AuthCredential.None),
             "1.16.0",

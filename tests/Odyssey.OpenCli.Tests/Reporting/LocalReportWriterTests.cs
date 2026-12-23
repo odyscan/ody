@@ -9,6 +9,7 @@ using Odyssey.OpenCli.Reporting;
 using Odyssey.OpenCli.Store;
 using Odyssey.Orchestration.Scanning;
 using Odyssey.Orchestration.Scanning.Models;
+using Odyssey.Reporting.Digest;
 using Odyssey.Reporting.Generators;
 using Odyssey.Reporting.Models;
 using static Odyssey.OpenCli.Tests.Reporting.LocalReportWriterSetup;
@@ -84,6 +85,53 @@ public sealed class LocalReportWriterTests : IDisposable
         await Assert.That(markdown).Contains("# nuget · FluentValidation");
         await Assert.That(markdown).Contains("12.1.1 → 12.3.0");
         await Assert.That(markdown).Contains("**Declared in:** src/App.csproj");
+    }
+
+    [Test]
+    public async Task WriteReportsAsync_BreakOnlyInTheSecondSource_IsOnItsVersionInTheStoredDigest()
+    {
+        await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
+        var entry = await _fixture.SeedAsync("npm", "express", "4.21.0", "package.json");
+        var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
+        VersionEnrichment[] notes =
+        [
+            new(ScanSourceType.GitHubReleases, "* feat: support promises", Kind: EnrichmentKind.PublishedRelease),
+            new(ScanSourceType.Changelog, "### Removed\n- The old router", Kind: EnrichmentKind.ChangelogSection),
+        ];
+
+        await writer.WriteReportsAsync(
+            new ReportWriteContext(
+                entry.Id,
+                "4.21.0",
+                [new VersionDelta("5.0.0", DateTime.UtcNow, notes, null), new VersionDelta("5.0.1", DateTime.UtcNow, [], null)],
+                new Dictionary<string, Guid> { ["5.0.0"] = Guid.NewGuid(), ["5.0.1"] = Guid.NewGuid() }),
+            CancellationToken.None);
+
+        var digest = (await _fixture.RowsAsync(entry.Id)).Single().Digest();
+        await Assert.That(digest.BreakingChanges).IsEquivalentTo([new DigestEntry("5.0.0", "The old router")]);
+    }
+
+    [Test]
+    public async Task WriteReportsAsync_BreakOnlyInRegistryNotes_IsNotAddedToTheReleasesNotes()
+    {
+        await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
+        var entry = await _fixture.SeedAsync("nuget", "Bogus", "35.5.0", "src/App.csproj");
+        var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
+        VersionEnrichment[] notes =
+        [
+            new(ScanSourceType.NuGet, "## v35.5.1\n- Fix\n## v1.0.0\n### Removed\n- The old API", Kind: EnrichmentKind.RegistryMetadata),
+            new(ScanSourceType.GitHubReleases, "* feat: new locale", Kind: EnrichmentKind.PublishedRelease),
+        ];
+
+        await writer.WriteReportsAsync(
+            new ReportWriteContext(
+                entry.Id, "35.5.0", [new VersionDelta("35.5.1", DateTime.UtcNow, notes, null)],
+                new Dictionary<string, Guid> { ["35.5.1"] = Guid.NewGuid() }),
+            CancellationToken.None);
+
+        var report = (await _fixture.RowsAsync(entry.Id)).Single().Content.Report;
+        await Assert.That(report.Metadata.BreakingChanges).IsEmpty();
+        await Assert.That(report.Severity).IsEqualTo(Severity.Low);
     }
 
     [Test]
