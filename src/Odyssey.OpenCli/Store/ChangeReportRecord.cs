@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Advisories;
 using Odyssey.Abstractions.Discovery;
@@ -10,8 +11,11 @@ namespace Odyssey.OpenCli.Store;
 /// integration's <c>from → to</c> move (<c>from == to</c> for its current version), or on a transitive
 /// package. Written by <c>scan</c>, replaced by the next one, and rendered to Markdown on request.
 /// </summary>
-internal sealed record ChangeReportRecord
+internal sealed partial record ChangeReportRecord
 {
+    /// <summary>Said in place of a command when <see cref="TypedPackage"/> is null.</summary>
+    internal const string UnsafeToType = "the package name is not safe to paste into a shell";
+
     internal const string FreezeNoteUnavailable =
         "advisory check unavailable — not vuln-checked; held out of routine update reports";
     internal const string FreezeNoteNoAdvisory = "no security advisory — held out of routine update reports";
@@ -29,6 +33,12 @@ internal sealed record ChangeReportRecord
 
     /// <summary><c>ecosystem:name</c>, as <c>report show</c> takes it.</summary>
     public string Package => $"{Ecosystem}:{Identifier}";
+
+    /// <summary>
+    /// <see cref="Package"/> for a command a reader copies, or null when <see cref="IsSafeToType"/> refuses the
+    /// name. The bare name is checked, since <c>npm update --global</c> would read it as an option.
+    /// </summary>
+    public string? TypedPackage => IsSafeToType(Identifier) ? Package : null;
 
     /// <summary>The generator's severity word (<c>Low</c> … <c>Critical</c>), also stored as a column.</summary>
     public string Severity => Content.Report.Severity.ToString();
@@ -167,4 +177,13 @@ internal sealed record ChangeReportRecord
         && string.Equals(Identifier, other.Identifier, StringComparison.Ordinal)
         && string.Equals(FromVersion, other.FromVersion, StringComparison.Ordinal)
         && string.Equals(ToVersion, other.ToVersion, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Whether a shell reads <paramref name="package"/> as one plain word. The name comes from the scanned
+    /// repository, so any other name is never put in a command.
+    /// </summary>
+    public static bool IsSafeToType(string package) => SafeToType().IsMatch(package);
+
+    [GeneratedRegex(@"^[A-Za-z0-9@][A-Za-z0-9@._/:+-]*\z")]
+    private static partial Regex SafeToType();
 }

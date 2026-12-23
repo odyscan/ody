@@ -93,9 +93,10 @@ internal static class MarkdownDigestFormatter
                 Counted.IfAny(digest.MigrationSteps, "migration step"),
             }.OfType<string>(),
         ];
-        return leftOut.Length == 0
-            ? null
-            : $"Left out: {string.Join(", ", leftOut)}. Full report: "
-                + $"{showFull} {row.Package}".ToMarkdownCodeSpan();
+        return leftOut.Length == 0 ? null : $"Left out: {string.Join(", ", leftOut)}. {FullReport(row, showFull)}";
     }
+
+    private static string FullReport(ChangeReportRecord row, string showFull) => row.TypedPackage is { } package
+        ? $"Full report: {$"{showFull} {package}".ToMarkdownCodeSpan()}"
+        : $"No command for the full report: {ChangeReportRecord.UnsafeToType}.";
 }

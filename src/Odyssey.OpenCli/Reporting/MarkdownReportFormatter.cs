@@ -119,28 +119,33 @@ internal static class MarkdownReportFormatter
 
         if (row.IsTransitive)
         {
-            AppendTransitiveFixSection(sb, sectionLevel, row.Identifier, content.ManifestPaths);
+            AppendTransitiveFixSection(sb, sectionLevel, row);
         }
 
         return sb;
     }
 
-    private static void AppendTransitiveFixSection(
-        StringBuilder sb, int level, string packageName, IReadOnlyList<string> lockFiles)
+    private static void AppendTransitiveFixSection(StringBuilder sb, int level, ChangeReportRecord row)
     {
-        var fixes = TransitiveFix.For(lockFiles);
+        var fixes = TransitiveFix.For(row.Content.ManifestPaths);
         if (fixes.Count == 0)
         {
             return;
         }
 
-        var name = packageName.EscapeMarkdownInline();
-        string Each(Func<TransitiveFix, string> step) =>
-            string.Join("; ", fixes.Select(fix => string.Format(CultureInfo.InvariantCulture, step(fix), name)));
-
         sb.AppendLine();
         sb.Append(Heading(level)).AppendLine("How to fix");
         sb.AppendLine();
+        if (row.TypedPackage is null)
+        {
+            sb.Append("No command for the fix: ").Append(ChangeReportRecord.UnsafeToType).AppendLine(".");
+            return;
+        }
+
+        var name = row.Identifier.EscapeMarkdownInline();
+        string Each(Func<TransitiveFix, string> step) =>
+            string.Join("; ", fixes.Select(fix => string.Format(CultureInfo.InvariantCulture, step(fix), name)));
+
         sb.AppendLine("No manifest names this version; it changes when the lock file is resolved again. In order:");
         sb.AppendLine();
         sb.Append("1. Resolve the lock file again within the current ranges: ").Append(Each(f => f.Reresolve)).AppendLine(".");

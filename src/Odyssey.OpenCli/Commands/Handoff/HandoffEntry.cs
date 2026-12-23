@@ -26,7 +26,8 @@ internal sealed class HandoffEntry
 
     public ChangeReportRecord Report { get; }
 
-    public string ShowCommand => $"ody report show {Report.Package}";
+    /// <summary>The command that shows the digest, or null when the package's name is not safe to type.</summary>
+    public string? ShowCommand => Report.TypedPackage is { } package ? $"ody report show {package}" : null;
 
     public int BreakingChanges => _digest.BreakingChanges.Count + _digest.MoreBreakingChanges;
 
@@ -39,10 +40,12 @@ internal sealed class HandoffEntry
 
     /// <summary>
     /// An upgrade with no finding and no breaking change, which may shrink to a name in the index's last line.
-    /// A report on the current version is a finding of its own, so it keeps its entry.
+    /// A report on the current version is a finding of its own, so it keeps its entry. So does an unsafe name,
+    /// since the last line can't warn about it.
     /// </summary>
     public bool CanShrink =>
         BreakingChanges == 0
+        && Report.TypedPackage is not null
         && !Report.CarriesAdvisory
         && !Report.CarriesStanding
         && !Report.CarriesDeprecation
@@ -64,7 +67,7 @@ internal sealed class HandoffEntry
 
         sb.AppendLine();
         sb.AppendLine(Why());
-        sb.Append("→ ").AppendLine(ShowCommand.ToMarkdownCodeSpan());
+        sb.Append("→ ").AppendLine(ShowCommand?.ToMarkdownCodeSpan() ?? $"no command: {ChangeReportRecord.UnsafeToType}");
         return sb.ToString();
     }
 

@@ -81,6 +81,24 @@ public sealed class MarkdownReportFormatterSectionTests
     }
 
     [Test]
+    public async Task ToMarkdown_ATransitiveReportWithAnUnsafeName_GivesNoFixCommand()
+    {
+        var content = new ChangeReportContent(
+            DateTime.MinValue,
+            new ChangeReportResult("Summary.", Severity.Critical, new ChangeReportMetadata([], [], [], [])),
+            [],
+            ["package-lock.json"],
+            []);
+        var report = Row("npm", "x; echo hi", "1.2.5", "1.2.5", content) with { IntegrationId = null };
+
+        var markdown = report.ToMarkdown();
+
+        await Assert.That(markdown).Contains(
+            "## How to fix\n\nNo command for the fix: the package name is not safe to paste into a shell.\n");
+        await Assert.That(markdown).DoesNotContain("npm update").And.DoesNotContain("npm explain");
+    }
+
+    [Test]
     public async Task ToMarkdown_ANuGetTransitiveReport_PointsAtTransitivePinning()
     {
         var report = new ChangeReportRecord

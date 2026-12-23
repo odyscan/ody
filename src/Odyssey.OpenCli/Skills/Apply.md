@@ -45,6 +45,9 @@ ody scan            # record change reports (see ody-scan skill)
    long index ends with one line naming the upgrades with no known breaking change; `ody report show <name>`
    works for those too. Work top-down.
 
+   An entry that says `no command` (`"show": null` in the JSON) has a package name that a shell could run as
+   code. Never put that name in a command, here or in later steps: skip the entry and tell the user.
+
 2. **Adopt the target version** the way the manifest declares it.
    - NuGet: edit the `PackageReference Version` (or `Directory.Packages.props` central version).
    - npm: edit `package.json`, then run `npm install` (or `npm ci`) to refresh the lockfile.

@@ -38,13 +38,14 @@ With the skills installed, ask the agent in your own words: "check our dependenc
 ody handoff
 ```
 
-`ody handoff` lists the open reports in one short Markdown index, most urgent first: reports with a
-security advisory lead, then the rest by severity. Each entry says in one line why the report matters and
-gives the `ody report show` command that prints its digest, so the agent reads a report only when it takes
-it on. Migration guides come before the entries, each one once with the packages it applies to, so a family
-that shares a repository shows its guide a single time. The index stays near 4k tokens. Give it to any
-agent, or paste it into a chat. It works without the skills. On a terminal the index is styled for reading, so
-to paste the Markdown itself write it to a file with `ody handoff > handoff.md`, or add `--no-color`.
+`ody handoff` lists the open reports in one short Markdown index, most urgent first: reports with a security
+advisory lead, then the rest by severity. Each entry says in one line why the report matters and gives the
+`ody report show` command that prints its digest, so the agent reads a report only when it takes it on. A
+package whose name is not safe to paste into a shell has no command. Migration guides come before the entries,
+each one once with the packages it applies to, so a family that shares a repository shows its guide a single
+time. The index stays near 4k tokens. Give it to any agent, or paste it into a chat. It works without the
+skills. On a terminal the index is styled for reading, so to paste the Markdown itself write it to a file with
+`ody handoff > handoff.md`, or add `--no-color`.
 
 ![ody handoff on a terminal: the number of open reports, the Express migration guide, then one entry for each report with the command that shows it](assets/ody-handoff.png)
 
