@@ -8,7 +8,7 @@ public sealed class InkTests
     [Test]
     public async Task Style_RendersTheSameCodesAsAnsi()
     {
-        Ink[] inks = [Ink.Critical, Ink.Warning, Ink.Error, Ink.Good, Ink.Dim, Ink.Accent];
+        Ink[] inks = [Ink.Critical, Ink.Warning, Ink.Error, Ink.Good, Ink.Dim, Ink.Accent, Ink.Strong];
         var stdout = new StringWriter();
         var console = AnsiConsole.Create(new AnsiConsoleSettings
         {

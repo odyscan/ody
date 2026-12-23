@@ -43,7 +43,8 @@ security advisory lead, then the rest by severity. Each entry says in one line w
 gives the `ody report show` command that prints its digest, so the agent reads a report only when it takes
 it on. Migration guides come before the entries, each one once with the packages it applies to, so a family
 that shares a repository shows its guide a single time. The index stays near 4k tokens. Give it to any
-agent, or paste it into a chat. It works without the skills.
+agent, or paste it into a chat. It works without the skills. On a terminal the index is styled for reading, so
+to paste the Markdown itself write it to a file with `ody handoff > handoff.md`, or add `--no-color`.
 
 ![ody handoff prints one Markdown document that starts with the number of open reports](assets/ody-handoff.png)
 

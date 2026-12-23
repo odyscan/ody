@@ -17,6 +17,7 @@ public sealed record Ink(Style Style, string AnsiCode)
     public static readonly Ink Good = new(new Style(Color.Green), "32");
     public static readonly Ink Dim = new(new Style(decoration: Decoration.Dim), "2");
     public static readonly Ink Accent = new(new Style(Color.Teal), "36");
+    public static readonly Ink Strong = new(new Style(decoration: Decoration.Bold), "1");
 
     /// <summary>
     /// <paramref name="ink"/>'s style when <paramref name="color"/> is on, else plain: Spectre's plain console

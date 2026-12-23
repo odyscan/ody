@@ -36,6 +36,11 @@ below, so add each change under Unreleased as it lands.
 
 ### Changed
 
+- On a terminal, `ody report show` and `ody handoff` print their Markdown styled for reading: headings and
+  labels bold, commands and links in cyan, severities and advisory IDs in their colors, and no `#`, `**`,
+  backticks or backslashes of ody's own. Text from release notes gets no style, and the notes in
+  `report show --full` stay as written. Piped output, `--json`, `--no-color` and `NO_COLOR` still give the
+  Markdown itself.
 - In the shell, a command and its progress share one line with a spinner and the time it has run, such as
   `⠴ ody scan: [44/160] nuget Serilog · 1m12s`. Before, `scan` printed one line for each package there and
   showed no spinner. `ody scan` on a terminal shows the same spinner and time. Piped progress still has one
