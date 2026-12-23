@@ -56,7 +56,7 @@ login`, or set `GITHUB_TOKEN`, to raise that to 5,000. See [security](security.m
 ody report list
 ```
 
-This lists the open reports, newest first.
+This lists the open reports, the most severe first.
 
 ![ody report list shows three Critical reports: express, commander and chalk, each with its from and to version](assets/ody-report-list.png)
 

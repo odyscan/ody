@@ -8,7 +8,8 @@ namespace Odyssey.OpenCli.Commands.Report;
 internal sealed class ReportListCommandHandler(
     ILogger<ReportListCommandHandler> logger,
     OdysseyWorkspace workspace,
-    ChangeReportStore changeReports)
+    ChangeReportStore changeReports,
+    TimeProvider time)
 {
     public async Task<int> RunAsync(
         bool includeSuppressed,
@@ -28,7 +29,9 @@ internal sealed class ReportListCommandHandler(
 
         var reports = rows
             .Where(r => includeSuppressed || !r.IsSuppressed)
-            .OrderByDescending(r => r.GeneratedAt)
+            .OrderByDescending(r => r.Content.Report.Severity)
+            .ThenByDescending(r => r.GeneratedAt)
+            .ThenBy(r => r.Package, StringComparer.Ordinal)
             .ToList();
 
         if (context.Format == OutputFormat.Json)
@@ -39,7 +42,7 @@ internal sealed class ReportListCommandHandler(
         }
         else
         {
-            ReportListTextWriter.Write(context, workspace.RepositoryRoot, reports);
+            ReportListTextWriter.Write(context, workspace.RepositoryRoot, reports, withStatus: includeSuppressed, time.GetUtcNow().UtcDateTime);
         }
 
         return ExitCodes.Success;
