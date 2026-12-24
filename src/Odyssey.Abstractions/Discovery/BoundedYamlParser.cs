@@ -32,11 +32,26 @@ public sealed class BoundedYamlParser(IParser inner, int maxNodes = BoundedYamlP
     /// </summary>
     internal int NodeCount => _nodes;
 
-    /// <summary>Loads <paramref name="content"/>, refusing it if it breaks a limit.</summary>
+    /// <summary>
+    /// Loads a manifest, and counts it in <see cref="OdysseyMetrics.DocumentRefusals"/> if it breaks a limit. For any
+    /// other document use the parser itself, which refuses without counting.
+    /// </summary>
     public static YamlStream Load(string content)
     {
         var stream = new YamlStream();
-        stream.Load(new BoundedYamlParser(new Parser(new StringReader(content))));
+        try
+        {
+            stream.Load(new BoundedYamlParser(new Parser(new StringReader(content))));
+        }
+        catch (LimitException ex)
+        {
+            OdysseyMetrics.DocumentRefusals.Add(
+                1,
+                new KeyValuePair<string, object?>("document", "manifest"),
+                new KeyValuePair<string, object?>("reason", ex.Reason));
+            throw;
+        }
+
         return stream;
     }
 
@@ -83,7 +98,7 @@ public sealed class BoundedYamlParser(IParser inner, int maxNodes = BoundedYamlP
 
         if (_open.Count > ManifestBounds.MaxDepth)
         {
-            throw Refuse(
+            throw new LimitException(
                 "too_deep",
                 $"The document nests deeper than the {ManifestBounds.MaxDepth} level limit for manifests.");
         }
@@ -99,7 +114,7 @@ public sealed class BoundedYamlParser(IParser inner, int maxNodes = BoundedYamlP
 
         if (place == Next.Key && !isPlainText)
         {
-            throw Refuse(
+            throw new LimitException(
                 "unsupported_key",
                 $"The document has a mapping key that is not plain text, at line {inner.Current?.Start.Line}.");
         }
@@ -116,17 +131,10 @@ public sealed class BoundedYamlParser(IParser inner, int maxNodes = BoundedYamlP
     {
         if (++_nodes > maxNodes)
         {
-            throw Refuse("too_many_nodes", $"The document holds more than the {maxNodes} node limit for manifests.");
+            throw new LimitException(
+                "too_many_nodes",
+                $"The document holds more than the {maxNodes} node limit for manifests.");
         }
-    }
-
-    private static YamlException Refuse(string reason, string message)
-    {
-        OdysseyMetrics.DocumentRefusals.Add(
-            1,
-            new KeyValuePair<string, object?>("document", "manifest"),
-            new KeyValuePair<string, object?>("reason", reason));
-        return new YamlException(message);
     }
 
     /// <summary>What the next node of an open list or mapping is.</summary>
@@ -135,5 +143,10 @@ public sealed class BoundedYamlParser(IParser inner, int maxNodes = BoundedYamlP
         Item,
         Key,
         Value,
+    }
+
+    private sealed class LimitException(string reason, string message) : YamlException(message)
+    {
+        public string Reason { get; } = reason;
     }
 }
