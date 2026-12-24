@@ -6,6 +6,13 @@ below, so add each change under Unreleased as it lands.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-24
+
+### Breaking
+
+- `show` in `ody handoff --json` can be null, when the package's name or the workspace's path is not safe to paste
+  into a shell. A script that runs `show` must check for that first.
+
 ### Added
 
 - A report whose upgrade crosses a major version shows the maintainers' migration guide for each major
@@ -68,7 +75,6 @@ below, so add each change under Unreleased as it lands.
   shows one report. `--json` keeps the timestamp and the status.
 - The shell's status bar is erased when you enter a line, so the scrollback holds your commands and their
   output, not one bar for each command. `cd <path>` prints nothing, because the bar shows the new workspace.
-- `show` in `ody handoff --json` can be null: see the package names under Security.
 - A package with a changelog in a folder named after it, such as `@aws-sdk/client-s3`, no longer lists the
   other packages' changes from the repository's releases and root changelog. The first release of a major version still
   reads both, since a package's own changelog may leave out that a change is breaking.
@@ -217,7 +223,8 @@ below, so add each change under Unreleased as it lands.
 - `ody skills install` writes guides for coding agents.
 - Install scripts for macOS, Linux and Windows, plus Homebrew, WinGet, npm, the .NET tool and mise.
 
-[Unreleased]: https://github.com/odyscan/ody/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/odyscan/ody/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/odyscan/ody/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/odyscan/ody/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/odyscan/ody/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/odyscan/ody/releases/tag/v0.1.0
