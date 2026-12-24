@@ -11,4 +11,7 @@ public static class MetadataBounds
 
     /// <summary>Longest license kept. Real SPDX expressions are a few identifiers long.</summary>
     public const int MaxLicenseLength = 256;
+
+    /// <summary>Longest package id kept, as long as NuGet allows one to be.</summary>
+    public const int MaxPackageIdLength = 100;
 }

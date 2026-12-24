@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Reporting;
 using Odyssey.Abstractions.Telemetry;
+using Odyssey.Abstractions.Versioning;
 using Odyssey.Reporting.Changelogs;
 using Odyssey.Reporting.Models;
 using NuGet.Versioning;

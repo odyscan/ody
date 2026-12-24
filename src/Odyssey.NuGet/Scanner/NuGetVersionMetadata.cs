@@ -16,10 +16,10 @@ public sealed record NuGetVersionMetadata(
     [property: JsonPropertyName("listed"), JsonPropertyOrder(1)] bool IsListed,
     [property: JsonPropertyName(NuGetVersionMetadataBag.IsDeprecatedKey)] bool IsDeprecated,
     [property: JsonPropertyName(NuGetVersionMetadataBag.DeprecationMessageKey)] string? DeprecationMessage,
-    string AlternatePackageId,
+    [property: JsonPropertyName(NuGetVersionMetadataBag.AlternatePackageIdKey)] string AlternatePackageId,
     [property: JsonPropertyName(NuGetVersionMetadataBag.LicenseExpressionKey)] string? LicenseExpression,
     [property: JsonPropertyName(NuGetVersionMetadataBag.TargetFrameworksKey)] IReadOnlyList<string> TargetFrameworks,
-    [property: JsonPropertyName("dependencies")] IReadOnlyDictionary<string, IReadOnlyList<NuGetPackageDependency>> DependencyGroups
+    [property: JsonPropertyName(NuGetVersionMetadataBag.DependenciesKey)] IReadOnlyDictionary<string, IReadOnlyList<NuGetPackageDependency>> DependencyGroups
 )
 {
     /// <summary>"Deprecated: … — consider migrating to …", or null when the version is not deprecated.</summary>
@@ -43,6 +43,7 @@ public sealed record NuGetVersionMetadata(
     internal NuGetVersionMetadata Bounded() => this with
     {
         DeprecationMessage = DeprecationMessage?.Truncated(MetadataBounds.MaxDeprecationMessageLength),
+        AlternatePackageId = AlternatePackageId.Truncated(MetadataBounds.MaxPackageIdLength),
         LicenseExpression = LicenseExpression?.Truncated(MetadataBounds.MaxLicenseLength),
     };
 }

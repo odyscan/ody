@@ -147,7 +147,7 @@ internal sealed class NpmVersionDocument
     [JsonPropertyName("type")]
     public string? Type { get; set; }
 
-    /// <summary>Raw JSON: only whether the field exists matters, not its shape.</summary>
+    /// <summary>Raw JSON, since it has many shapes. Read it through <see cref="NpmImportPaths"/>.</summary>
     [JsonPropertyName("exports")]
     public JsonElement? Exports { get; set; }
 

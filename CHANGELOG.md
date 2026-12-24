@@ -12,6 +12,15 @@ below, so add each change under Unreleased as it lands.
   `compareUrl` in `--json`. The link uses the repository's own tags. A version without a tag uses the commit that npm or
   NuGet records for it. When neither is found, there is no link. The tags are read once per repository and cost no
   GitHub API quota.
+- Reports find more breaking changes by comparing what the registry says about the two versions, for when the release
+  notes leave them out:
+  - An import path removed from an npm package's `exports` map, such as `ai/react` in `ai` 5, is a breaking change.
+  - A higher minimum Node version, a peer dependency that drops a major version it accepted, and a dropped .NET target
+    framework that no remaining one covers are breaking changes in a major upgrade (or from 0.4 to 0.5), and
+    compatibility notes in a smaller one.
+  - A package's first `exports` map and new major versions of a NuGet package's dependencies are compatibility notes.
+  - A report written before this keeps its content until a newer version comes out.
+- The deprecation note of a NuGet package names the package its registry suggests instead.
 
 ## [0.3.0] - 2026-12-24
 

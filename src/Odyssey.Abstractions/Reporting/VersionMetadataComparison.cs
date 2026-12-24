@@ -11,9 +11,33 @@ public sealed record VersionMetadataComparison(
 {
     public static VersionMetadataComparison None { get; } = new([], null, []);
 
-    /// <summary>The note for a target its registry has deprecated, worded the same for every ecosystem.</summary>
-    public static string DeprecationNote(string version, string? message) =>
-        string.IsNullOrWhiteSpace(message)
-            ? $"{version} is deprecated by its registry."
-            : $"{version} is deprecated by its registry: {message}";
+    private const int MaxListed = 20;
+
+    private const int MaxItemLength = 300;
+
+    /// <summary>
+    /// The note for a target its registry has deprecated, worded the same for every ecosystem. It names the
+    /// <paramref name="replacement"/> the registry suggests, unless the message already does.
+    /// </summary>
+    public static string DeprecationNote(string version, string? message, string replacement = "")
+    {
+        var hasMessage = !string.IsNullOrWhiteSpace(message);
+        var isNamed = replacement.Length == 0
+            || (hasMessage && message!.Contains(replacement, StringComparison.OrdinalIgnoreCase));
+        var note = isNamed
+            ? $"{version} is deprecated by its registry"
+            : $"{version} is deprecated by its registry, which suggests {replacement} instead";
+        return hasMessage ? $"{note}: {message}" : $"{note}.";
+    }
+
+    /// <summary>
+    /// The items in one line. A publisher picks how many there are and their text, so only the first 20 are named and a
+    /// long one is cut.
+    /// </summary>
+    public static string Listed(IReadOnlyCollection<string> items)
+    {
+        var named = string.Join(", ", items.Take(MaxListed)
+            .Select(item => item.Length > MaxItemLength ? $"{item.Truncated(MaxItemLength)}…" : item));
+        return items.Count > MaxListed ? $"{named} and {items.Count - MaxListed} more" : named;
+    }
 }

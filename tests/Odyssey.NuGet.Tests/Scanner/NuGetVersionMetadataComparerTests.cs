@@ -4,7 +4,7 @@ using Odyssey.NuGet.Scanner;
 
 namespace Odyssey.NuGet.Tests.Scanner;
 
-public sealed class NuGetVersionMetadataComparerTests
+public sealed partial class NuGetVersionMetadataComparerTests
 {
     private readonly NuGetVersionMetadataComparer _comparer = new();
 
@@ -57,6 +57,17 @@ public sealed class NuGetVersionMetadataComparerTests
     }
 
     [Test]
+    [Arguments("Legacy package", "1.0.0 is deprecated by its registry, which suggests Other.Package instead: Legacy package")]
+    [Arguments("", "1.0.0 is deprecated by its registry, which suggests Other.Package instead.")]
+    [Arguments("Use other.package.", "1.0.0 is deprecated by its registry: Use other.package.")]
+    public async Task DeprecationNote_WithAnAlternatePackage_NamesItOnce(string message, string expected)
+    {
+        var bag = Bag(deprecated: message, alternatePackage: "Other.Package");
+
+        await Assert.That(_comparer.DeprecationNote(new VersionMetadata("1.0.0", bag))).IsEqualTo(expected);
+    }
+
+    [Test]
     public async Task DeprecationNote_NotDeprecated_IsNull()
     {
         await Assert.That(_comparer.DeprecationNote(new VersionMetadata("1.0.0", Bag()))).IsNull();
@@ -87,13 +98,14 @@ public sealed class NuGetVersionMetadataComparerTests
     private VersionMetadataComparison Compare(JsonObject? baseline, JsonObject? target) =>
         _comparer.Compare(new VersionMetadata("1.0.0", baseline), new VersionMetadata("2.0.0", target));
 
-    private static JsonObject Bag(string? license = null, string? deprecated = null) =>
+    private static JsonObject Bag(string? license = null, string? deprecated = null, string alternatePackage = "") =>
         new()
         {
             ["nuget"] = new JsonObject
             {
                 ["isDeprecated"] = deprecated is not null,
                 ["deprecationMessage"] = deprecated,
+                ["alternatePackageId"] = alternatePackage,
                 ["licenseExpression"] = license,
             },
         };
