@@ -144,6 +144,18 @@ public sealed class BoundedYamlParserTests
     }
 
     [Test]
+    [Arguments("[[[1]]]", 2)]
+    [Arguments("? [1]\n: x", 100)]
+    public async Task Parser_UsedWithoutLoad_RefusesWithoutCounting(string content, int maxNodes)
+    {
+        using var refusals = MeterOutcomeCapture.OnThisFlow(OdysseyMetrics.DocumentRefusals);
+
+        await Assert.That(() => LoadWithNodeCap(content, maxNodes)).Throws<YamlException>();
+        await Assert.That(refusals).IsEmpty()
+            .Because("only Load knows the document is a manifest; another reader counts its own refusals");
+    }
+
+    [Test]
     public async Task Load_RealisticLockfile_CostsAFractionOfTheNodeCap()
     {
         var content = string.Join('\n', Enumerable.Range(0, 2_000).Select(i => $"""
