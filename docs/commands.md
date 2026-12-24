@@ -142,7 +142,9 @@ adds the reports hidden because their integration is frozen (see
 `report show` prints a digest of the open reports for the matching integrations: the advisories, the
 maintainers' migration guide for each major the upgrade crosses, then the breaking changes, deprecations
 and compatibility notes, each with the version that brought it, newest first. A digest stays near one
-screen, so it counts what it leaves out and gives the command for the rest. `Compare:` at the top links the GitHub page
+screen, so it counts what it leaves out and gives the command for the rest. Breaking changes come from the release notes
+and from comparing the two versions in the registry: removed import paths, and, in a major upgrade (from 0.4 to 0.5 counts
+as one), a higher Node minimum, dropped peer majors and dropped .NET target frameworks. `Compare:` at the top links the GitHub page
 with every commit between the two versions, when the repository has both.
 `--full` prints every version with its release notes instead. Name the package as `npm:aws-sdk`, as a bare
 name for every ecosystem, or with `-i` and `-e`; the name may be a glob.

@@ -16,11 +16,12 @@ internal sealed record NpmVersionMetadata(
     [property: JsonPropertyName(NpmVersionMetadataBag.LicenseKey)] string? License,
     [property: JsonPropertyName(NpmVersionMetadataBag.EnginesKey)] JsonNode? Engines,
     IReadOnlyDictionary<string, string>? Dependencies,
-    IReadOnlyDictionary<string, string>? PeerDependencies,
+    [property: JsonPropertyName(NpmVersionMetadataBag.PeerDependenciesKey)] IReadOnlyDictionary<string, string>? PeerDependencies,
     IReadOnlyDictionary<string, string>? DevDependencies,
     IReadOnlyDictionary<string, string>? OptionalDependencies,
     [property: JsonPropertyName(NpmVersionMetadataBag.ModuleTypeKey)] string? ModuleType,
-    bool HasExportsMap,
+    [property: JsonPropertyName(NpmVersionMetadataBag.HasExportsMapKey)] bool HasExportsMap,
+    [property: JsonPropertyName(NpmVersionMetadataBag.ImportPathsKey)] IReadOnlyList<string> ImportPaths,
     [property: JsonPropertyName(NpmVersionMetadataBag.HasTypesKey)] bool HasTypes,
     [property: JsonPropertyName(NpmVersionMetadataBag.UnpackedSizeKey)] long? UnpackedSize
 )
@@ -45,6 +46,7 @@ internal sealed record NpmVersionMetadata(
             OptionalDependencies: doc.OptionalDependencies,
             ModuleType: doc.Type,
             HasExportsMap: hasExportsMap,
+            ImportPaths: NpmImportPaths.Read(doc.Exports),
             HasTypes: hasTypes,
             UnpackedSize: doc.Dist?.UnpackedSize
         );

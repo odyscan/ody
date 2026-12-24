@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Odyssey.Npm.Scanner.Tests;
 
@@ -47,6 +48,36 @@ public sealed class NpmVersionMetadataTests
 
         await Assert.That(meta.HasExportsMap).IsTrue();
     }
+
+    [Test]
+    [Arguments("""{".":"./index.js","./react":{"types":"./react.d.ts"},"./internal/*":null}""", ".,./react,!./internal/*")]
+    [Arguments("""{"import":"./index.mjs","require":"./index.cjs"}""", ".")]
+    [Arguments("\"./index.js\"", ".")]
+    [Arguments("null", "")]
+    public async Task From_ReadsTheImportPathsOfTheExportsMap(string exports, string expected)
+    {
+        await Assert.That(string.Join(',', ImportPathsOf(exports))).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task From_MoreImportPathsThanTheLimit_KeepsNone()
+    {
+        var exports = new JsonObject(Enumerable.Range(0, NpmImportPaths.MaxCount + 1)
+            .Select(i => KeyValuePair.Create<string, JsonNode?>($"./{i}", "./index.js")));
+
+        await Assert.That(ImportPathsOf(exports.ToJsonString())).IsEmpty();
+    }
+
+    [Test]
+    public async Task From_AnImportPathOverTheLengthLimit_KeepsNone()
+    {
+        var exports = new JsonObject { ["."] = "./index.js", ["./" + new string('a', NpmImportPaths.MaxLength)] = "./a.js" };
+
+        await Assert.That(ImportPathsOf(exports.ToJsonString())).IsEmpty();
+    }
+
+    private static IReadOnlyList<string> ImportPathsOf(string exports) =>
+        NpmVersionMetadata.From(new NpmVersionDocument { Exports = JsonDocument.Parse(exports).RootElement }).ImportPaths;
 
     [Test]
     public async Task From_MapsLicenseAndEngines()

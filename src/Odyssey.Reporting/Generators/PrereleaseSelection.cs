@@ -1,4 +1,5 @@
 using NuGet.Versioning;
+using Odyssey.Abstractions.Versioning;
 using Odyssey.Reporting.Models;
 
 namespace Odyssey.Reporting.Generators;

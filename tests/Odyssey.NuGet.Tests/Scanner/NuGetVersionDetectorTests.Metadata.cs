@@ -147,6 +147,18 @@ public sealed partial class NuGetVersionDetectorTests
     }
 
     [Test]
+    public async Task DetectVersionsAsync_OverlongAlternatePackageId_IsClamped()
+    {
+        var meta = MakeVersion("1.0.0") with { AlternatePackageId = new string('x', MetadataBounds.MaxPackageIdLength * 3) };
+        var detector = CreateDetector(new FakeServiceIndex(new FakeRegistrationClient([meta])));
+
+        var result = (await detector.DetectVersionsAsync(MakeSource(), MakeContext(), CancellationToken.None)).Versions;
+
+        await Assert.That(Bag(result.Single())!["nuget"]!["alternatePackageId"]!.GetValue<string>().Length)
+            .IsEqualTo(MetadataBounds.MaxPackageIdLength);
+    }
+
+    [Test]
     public async Task DetectVersionsAsync_MetadataContainsDependencies()
     {
         var deps = new Dictionary<string, IReadOnlyList<NuGetPackageDependency>>

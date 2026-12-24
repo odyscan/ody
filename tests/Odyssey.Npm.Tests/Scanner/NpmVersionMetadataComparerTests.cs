@@ -4,7 +4,7 @@ using Odyssey.Npm.Scanner;
 
 namespace Odyssey.Npm.Tests.Scanner;
 
-public sealed class NpmVersionMetadataComparerTests
+public sealed partial class NpmVersionMetadataComparerTests
 {
     private readonly NpmVersionMetadataComparer _comparer = new();
 
@@ -227,6 +227,15 @@ public sealed class NpmVersionMetadataComparerTests
     }
 
     [Test]
+    public async Task CanCompare_StoredBeforeImportPathsWereRead_IsFalse()
+    {
+        var olderBag = Full();
+        olderBag["npm"]!.AsObject().Remove("importPaths");
+
+        await Assert.That(_comparer.CanCompare(olderBag)).IsFalse();
+    }
+
+    [Test]
     public async Task CanCompare_NoBag_IsFalse()
     {
         await Assert.That(_comparer.CanCompare(null)).IsFalse();
@@ -236,7 +245,8 @@ public sealed class NpmVersionMetadataComparerTests
         _comparer.Compare(new VersionMetadata("1.0.0", baseline), new VersionMetadata("2.0.0", target));
 
     private static JsonObject Full(
-        string? moduleType = null, string? license = null, bool hasTypes = false, long? size = null, string? deprecated = null) =>
+        string? moduleType = null, string? license = null, bool hasTypes = false, long? size = null, string? deprecated = null,
+        string[]? importPaths = null) =>
         new()
         {
             ["npm"] = new JsonObject
@@ -247,6 +257,8 @@ public sealed class NpmVersionMetadataComparerTests
                 ["moduleType"] = moduleType,
                 ["hasTypes"] = hasTypes,
                 ["unpackedSize"] = size,
+                ["importPaths"] = new JsonArray([.. (importPaths ?? []).Select(path => JsonValue.Create(path))]),
+                ["hasExportsMap"] = importPaths is not null,
             },
         };
 }
