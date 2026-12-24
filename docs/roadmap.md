@@ -27,15 +27,21 @@ In 0.2.0, readable output for people and agents, and more release notes:
 - **More changelogs**: found by listing the repository, read as they were at each version's tag, and read
   from inside the published package (odyscan/ody#51).
 
+In 0.3.0, migration guides, and fewer breaking changes missed:
+
+- **Migration guides**: each report that crosses a major version points to the maintainers' guide for it, when
+  one is found (odyscan/ody#52).
+- **Release notes that are only a link**, and notes published as HTML pages (odyscan/ody#53).
+- **Package links that redirect** to a GitHub repository are followed (odyscan/ody#54).
+- **The right text for each version**: more changelog heading styles, and each package's own part of a release
+  that covers many.
+- Reports and `handoff` styled for reading on a terminal, and package names completed with Tab in the shell.
+
 ## Being built: more and better release notes
 
 The epic is odyscan/ody#60. In short:
 
-- **Migration guides**: each report that crosses a major version points to the maintainers' guide for it
-  (odyscan/ody#52).
-- **Release notes that are only a link**, and notes published as HTML pages (odyscan/ody#53).
-- **Packages with weak metadata**: find the repository from build provenance and other public maps
-  (odyscan/ody#54).
+- **A compare link** on each report, to the code changes between the two versions (odyscan/ody#56).
 - **Breaking changes the notes miss**: from changes in the package's metadata and public API
   (odyscan/ody#57).
 - **Your coding agent picks up where ody stops**: reports list what ody could not resolve, with the URLs it
