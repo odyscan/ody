@@ -52,6 +52,7 @@ internal static class ReportRows
             {
                 Standing = row.Standing,
                 MigrationGuides = row.MigrationGuides,
+                CompareUrl = row.CompareUrl,
             },
         };
         await new ChangeReportStore(connection).UpsertAsync(record, [], CancellationToken.None);
@@ -78,5 +79,7 @@ internal static class ReportRows
         public bool Transitive { get; init; }
 
         public IReadOnlyList<MigrationGuide> MigrationGuides { get; init; } = [];
+
+        public string CompareUrl { get; init; } = string.Empty;
     }
 }

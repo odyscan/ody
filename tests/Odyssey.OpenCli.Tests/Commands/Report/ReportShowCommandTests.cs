@@ -281,6 +281,20 @@ public sealed class ReportShowCommandTests : IDisposable
     }
 
     [Test]
+    public async Task Show_ReportWithACompareLink_ShowsItInTheHeaderAndTheJson()
+    {
+        const string url = "https://github.com/o/r/compare/12.1.1...12.3.0";
+        await ReportRows.SeedAsync(_repoRoot, "nuget", "FluentValidation", ("12.1.1", "12.3.0"), new() { CompareUrl = url });
+
+        var (_, text, _) = await OdyCli.InvokeAsync("report", "show", "-n", "FluentValidation", "--path", _repoRoot);
+        var (_, json, _) = await OdyCli.InvokeAsync("report", "show", "-n", "FluentValidation", "--path", _repoRoot, "--json");
+
+        await Assert.That(text[..text.IndexOf("Breaking changes", StringComparison.Ordinal)]).Contains($"Compare: `{url}`");
+        using var document = JsonDocument.Parse(json);
+        await Assert.That(document.RootElement.GetProperty("reports")[0].GetProperty("compareUrl").GetString()).IsEqualTo(url);
+    }
+
+    [Test]
     public async Task Show_JsonModeFull_EmitsEnvelopeWithMarkdownAndRow()
     {
         await ReportRows.SeedAsync(_repoRoot, "nuget", "FluentValidation", ("12.1.1", "12.3.0"), new()

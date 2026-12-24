@@ -126,6 +126,7 @@ internal static class ReportEnvelopeJsonWriter
         ["status"] = report.Status,
         ["registryStanding"] = report.Content.Standing?.Word ?? string.Empty,
         ["transitive"] = report.IsTransitive,
+        ["compareUrl"] = report.Content.CompareUrl,
         ["generatedAt"] = report.GeneratedAt.ToString("o", CultureInfo.InvariantCulture),
     };
 }

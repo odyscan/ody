@@ -35,6 +35,12 @@ internal sealed record ChangeReportContent(
     /// <summary>The maintainers' guides for the majors this update crosses, lowest first; empty when it crosses none.</summary>
     public IReadOnlyList<MigrationGuide> MigrationGuides { get; init; } = [];
 
+    /// <summary>The GitHub page that compares the update's two versions; empty when none is known.</summary>
+    public string CompareUrl { get; init; } = string.Empty;
+
+    /// <summary>Whether the lookup for <see cref="CompareUrl"/> failed or was not made, so a later scan tries it again.</summary>
+    public bool HasUnreadCompareLink { get; init; }
+
     /// <summary>
     /// Whether release notes or migration guides may exist that the scan could not read, as offline or when
     /// rate-limited. A later scan that can read them updates the report. False on rows from before it.

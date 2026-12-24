@@ -20,6 +20,7 @@ internal sealed class UpdateReportWriter(
     IReportGenerator reportGenerator,
     MigrationGuideLookup migrationGuides,
     PrereleaseNotesLookup prereleaseNotes,
+    ICompareLinkFinder compareLinks,
     ILogger<LocalReportWriter> logger)
 {
     public async Task<ReportWriteResult> WriteAsync(
@@ -72,7 +73,7 @@ internal sealed class UpdateReportWriter(
         }
 
         await reports
-            .UpsertAsync(open with { GeneratedAt = DateTime.UtcNow, Content = fresh }, [], ct)
+            .UpsertAsync(open with { GeneratedAt = DateTime.UtcNow, Content = refresh.Fresh }, [], ct)
             .ConfigureAwait(false);
         LogUpdated(open, refresh.SaysSomethingNew);
         return refresh.SaysSomethingNew && !open.IsSuppressed ? ReportWriteResult.UpdatedOnly : ReportWriteResult.None;
@@ -102,7 +103,10 @@ internal sealed class UpdateReportWriter(
         var guides = await migrationGuides
             .ForAsync(inputs.Entry, plan.FromVersion, plan.Deltas, online: context.CheckAdvisories, ct)
             .ConfigureAwait(false);
-        return plan with { MigrationGuides = guides };
+        var compareLink = !plan.HasBaseline ? CompareLink.None
+            : !context.CheckAdvisories ? CompareLink.NotLookedUp
+            : await compareLinks.FindAsync(context.Sources, plan.FromVersion, plan.ToVersion, ct).ConfigureAwait(false);
+        return plan with { MigrationGuides = guides, CompareLink = compareLink };
     }
 
     /// <summary>Writes the update and baseline rows, and retires every other open row.</summary>

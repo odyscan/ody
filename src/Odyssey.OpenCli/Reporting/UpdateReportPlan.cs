@@ -32,6 +32,9 @@ internal sealed record UpdateReportPlan
     /// <summary>The maintainers' guides for the majors the update crosses.</summary>
     public MigrationGuideAnswer MigrationGuides { get; init; } = MigrationGuideAnswer.None;
 
+    /// <summary>The GitHub page that compares the update's two versions.</summary>
+    public CompareLink CompareLink { get; init; } = CompareLink.None;
+
     /// <summary>The newest stable new version the registry offers, which the update moves to.</summary>
     public VersionDelta Newest => Deltas[^1];
 
@@ -131,6 +134,8 @@ internal sealed record UpdateReportPlan
             stated)
         {
             MigrationGuides = MigrationGuides.Guides,
+            CompareUrl = CompareLink.Url,
+            HasUnreadCompareLink = CompareLink.CouldNotLook,
             HasUnreadNotes = hasUnreadNotes,
         };
 

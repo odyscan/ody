@@ -30,7 +30,8 @@ public static class NuGetScannerServiceCollectionExtensions
             services.AddEcosystem<NuGetEcosystem>();
             services.AddOptions<NuGetScannerOptions>();
 
-            services.AddSingleton<INuGetServiceIndex, NuGetServiceIndex>();
+            services.AddSingleton<NuGetServiceIndex>();
+            services.AddSingleton<INuGetServiceIndex>(sp => sp.GetRequiredService<NuGetServiceIndex>());
 
             static int MaxRedirects(IServiceProvider sp) =>
                 sp.GetRequiredService<IOptions<NuGetScannerOptions>>().Value.MaxRedirects;
@@ -61,6 +62,7 @@ public static class NuGetScannerServiceCollectionExtensions
             services.AddSingleton<INuGetReleaseNotesProvider, NuGetReleaseNotesProvider>();
             services.AddKeyedSingleton<IVersionDetector, NuGetVersionDetector>(NuGetEcosystem.Key);
             services.AddKeyedSingleton<IVersionEnricher, NuGetMetadataEnricher>(ScanSourceType.NuGet);
+            services.AddKeyedSingleton<IPublishedCommitReader, NuGetCommitReader>(ScanSourceType.NuGet);
 
             services.TryAddEnumerable(ServiceDescriptor.Singleton<IVersionMetadataComparer, NuGetVersionMetadataComparer>());
             return services;

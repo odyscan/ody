@@ -96,8 +96,8 @@ upgrades, the frozen integrations with an upgrade held back, those with a notice
 and those up to date. `ody report list` shows every open report, and `scan --json` lists every integration.
 
 A scan that can read release notes or migration guides that an earlier one could not, such as after a rate limit,
-updates the open report and prints how many it updated (`summary.reportsUpdated` in `--json`). Held-back reports of
-frozen packages are updated too, but not counted.
+updates the open report and prints how many it updated (`summary.reportsUpdated` in `--json`). A compare link found
+later is added without being counted. Held-back reports of frozen packages are updated too, but not counted.
 
 - `--no-enrichment` skips looking online for missing release-note and changelog sources, and skips the
   security advisory checks, for direct and transitive packages. Release-note sources found earlier are still
@@ -142,7 +142,8 @@ adds the reports hidden because their integration is frozen (see
 `report show` prints a digest of the open reports for the matching integrations: the advisories, the
 maintainers' migration guide for each major the upgrade crosses, then the breaking changes, deprecations
 and compatibility notes, each with the version that brought it, newest first. A digest stays near one
-screen, so it counts what it leaves out and gives the command for the rest.
+screen, so it counts what it leaves out and gives the command for the rest. `Compare:` at the top links the GitHub page
+with every commit between the two versions, when the repository has both.
 `--full` prints every version with its release notes instead. Name the package as `npm:aws-sdk`, as a bare
 name for every ecosystem, or with `-i` and `-e`; the name may be a glob.
 
