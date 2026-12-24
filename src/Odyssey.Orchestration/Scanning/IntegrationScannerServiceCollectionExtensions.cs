@@ -52,13 +52,16 @@ public static class IntegrationScannerServiceCollectionExtensions
             services.AddKeyedSingleton<IVersionEnricher, GitHubChangelogEnricher>(ScanSourceType.Changelog);
             services.AddSingleton<ReleasePageReader>();
             services.AddSingleton<ILinkedNotesReader, LinkedNotesReader>();
-            services.AddKeyedSingleton<IVersionEnricher, GitHubReleasesEnricher>(ScanSourceType.GitHubReleases);
+            services.AddSingleton<GitHubReleasesEnricher>();
+            services.AddKeyedSingleton<IVersionEnricher>(
+                ScanSourceType.GitHubReleases, (sp, _) => sp.GetRequiredService<GitHubReleasesEnricher>());
             services.AddKeyedSingleton<IPackageChangelogLocator, NpmPackageChangelogLocator>(ScanSourceType.Npm);
 
             services.AddSingleton<VersionSourceFactory>();
 
             services.AddSingleton<IIntegrationScanner, IntegrationScannerService>();
             services.AddSingleton<IPrereleaseNotesReader, PrereleaseNotesReader>();
+            services.AddSingleton<ICompareLinkFinder, CompareLinkFinder>();
 
             services.AddScanPipeline();
 

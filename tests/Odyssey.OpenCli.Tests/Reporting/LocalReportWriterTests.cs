@@ -530,6 +530,8 @@ public sealed class LocalReportWriterTests : IDisposable
         var row = (await _fixture.RowsAsync(entry.Id)).Single();
         await Assert.That(row.FromVersion).IsEqualTo("unknown");
         await Assert.That(row.ToVersion).IsEqualTo("8.5.0");
+        await Assert.That(row.Content.HasUnreadCompareLink).IsFalse();
+        await Assert.That(_fixture.CompareLinks.Asked).IsEmpty().Because("there is no version to compare from");
     }
 
     [Test]

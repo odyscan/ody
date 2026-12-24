@@ -51,6 +51,7 @@ public static class NpmScannerServiceCollectionExtensions
                     MaxRedirects,
                     automaticDecompression: DecompressionMethods.All);
             services.AddKeyedSingleton<IVersionDetector, NpmVersionDetector>(NpmEcosystem.Key);
+            services.AddKeyedSingleton<IPublishedCommitReader, NpmCommitReader>(ScanSourceType.Npm);
 
             services.TryAddEnumerable(ServiceDescriptor.Singleton<IVersionMetadataComparer, NpmVersionMetadataComparer>());
             return services;

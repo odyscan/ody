@@ -94,6 +94,10 @@ internal static class MarkdownReportFormatter
             AppendNotesUrl(sb, onlyVersion);
             AppendNoNotesReason(sb, onlyVersion);
         }
+        if (content.CompareUrl.Length > 0)
+        {
+            sb.Append("Compare: ").AppendLine(content.CompareUrl.ToMarkdownCodeSpan());
+        }
         if (content.ManifestPaths is { Count: > 0 })
         {
             sb.Append(row.IsTransitive ? "**Resolved in:** " : "**Declared in:** ")

@@ -6,15 +6,20 @@ namespace Odyssey.OpenCli.Reporting;
 /// An open update report beside the one a later scan would write for the same upgrade. The later one replaces it only
 /// when it gains something and loses nothing, so a source that fails this time never makes a report worse.
 /// </summary>
-internal sealed record ReportRefresh(ChangeReportContent Open, ChangeReportContent Fresh)
+internal sealed record ReportRefresh(ChangeReportContent Open, ChangeReportContent Found)
 {
+    /// <summary>What the later scan found, with the open report's compare link when it found none.</summary>
+    public ChangeReportContent Fresh { get; } = Found.CompareUrl.Length > 0 || Open.CompareUrl.Length == 0
+        ? Found
+        : Found with { CompareUrl = Open.CompareUrl, HasUnreadCompareLink = false };
+
     /// <summary>
     /// Whether a scan that found <paramref name="versions"/> is worth building the report for, before anything more is
     /// looked up.
     /// </summary>
     public static bool MayImprove(
         ChangeReportContent open, IReadOnlyList<ChangeReportContent.IntermediateVersion> versions) =>
-        (open.HasUnreadNotes || GainsNotes(open, versions) || ListsNewVersion(open, versions))
+        (open.HasUnreadNotes || open.HasUnreadCompareLink || GainsNotes(open, versions) || ListsNewVersion(open, versions))
         && !LosesNotes(open, versions);
 
     public bool Improves => Gains && !Loses;
@@ -33,6 +38,8 @@ internal sealed record ReportRefresh(ChangeReportContent Open, ChangeReportConte
         GainsNotes(Open, Fresh.IntermediateVersions)
         || ListsNewVersion(Open, Fresh.IntermediateVersions)
         || HasFindingMissingFrom(Fresh, Open)
+        || (Open.CompareUrl.Length == 0 && Fresh.CompareUrl.Length > 0)
+        || (Open.HasUnreadCompareLink && !Fresh.HasUnreadCompareLink)
         || (Open.HasUnreadNotes && !Fresh.HasUnreadNotes);
 
     /// <summary>A finding may go only when everything was read, since then it is no longer there to find.</summary>

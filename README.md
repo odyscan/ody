@@ -41,6 +41,7 @@ A trimmed report for `commander`, locked at 13.1.0:
 # npm · commander 13.1.0 → 15.1.0
 
 **Severity:** Critical
+Compare: https://github.com/tj/commander.js/compare/v13.1.0...v15.1.0
 **Declared in:** package.json
 
 Severity: Critical, upgrade 13.1.0 → 15.1.0, 1 breaking change(s), 10 new feature(s)

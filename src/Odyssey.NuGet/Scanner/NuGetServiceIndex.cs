@@ -28,6 +28,8 @@ internal sealed class NuGetServiceIndex(
         "SearchQueryService",
     ];
 
+    private static readonly string[] PackageBaseAddressTypes = ["PackageBaseAddress/3.0.0"];
+
     // ponytail: never evicted; a feed that moves a resource is picked up on restart. Add a TTL if one does.
     private readonly ConcurrentDictionary<(string Url, AuthCredential Credential), IReadOnlyList<ServiceIndexResource>> _resourceCache = new();
 
@@ -94,6 +96,17 @@ internal sealed class NuGetServiceIndex(
         return FindResource(resources, RegistrationTypes)
             ?? throw new NuGetFeedCapabilityException(
                 $"The feed at '{serviceIndexUrl.ToCredentialSafeUrl()}' has no RegistrationsBaseUrl resource.");
+    }
+
+    /// <summary>
+    /// The base URL of the feed's package files, such as <c>https://api.nuget.org/v3-flatcontainer/</c>, or null when
+    /// it serves none.
+    /// </summary>
+    internal async Task<string?> FindPackageBaseAddressAsync(
+        string serviceIndexUrl, AuthCredential credential, CancellationToken cancellationToken)
+    {
+        var (_, resources) = await OpenAsync(serviceIndexUrl, credential, cancellationToken);
+        return FindResource(resources, PackageBaseAddressTypes);
     }
 
     private async Task<(NuGetFeed Feed, IReadOnlyList<ServiceIndexResource> Resources)> OpenAsync(

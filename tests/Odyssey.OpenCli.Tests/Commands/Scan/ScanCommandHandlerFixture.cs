@@ -99,6 +99,7 @@ internal sealed class ScanCommandHandlerFixture : IDisposable
             TimeProvider.System));
         services.AddSingleton<IPrereleaseNotesReader>(new Reporting.FakePrereleaseNotesReader());
         services.AddSingleton<PrereleaseNotesLookup>();
+        services.AddSingleton<ICompareLinkFinder>(new Reporting.FakeCompareLinkFinder());
         services.AddSingleton<UpdateReportWriter>();
         services.AddSingleton<IReportWriter, LocalReportWriter>();
         services.AddSingleton<IIntegrationScanner>(Scanner);

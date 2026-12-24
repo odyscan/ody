@@ -38,6 +38,8 @@ internal sealed class LocalReportWriterFixture : IDisposable
 
     public FakePrereleaseNotesReader PrereleaseNotes { get; } = new();
 
+    public FakeCompareLinkFinder CompareLinks { get; } = new();
+
     public IReportGenerator Generator { get; } =
         new RuleBasedReportGenerator(NullLogger<RuleBasedReportGenerator>.Instance, []);
 
@@ -96,7 +98,7 @@ internal sealed class LocalReportWriterFixture : IDisposable
             AdvisoriesFrom(advisoryProvider), advisoryLogger ?? NullLogger<IntegrationAdvisoryCheck>.Instance);
         var reader = new ReportInputsReader(LocalStore, Reports, Versions, advisories, Comparers);
         var logger = NullLogger<LocalReportWriter>.Instance;
-        var updates = new UpdateReportWriter(reader, Reports, generator ?? Generator, OfflineMigrationGuides(), new PrereleaseNotesLookup(PrereleaseNotes), logger);
+        var updates = new UpdateReportWriter(reader, Reports, generator ?? Generator, OfflineMigrationGuides(), new PrereleaseNotesLookup(PrereleaseNotes), CompareLinks, logger);
         return new LocalReportWriter(LocalStore, Reports, updates, reader, logger);
     }
 

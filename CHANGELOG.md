@@ -6,6 +6,13 @@ below, so add each change under Unreleased as it lands.
 
 ## [Unreleased]
 
+### Added
+
+- Each upgrade report links the GitHub page that compares the two versions, as `Compare:` at the top and as
+  `compareUrl` in `--json`. The link uses the repository's own tags. A version without a tag uses the commit that npm or
+  NuGet records for it. When neither is found, there is no link. The tags are read once per repository and cost no
+  GitHub API quota.
+
 ## [0.3.0] - 2026-12-24
 
 ### Breaking

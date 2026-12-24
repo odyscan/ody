@@ -23,6 +23,9 @@ internal sealed class FakeScannerRegistrations : IKeyedServiceProvider
     public void AddPackageChangelogLocator(ScanSourceType sourceType, IPackageChangelogLocator locator) =>
         _services[(typeof(IPackageChangelogLocator), sourceType)] = locator;
 
+    public void AddCommitReader(ScanSourceType sourceType, IPublishedCommitReader reader) =>
+        _services[(typeof(IPublishedCommitReader), sourceType)] = reader;
+
     public IntegrationScannerService CreateScanner(
         ILogger<IntegrationScannerService>? logger = null, TimeProvider? timeProvider = null) =>
         new(new VersionSourceFactory(this, NullLogger<VersionSourceFactory>.Instance),

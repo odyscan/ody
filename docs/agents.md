@@ -90,6 +90,9 @@ each major the upgrade crosses (`major` is null for a guide that names none), an
 deprecations and compatibility notes with the `version` that brought each. The `more…` counts say what was
 left out; `report show --full --json` gives the whole report as `markdown`.
 
+`compareUrl` is the GitHub page that compares the two versions, for when the notes don't say enough. It is empty when
+no link was found; a later scan may add it.
+
 ## After the upgrade
 
 Once the change is merged, run `ody discover` and `ody scan` again. ody sees the new version, retires the

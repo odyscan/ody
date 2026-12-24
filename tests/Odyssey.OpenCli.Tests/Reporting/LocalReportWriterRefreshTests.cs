@@ -13,6 +13,7 @@ namespace Odyssey.OpenCli.Tests.Reporting;
 public sealed class LocalReportWriterRefreshTests : IDisposable
 {
     private const string From = "1.0.0";
+    private const string CompareUrl = "https://github.com/test/repo/compare/v1.0.0...v2.0.0";
     private const string Removed = "### Removed\n- The old parser";
     private const string OtherRemoved = "### Removed\n- The sync API";
     private const string Added = "- Added a browser build";
@@ -130,6 +131,72 @@ public sealed class LocalReportWriterRefreshTests : IDisposable
 
         await Assert.That((await RowAsync(entry)).Content.MigrationGuides).IsEquivalentTo([guide]);
         await Assert.That(result.Updated).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task WriteReportsAsync_CompareLinkFoundLater_AddsItWithoutCountingAnUpdate()
+    {
+        var entry = await SeedAsync();
+        await WriteAsync(First(entry, Version("2.0.0", Release(Added))) with { CheckAdvisories = false });
+        await Assert.That(_fixture.CompareLinks.Asked).IsEmpty().Because("an offline scan sends nothing");
+
+        _fixture.CompareLinks.Link = new CompareLink(CompareUrl, CouldNotLook: false);
+        var result = await WriteAsync(Rescan(entry, Version("2.0.0", Release(Added))));
+
+        await Assert.That((await RowAsync(entry)).Content.CompareUrl).IsEqualTo(CompareUrl);
+        await Assert.That(_fixture.CompareLinks.Asked).IsEquivalentTo([(From, "2.0.0")]);
+        await Assert.That(result.Updated).IsEqualTo(0).Because("the link is no news about the upgrade");
+    }
+
+    [Test]
+    public async Task WriteReportsAsync_CompareLookupFailsOnARescan_KeepsTheLink()
+    {
+        var entry = await SeedAsync();
+        _fixture.CompareLinks.Link = new CompareLink(CompareUrl, CouldNotLook: false);
+        await WriteAsync(First(entry, Version("2.0.0")));
+
+        _fixture.CompareLinks.Link = CompareLink.NotLookedUp;
+        await WriteAsync(Rescan(entry, Version("2.0.0", Release(Removed))));
+
+        var content = (await RowAsync(entry)).Content;
+        await Assert.That(content.Report.Severity).IsEqualTo(Severity.Critical);
+        await Assert.That(content.CompareUrl).IsEqualTo(CompareUrl);
+        await Assert.That(content.HasUnreadCompareLink).IsFalse().Because("the report has its link");
+    }
+
+    [Test]
+    public async Task WriteReportsAsync_CompareLookupFailsOnline_MarksOnlyTheLinkForALaterScan()
+    {
+        var entry = await SeedAsync();
+        _fixture.CompareLinks.Link = CompareLink.NotLookedUp;
+        await WriteAsync(First(entry, Version("2.0.0", Release(Added))));
+
+        var marked = (await RowAsync(entry)).Content;
+        await Assert.That(marked.HasUnreadCompareLink).IsTrue();
+        await Assert.That(marked.HasUnreadNotes).IsFalse();
+
+        _fixture.CompareLinks.Link = new CompareLink(CompareUrl, CouldNotLook: false);
+        await WriteAsync(Rescan(entry, Version("2.0.0", Release(Added))));
+
+        var found = (await RowAsync(entry)).Content;
+        await Assert.That(found.CompareUrl).IsEqualTo(CompareUrl);
+        await Assert.That(found.HasUnreadCompareLink).IsFalse();
+    }
+
+    [Test]
+    public async Task WriteReportsAsync_CompareLookupFailsWhileAFindingGoes_StillRemovesTheFinding()
+    {
+        var entry = await SeedAsync();
+        await WriteAsync(First(entry, Version("2.0.0")));
+        var row = await RowAsync(entry);
+        var guide = new MigrationGuide(2, "https://github.com/test/repo/blob/main/docs/v2.md");
+        await _fixture.Reports.UpsertAsync(
+            row with { Content = row.Content with { MigrationGuides = [guide] } }, [], CancellationToken.None);
+
+        _fixture.CompareLinks.Link = CompareLink.NotLookedUp;
+        await WriteAsync(Rescan(entry, Version("2.0.0", Release(Removed))));
+
+        await Assert.That((await RowAsync(entry)).Content.MigrationGuides).IsEmpty();
     }
 
     [Test]
