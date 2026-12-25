@@ -75,7 +75,8 @@ internal sealed partial class GitHubReleasesEnricher
             return older.Release;
 
         var tags = LookupTags(version.Version, learnedPrefix, version.BareOnFirstPage, BareConvention(firstPage));
-        return await TryFetchTagAsync(repo.Owner, repo.Name, tags, credential, cancellationToken) is { } tagged
+        var existing = await ExistingAsync(repo, tags, cancellationToken);
+        return await TryFetchTagAsync(repo.Owner, repo.Name, existing, credential, cancellationToken) is { } tagged
             ? MatchByName(ToReleaseList([tagged], page: 0), version.Version, version.PackageNames) ?? tagged
             : older.Release;
     }

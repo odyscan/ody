@@ -244,7 +244,7 @@ public sealed partial class NuGetPublicApiComparerTests
         });
         var clients = new SingleClientHttpClientFactory(new HttpClient(http));
         var comparer = new NuGetPublicApiComparer(
-            clients, new NuGetServiceIndex(clients, NullLogger<NuGetServiceIndex>.Instance), NullLogger<NuGetPublicApiComparer>.Instance);
+            clients, new NuGetServiceIndex(clients, TimeProvider.System, NullLogger<NuGetServiceIndex>.Instance), NullLogger<NuGetPublicApiComparer>.Instance);
         return comparer.CompareAsync(
             new SourceDescriptor(ScanSourceType.NuGet, feed, new AuthCredential("secret", CredentialScheme.BearerToken), "Test.Pkg"), "1.0.0", "2.0.0-Beta", CancellationToken.None);
     }

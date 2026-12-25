@@ -14,8 +14,8 @@ namespace Odyssey.Npm.Scanner;
 /// <summary>Detects an npm package's versions from its registry packument.</summary>
 /// <remarks>
 /// With no <see cref="ScanContext.AfterVersion"/>, it reads the full packument and returns every version. With one, it
-/// reads the much smaller abbreviated packument: versions semver-above it are new, and only they get a version document
-/// fetched. Dates need the full packument, so it is fetched once, and only when something needs a date.
+/// reads the much smaller abbreviated packument: versions semver-above it are new. The full packument, with their
+/// documents and dates, is fetched once, and only when there is one to read. A document it lacks or garbles is fetched alone.
 /// </remarks>
 internal sealed partial class NpmVersionDetector(
     NpmRegistryClient registryClient,
@@ -114,46 +114,53 @@ internal sealed partial class NpmVersionDetector(
         return new VersionDetection(results, Enumerated: context.IncludePrerelease && !dropped);
     }
 
-    private async Task<(string Version, NpmVersionDocument? Doc, bool Error)[]> FetchVersionDocumentsAsync(
+    private async Task<(string Version, NpmVersionDocument? Doc)[]> ReadVersionDocumentsAsync(
         SourceDescriptor source,
-        IEnumerable<string> versions,
+        IReadOnlyList<string> versions,
         IReadOnlySet<string> awaited,
+        NpmFullPackument? packument,
         CancellationToken cancellationToken)
     {
         using var semaphore = new SemaphoreSlim(options.Value.MaxConcurrentRequests);
         return await Task.WhenAll(versions.Select(async version =>
+            (version, packument?.ReadVersion(version, logger)
+                ?? await FetchVersionDocumentAsync(source, version, awaited.Contains(version), semaphore, cancellationToken))));
+    }
+
+    private async Task<NpmVersionDocument?> FetchVersionDocumentAsync(
+        SourceDescriptor source,
+        string version,
+        bool isAwaited,
+        SemaphoreSlim semaphore,
+        CancellationToken cancellationToken)
+    {
+        await semaphore.WaitAsync(cancellationToken);
+        try
         {
-            await semaphore.WaitAsync(cancellationToken);
-            try
-            {
-                return await registryClient.GetVersionMetadataAsync(
-                    source.Url, source.PackageId!, version, source.Credential, cancellationToken)
-                    is { } doc
-                    ? (version, doc, error: false)
-                    : (version, doc: null, error: true);
-            }
-            catch (Exception ex) when (awaited.Contains(version) && ex.IsFailureNotCancellation(cancellationToken))
-            {
-                logger.LogWarning(
-                    "The npm registry at {RegistryHost} did not answer for version metadata; restatements have less detail.",
-                    HostOf(source));
-                logger.LogInformation(ex,
-                    "Version metadata for '{PackageId}@{Version}' could not be read; its restatement will have less detail.",
-                    source.PackageId, version);
-                return (version, doc: null, error: true);
-            }
-            catch (JsonException ex)
-            {
-                logger.LogWarning(ex,
-                    "Version metadata for '{PackageId}@{Version}' could not be read; skipping it.",
-                    source.PackageId, version);
-                return (version, doc: null, error: true);
-            }
-            finally
-            {
-                semaphore.Release();
-            }
-        }));
+            return await registryClient.GetVersionMetadataAsync(
+                source.Url, source.PackageId!, version, source.Credential, cancellationToken);
+        }
+        catch (Exception ex) when (isAwaited && ex.IsFailureNotCancellation(cancellationToken))
+        {
+            logger.LogWarning(
+                "The npm registry at {RegistryHost} did not answer for version metadata; restatements have less detail.",
+                HostOf(source));
+            logger.LogInformation(ex,
+                "Version metadata for '{PackageId}@{Version}' could not be read; its restatement will have less detail.",
+                source.PackageId, version);
+            return null;
+        }
+        catch (JsonException ex)
+        {
+            logger.LogWarning(ex,
+                "Version metadata for '{PackageId}@{Version}' could not be read; skipping it.",
+                source.PackageId, version);
+            return null;
+        }
+        finally
+        {
+            semaphore.Release();
+        }
     }
 
     private static string SerializeDeprecation(string? deprecated) =>
@@ -167,21 +174,23 @@ internal sealed partial class NpmVersionDetector(
                 RegistryStandingBag.OfferedNode),
             JsonOptions);
 
-    private async Task<Dictionary<string, string>?> ReadPublishTimesAsync(
+    /// <summary>The full packument, or null when it cannot be read: that costs the dates, never a version.</summary>
+    private async Task<NpmFullPackument?> ReadFullPackumentAsync(
         SourceDescriptor source,
         CancellationToken cancellationToken)
     {
         try
         {
-            if (await registryClient.GetPublishTimesAsync(
-                    source.Url, source.PackageId!, source.Credential, cancellationToken) is { } time)
+            var packument = await registryClient.GetFullPackumentAsync(
+                source.Url, source.PackageId!, source.Credential, cancellationToken);
+            if (packument?.Time is null)
             {
-                return time;
+                logger.LogWarning(
+                    "The full packument for '{PackageId}' has no publish dates; its new versions get no date.",
+                    source.PackageId);
             }
 
-            logger.LogWarning(
-                "The full packument for '{PackageId}' has no publish dates; its new versions get no date.",
-                source.PackageId);
+            return packument;
         }
         catch (ResponseTooLargeException ex)
         {

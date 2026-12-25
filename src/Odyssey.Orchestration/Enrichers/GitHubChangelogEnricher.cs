@@ -29,15 +29,15 @@ internal sealed partial class GitHubChangelogEnricher(
 
     /// <summary>
     /// The most changelogs held at once. Repository URLs come from untrusted input, so the cache needs a
-    /// cap. At the bounds below an entry holds about 3 MB, so 20 entries stay near 66 MB.
+    /// cap. At the bounds below an entry holds about 5 MB, so 20 entries stay near 105 MB.
     /// </summary>
     internal const int MaxCacheEntries = 20;
 
     /// <summary>
-    /// The largest changelog cached, in characters; big enough for Angular's, close to a megabyte. A file
+    /// The largest changelog cached, in characters; big enough for Angular's, over a megabyte and growing. A file
     /// under <see cref="MaxChangelogBytes"/> can still be too costly to keep.
     /// </summary>
-    internal const int MaxCacheableChars = 1024 * 1024;
+    internal const int MaxCacheableChars = 2 * 1024 * 1024;
 
     /// <summary>
     /// The most lines cached for one changelog. Each line costs about 40 bytes on its own, so a file of

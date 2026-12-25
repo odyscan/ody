@@ -16,4 +16,7 @@ internal static class TestFeed
             NuGetFeedJson.ServiceIndexUrl,
             AuthCredential.None,
             NullLogger.Instance);
+
+    /// <summary>A registration cache with nothing in it yet.</summary>
+    public static NuGetRegistrationCache EmptyCache() => new(TimeProvider.System, NullLogger.Instance);
 }

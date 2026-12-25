@@ -36,6 +36,9 @@ internal sealed class NuGetFeed(
 
     public Uri? ServiceIndexUri { get; } = Uri.TryCreate(serviceIndexUrl, UriKind.Absolute, out var serviceIndexUri) ? serviceIndexUri : null;
 
+    /// <summary>What an answer from <paramref name="url"/> is kept under.</summary>
+    public NuGetFeedRequest RequestFor(string url) => new(ServiceIndexUrl, _credential, url);
+
     /// <summary>Sends a GET, with the credential only when <paramref name="url"/> is on the service index's origin.</summary>
     /// <remarks>
     /// The whole body is buffered inside this call, so a size refusal throws here rather than at the next read.
@@ -71,11 +74,16 @@ internal sealed class NuGetFeed(
     /// naming the URL without its credential.
     /// </summary>
     public async Task<T?> GetJsonAsync<T>(string url, CancellationToken cancellationToken)
+        where T : class =>
+        (await GetSizedJsonAsync<T>(url, cancellationToken)).Document;
+
+    /// <summary><see cref="GetJsonAsync"/> with the size of the document's body.</summary>
+    public async Task<(T? Document, long Bytes)> GetSizedJsonAsync<T>(string url, CancellationToken cancellationToken)
         where T : class
     {
         using var response = await SendAsync(url, cancellationToken);
         if (response.StatusCode == HttpStatusCode.NotFound)
-            return null;
+            return (null, 0);
 
         if (!response.IsSuccessStatusCode)
         {
@@ -85,6 +93,7 @@ internal sealed class NuGetFeed(
                 response.StatusCode);
         }
 
-        return await response.Content.ReadFromJsonAsync<T>(NuGetSerializerOptions.Default, cancellationToken);
+        var document = await response.Content.ReadFromJsonAsync<T>(NuGetSerializerOptions.Default, cancellationToken);
+        return (document, response.Content.Headers.ContentLength ?? long.MaxValue);
     }
 }

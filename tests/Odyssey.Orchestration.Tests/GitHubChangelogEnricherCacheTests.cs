@@ -195,6 +195,21 @@ public sealed class GitHubChangelogEnricherCacheTests
     }
 
     [Test]
+    public async Task EnrichVersionAsync_ChangelogAsBigAsAngulars_IsCached()
+    {
+        const int angularsChangelogChars = 1_100_000;
+        var (enricher, handler) = CreateEnricher();
+        handler.AddResponse("CHANGELOG.md", $"# Changelog\n\n## [1.0.0] - 2024-01-01\n{new string('x', angularsChangelogChars)}");
+        var source = MakeSource();
+
+        await enricher.EnrichVersionAsync(source, "1.0.0", null, CancellationToken.None);
+        await enricher.EnrichVersionAsync(source, "1.0.0", null, CancellationToken.None);
+
+        await Assert.That(handler.SentRequests.Count).IsEqualTo(1)
+            .Because("a workspace with a dozen Angular packages read this file 2,710 times in one scan");
+    }
+
+    [Test]
     public async Task EnrichVersionAsync_ChangelogWithinTheCacheableBound_IsStillCached()
     {
         var (enricher, handler) = CreateEnricher();

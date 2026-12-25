@@ -41,6 +41,10 @@ internal static class GitHubReleasesEnricherSetup
         return (enricher, handler, logger);
     }
 
+    /// <summary>The paths of the releases looked up by their tag, in the order they were asked for.</summary>
+    internal static IEnumerable<string> TagLookups(FakeHttpMessageHandler handler) =>
+        handler.SentRequests.Select(request => request.RequestUri!.AbsolutePath).Where(path => path.Contains("/releases/tags/"));
+
     internal static ConcurrentBag<Activity> ListenForEnricherActivities()
     {
         var activities = new ConcurrentBag<Activity>();

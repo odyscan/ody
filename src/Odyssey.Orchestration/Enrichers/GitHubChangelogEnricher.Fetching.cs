@@ -14,7 +14,7 @@ internal sealed partial class GitHubChangelogEnricher
 
     /// <summary>
     /// Cap for a changelog fetch. The whole file is fetched, so it must fit a long-lived project's
-    /// changelog; Angular's is close to a megabyte.
+    /// changelog; Angular's is over a megabyte.
     /// </summary>
     internal const int MaxChangelogBytes = 4 * 1024 * 1024;
 

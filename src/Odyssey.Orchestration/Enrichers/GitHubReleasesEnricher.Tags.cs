@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Scanner;
 using Odyssey.Abstractions.Security.CredentialTrust;
@@ -23,6 +24,10 @@ internal sealed partial class GitHubReleasesEnricher
     /// <summary>A null value is a repository that is missing, private or blocked.</summary>
     private readonly ExpiringCache<(string Owner, string Repo), ReleaseList?> _tagCache =
         new("GitHub tag-list", CacheDuration, MaxTagCacheEntries, logger, timeProvider);
+
+    /// <summary>Repositories whose tag list could not be read, so that each version does not ask again.</summary>
+    private readonly ExpiringCache<(string Owner, string Repo), bool> _unreadableTagLists =
+        new("GitHub unreadable-tag-list", CacheDuration, MaxCacheEntries, logger, timeProvider);
 
     /// <summary>
     /// The tag <paramref name="version"/> was built from, or null. A package released under other version numbers, as
@@ -59,6 +64,29 @@ internal sealed partial class GitHubReleasesEnricher
             && await GetKnownTagsAsync(source, repo, cancellationToken) is { } tags
                 ? MatchDroppedMajor(tags, normalizedVersion)?.TagName
                 : null;
+    }
+
+    /// <summary>
+    /// Those of <paramref name="tags"/> the repository has, since a release cannot be at any other and each lookup
+    /// spends API quota. All of them when its tag list cannot be read.
+    /// </summary>
+    private async Task<IEnumerable<string>> ExistingAsync(
+        GitHubRepo repo, IEnumerable<string> tags, CancellationToken cancellationToken)
+    {
+        var key = (repo.Owner.ToLowerInvariant(), repo.Name.ToLowerInvariant());
+        if (_unreadableTagLists.TryGet(key, out _))
+            return tags;
+
+        try
+        {
+            return await GetTagsAsync(repo, cancellationToken) is { } list ? tags.Where(list.TagNames.Contains) : tags;
+        }
+        catch (Exception ex) when (ex.IsFailureNotCancellation(cancellationToken))
+        {
+            logger.LogDebug(ex, "The tag list of {Repository} could not be read; looking up every tag instead", repo.FullName);
+            _unreadableTagLists.Set(key, true);
+            return tags;
+        }
     }
 
     /// <summary>The repository's tags; for a private one, those of its newest releases, which the credential can read.</summary>

@@ -29,26 +29,17 @@ internal sealed class NpmRegistryClient(
     internal const int MaxVersionDocumentBytes = 2 * 1024 * 1024;
 
     /// <summary>The full packument, with every version's metadata and the <c>time</c> map, or null on 404.</summary>
-    internal Task<NpmFullPackument?> GetFullPackumentAsync(
-        string registryUrl,
-        string packageId,
-        AuthCredential credential,
-        CancellationToken cancellationToken) =>
-        FetchFullPackumentAsync<NpmFullPackument>(registryUrl, packageId, credential, cancellationToken);
-
-    /// <summary>Reads only the full packument's <c>time</c> map, the one npm document with publish dates.</summary>
-    /// <returns>
-    /// Version (plus "created" and "modified") to ISO-8601 time, or null on 404 or when there is no map.
-    /// </returns>
-    internal async Task<Dictionary<string, string>?> GetPublishTimesAsync(
+    internal async Task<NpmFullPackument?> GetFullPackumentAsync(
         string registryUrl,
         string packageId,
         AuthCredential credential,
         CancellationToken cancellationToken)
     {
-        var packument = await FetchFullPackumentAsync<NpmPackumentTimes>(
-            registryUrl, packageId, credential, cancellationToken);
-        return packument?.Time;
+        if (!TryBuildPackageUrl(registryUrl, packageId, out var url))
+            return null;
+
+        logger.LogDebug("Fetching full packument for '{PackageId}' from '{Url}'", packageId, url.ToCredentialSafeUrl());
+        return await FetchJsonAsync<NpmFullPackument>(url, credential, acceptHeader: null, maxResponseBytes: null, cancellationToken);
     }
 
     /// <summary>The abbreviated packument, without readmes and other bulk fields, or null on 404.</summary>
@@ -103,20 +94,6 @@ internal sealed class NpmRegistryClient(
     private void LogRefusedIdentifier(string value) =>
         logger.LogWarning(
             "Skipping npm request: {Reason}", UriPathSegmentExtensions.UnusableSegmentMessage(value));
-
-    private async Task<T?> FetchFullPackumentAsync<T>(
-        string registryUrl,
-        string packageId,
-        AuthCredential credential,
-        CancellationToken cancellationToken)
-        where T : class
-    {
-        if (!TryBuildPackageUrl(registryUrl, packageId, out var url))
-            return null;
-
-        logger.LogDebug("Fetching full packument for '{PackageId}' from '{Url}'", packageId, url.ToCredentialSafeUrl());
-        return await FetchJsonAsync<T>(url, credential, acceptHeader: null, maxResponseBytes: null, cancellationToken);
-    }
 
     private async Task<T?> FetchJsonAsync<T>(
         string url,

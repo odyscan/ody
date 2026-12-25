@@ -57,7 +57,7 @@ public sealed class NuGetCommitReaderTests
     {
         var clients = new SingleClientHttpClientFactory(new HttpClient(_http));
         var reader = new NuGetCommitReader(
-            clients, new NuGetServiceIndex(clients, NullLogger<NuGetServiceIndex>.Instance), NullLogger<NuGetCommitReader>.Instance);
+            clients, new NuGetServiceIndex(clients, TimeProvider.System, NullLogger<NuGetServiceIndex>.Instance), NullLogger<NuGetCommitReader>.Instance);
         return reader.ReadCommitAsync(
             new SourceDescriptor(ScanSourceType.NuGet, Feed, AuthCredential.None, "Test.Pkg"), "1.0.0-Beta", CancellationToken.None);
     }
