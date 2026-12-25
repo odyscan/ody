@@ -11,6 +11,7 @@ namespace Odyssey.NuGet.Scanner;
 /// </remarks>
 internal sealed class NuGetServiceIndex(
     IHttpClientFactory httpClientFactory,
+    TimeProvider clock,
     ILogger<NuGetServiceIndex> logger) : INuGetServiceIndex
 {
     private static readonly string[] RegistrationTypes =
@@ -35,6 +36,8 @@ internal sealed class NuGetServiceIndex(
     // ponytail: never evicted; a feed that moves a resource is picked up on restart. Add a TTL if one does.
     private readonly ConcurrentDictionary<(string Url, AuthCredential Credential), IReadOnlyList<ServiceIndexResource>> _resourceCache = new();
 
+    private readonly NuGetRegistrationCache _registrations = new(clock, logger);
+
     /// <inheritdoc/>
     public async Task<INuGetRegistrationClient> GetRegistrationClientAsync(
         string serviceIndexUrl,
@@ -48,7 +51,7 @@ internal sealed class NuGetServiceIndex(
                 $"The feed at '{serviceIndexUrl.ToCredentialSafeUrl()}' has no Registration (PackageMetadata) resource. " +
                 "Check that the URL is a NuGet V3 service index.");
 
-        return new NuGetRegistrationClient(feed, registrationsBaseUrl);
+        return new NuGetRegistrationClient(feed, registrationsBaseUrl, _registrations);
     }
 
     /// <inheritdoc/>
@@ -65,7 +68,7 @@ internal sealed class NuGetServiceIndex(
                 "Check that the URL is a NuGet V3 service index.");
 
         var details = FindResource(resources, RegistrationTypes) is { } registrationsBaseUrl
-            ? new NuGetPackageDetailsClient(new NuGetRegistrationClient(feed, registrationsBaseUrl))
+            ? new NuGetPackageDetailsClient(new NuGetRegistrationClient(feed, registrationsBaseUrl, _registrations))
             : null;
 
         return new NuGetSearchClient(feed, searchUrl, details);
@@ -84,7 +87,7 @@ internal sealed class NuGetServiceIndex(
                 $"The feed at '{serviceIndexUrl.ToCredentialSafeUrl()}' has no PackageMetadata (Registration) resource. " +
                 "Check that the URL is a NuGet V3 service index with a Registration endpoint.");
 
-        return new NuGetPackageDetailsClient(new NuGetRegistrationClient(feed, registrationsBaseUrl));
+        return new NuGetPackageDetailsClient(new NuGetRegistrationClient(feed, registrationsBaseUrl, _registrations));
     }
 
     /// <inheritdoc/>

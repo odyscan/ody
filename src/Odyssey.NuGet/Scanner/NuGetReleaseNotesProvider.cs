@@ -46,17 +46,13 @@ internal sealed class NuGetReleaseNotesProvider(
             return null;
         }
 
-        var registrationsBaseUrl = await serviceIndex
-            .GetRegistrationsBaseUrlAsync(serviceIndexUrl, credential, cancellationToken);
-
-        var leafUrl = $"{registrationsBaseUrl.TrimEnd('/')}/{packageSegment}/{versionSegment}.json";
-
-        var leaf = await FetchJsonAsync<RegistrationLeafResponse>(feed, leafUrl, cancellationToken);
-        if (string.IsNullOrWhiteSpace(leaf?.CatalogEntry))
+        var entryUrl = await FindListedEntryUrlAsync(serviceIndexUrl, packageId, version, credential, cancellationToken);
+        if (entryUrl.Length == 0)
+            entryUrl = await ReadEntryUrlFromLeafAsync(feed, credential, $"{packageSegment}/{versionSegment}.json", cancellationToken);
+        if (entryUrl.Length == 0)
             return null;
 
-        var entry = await FetchJsonAsync<CatalogEntryResponse>(
-            feed, leaf.CatalogEntry, cancellationToken);
+        var entry = await FetchJsonAsync<CatalogEntryResponse>(feed, entryUrl, cancellationToken);
         if (string.IsNullOrWhiteSpace(entry?.ReleaseNotes))
             return null;
 
@@ -79,6 +75,36 @@ internal sealed class NuGetReleaseNotesProvider(
 
         var text = await FetchStringAsync(feed, fileUrl, cancellationToken);
         return text is null ? null : new NuGetReleaseNotes(text, trimmed.ToCredentialSafeUrl());
+    }
+
+    /// <summary>The entry the package's version list names, or empty when it names none or cannot be read.</summary>
+    private async Task<string> FindListedEntryUrlAsync(
+        string serviceIndexUrl, string packageId, string version, AuthCredential credential, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var registration = await serviceIndex.GetRegistrationClientAsync(serviceIndexUrl, credential, cancellationToken);
+            return await registration.FindCatalogEntryUrlAsync(packageId, version, cancellationToken);
+        }
+        catch (Exception ex) when (ex.IsFailureNotCancellation(cancellationToken))
+        {
+            logger.LogInformation(
+                ex,
+                "The version list of '{PackageId}' could not be read; reading the registration of {Version} instead.",
+                packageId, version);
+            return string.Empty;
+        }
+    }
+
+    /// <summary>The entry the version's own registration document names, for when the version list gives none.</summary>
+    private async Task<string> ReadEntryUrlFromLeafAsync(
+        NuGetFeed feed, AuthCredential credential, string leafPath, CancellationToken cancellationToken)
+    {
+        var registrationsBaseUrl = await serviceIndex
+            .GetRegistrationsBaseUrlAsync(feed.ServiceIndexUrl, credential, cancellationToken);
+        var leaf = await FetchJsonAsync<RegistrationLeafResponse>(
+            feed, $"{registrationsBaseUrl.TrimEnd('/')}/{leafPath}", cancellationToken);
+        return leaf?.CatalogEntry?.Trim() ?? string.Empty;
     }
 
     private static bool LooksLikeHtmlDocument(string body)

@@ -30,6 +30,12 @@ below, so add each change under Unreleased as it lands.
   - Open reports from an earlier ody get this at the next scan.
 - The deprecation note of a NuGet package names the package its registry suggests instead.
 
+### Changed
+
+- `ody scan` sends far fewer requests, with the same reports. It reads all of an npm package's versions from one
+  document instead of one request per version, reads a NuGet package's version list once, looks up only the GitHub
+  tags that exist, and downloads a changelog as big as Angular's once per scan.
+
 ## [0.3.0] - 2026-12-24
 
 ### Breaking

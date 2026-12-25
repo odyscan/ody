@@ -143,7 +143,7 @@ public sealed class GitHubReleasesEnricherRequestAndBodyTests
 
         await Assert.That(logger.Warnings)
             .Contains(warning => warning.Contains(UriPathSegmentExtensions.UnusableSegmentMessage(version)));
-        await Assert.That(handler.SentRequests.Skip(1).Select(request => request.RequestUri!.AbsolutePath))
+        await Assert.That(TagLookups(handler))
             .IsEquivalentTo([$"/repos/owner/repo/releases/tags/v{version}"]);
     }
 

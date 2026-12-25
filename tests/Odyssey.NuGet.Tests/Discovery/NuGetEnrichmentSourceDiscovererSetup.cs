@@ -106,7 +106,7 @@ internal static class NuGetEnrichmentSourceDiscovererSetup
     {
         var handler = new FakeHttpMessageHandler();
         var factory = new SingleClientHttpClientFactory(new HttpClient(handler));
-        var serviceIndex = new NuGetServiceIndex(factory, NullLogger<NuGetServiceIndex>.Instance);
+        var serviceIndex = new NuGetServiceIndex(factory, TimeProvider.System, NullLogger<NuGetServiceIndex>.Instance);
         var discoverer = new NuGetEnrichmentSourceDiscoverer(serviceIndex, factory, logger);
         return (discoverer, handler);
     }

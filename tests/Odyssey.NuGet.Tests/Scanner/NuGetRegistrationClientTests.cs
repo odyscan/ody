@@ -13,7 +13,7 @@ namespace Odyssey.NuGet.Scanner.Tests;
 public sealed class NuGetRegistrationClientTests
 {
     private static NuGetRegistrationClient CreateClient(FakeCatalogHttpHandler handler) =>
-        new(TestFeed.Over(handler), RegistrationsBaseUrl);
+        new(TestFeed.Over(handler), RegistrationsBaseUrl, TestFeed.EmptyCache());
 
     private static Task<IReadOnlyList<NuGetVersionMetadata>> ReadAsync(params object[] entries) =>
         CreateClient(new FakeCatalogHttpHandler().AddResponse(RegistrationIndexUrl("Pkg"), InlinedRegistration(entries)))
@@ -317,7 +317,7 @@ public sealed class NuGetRegistrationClientTests
         var handler = new ConcurrencyCountingHandler(inner, holdUntilInFlight: PageFetchLimit);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
 
-        var result = await new NuGetRegistrationClient(TestFeed.Over(handler), RegistrationsBaseUrl)
+        var result = await new NuGetRegistrationClient(TestFeed.Over(handler), RegistrationsBaseUrl, TestFeed.EmptyCache())
             .GetAllVersionsAsync("Pkg", timeout.Token);
 
         await Assert.That(result).Count().IsEqualTo(pages.Count);

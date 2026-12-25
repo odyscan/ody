@@ -315,7 +315,7 @@ public sealed partial class NuGetVersionDetectorTests
     {
         var handler = new FakeCatalogHttpHandler()
             .ThrowFor(NuGetFeedJson.RegistrationIndexUrl("FluentValidation"), new HttpRequestException("connection reset"));
-        var client = new NuGetRegistrationClient(TestFeed.Over(handler), NuGetFeedJson.RegistrationsBaseUrl);
+        var client = new NuGetRegistrationClient(TestFeed.Over(handler), NuGetFeedJson.RegistrationsBaseUrl, TestFeed.EmptyCache());
         var detector = CreateDetector(new FakeServiceIndex(client));
 
         await Assert.That(async () => await detector.DetectVersionsAsync(MakeSource(), MakeContext(), CancellationToken.None))

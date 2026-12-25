@@ -15,10 +15,10 @@ namespace Odyssey.NuGet.Scanner.Tests;
 public sealed class NuGetServiceIndexTests
 {
     private static NuGetServiceIndex CreateServiceIndex(
-        FakeCatalogHttpHandler handler, out SingleClientHttpClientFactory factory)
+        FakeCatalogHttpHandler handler, out SingleClientHttpClientFactory factory, TimeProvider? clock = null)
     {
         factory = new SingleClientHttpClientFactory(new HttpClient(handler));
-        return new NuGetServiceIndex(factory, new CapturingLogger<NuGetServiceIndex>());
+        return new NuGetServiceIndex(factory, clock ?? TimeProvider.System, new CapturingLogger<NuGetServiceIndex>());
     }
 
     private static FakeCatalogHttpHandler FeedWithOneVersion() =>
@@ -63,6 +63,135 @@ public sealed class NuGetServiceIndexTests
         await Assert.That(registrationReads.Select(r => r.Authorization?.Parameter))
             .IsEquivalentTo(new string?[] { "token-a", "token-b" });
     }
+
+    [Test]
+    public async Task GetRegistrationClientAsync_VersionsListedThenEachLookedUp_ReadsTheIndexAndPagesOnce()
+    {
+        const string pageUrl = "https://feed.example.com/v3/registration5-gz-semver2/pkg/page/1.0.0/9.0.0.json";
+        var handler = new FakeCatalogHttpHandler()
+            .AddResponse(ServiceIndexUrl, DefaultServiceIndex())
+            .AddResponse(RegistrationIndexUrl("Pkg"), PagedRegistration(pageUrl))
+            .AddResponse(pageUrl, RegistrationPage(pageUrl, Entry("1.0.0"), Entry("2.0.0")));
+        var serviceIndex = CreateServiceIndex(handler, out _);
+
+        await (await OpenAsync(serviceIndex, "token")).GetAllVersionsAsync("Pkg", CancellationToken.None);
+        var found = await (await OpenAsync(serviceIndex, "token")).GetVersionAsync("Pkg", "1.0.0", CancellationToken.None);
+        var entryUrl = await (await OpenAsync(serviceIndex, "token")).FindCatalogEntryUrlAsync("Pkg", "2.0.0", CancellationToken.None);
+
+        await Assert.That(found?.Version).IsEqualTo("1.0.0");
+        await Assert.That(entryUrl).IsEqualTo("https://feed.example.com/v3/catalog0/data/pkg.2.0.0.json");
+        await Assert.That(handler.RequestLog.Select(r => r.Url))
+            .IsEquivalentTo([ServiceIndexUrl, RegistrationIndexUrl("Pkg"), pageUrl]);
+    }
+
+    [Test]
+    public async Task GetRegistrationClientAsync_VersionsListedAgain_AsksTheFeedAgain()
+    {
+        var handler = FeedWithOneVersion();
+        var serviceIndex = CreateServiceIndex(handler, out _);
+
+        await (await OpenAsync(serviceIndex, "token")).GetAllVersionsAsync("Pkg", CancellationToken.None);
+        await (await OpenAsync(serviceIndex, "token")).GetAllVersionsAsync("Pkg", CancellationToken.None);
+
+        await Assert.That(RegistrationReads(handler)).IsEqualTo(2)
+            .Because("a second scan in one process must see a version published since the first");
+    }
+
+    [Test]
+    public async Task GetRegistrationClientAsync_OtherCredentialLooksAVersionUp_AsksTheFeedItself()
+    {
+        var handler = FeedWithOneVersion();
+        var serviceIndex = CreateServiceIndex(handler, out _);
+
+        await (await OpenAsync(serviceIndex, "token-a")).GetAllVersionsAsync("Pkg", CancellationToken.None);
+        await (await OpenAsync(serviceIndex, "token-b")).GetVersionAsync("Pkg", "1.0.0", CancellationToken.None);
+
+        await Assert.That(RegistrationReads(handler)).IsEqualTo(2)
+            .Because("one user's private feed read must never be served to another");
+    }
+
+    [Test]
+    public async Task GetRegistrationClientAsync_ListOverTheSizeLimit_IsReadButNotKept()
+    {
+        var handler = new FakeCatalogHttpHandler()
+            .AddResponse(ServiceIndexUrl, DefaultServiceIndex())
+            .AddResponse(RegistrationIndexUrl("Pkg"), InlinedRegistration(
+                Entry("1.0.0", new { description = new string('x', NuGetRegistrationCache.MaxDocumentBytes) })));
+        var serviceIndex = CreateServiceIndex(handler, out _);
+
+        await (await OpenAsync(serviceIndex, "token")).GetAllVersionsAsync("Pkg", CancellationToken.None);
+        var found = await (await OpenAsync(serviceIndex, "token")).GetVersionAsync("Pkg", "1.0.0", CancellationToken.None);
+
+        await Assert.That(found?.Version).IsEqualTo("1.0.0");
+        await Assert.That(RegistrationReads(handler)).IsEqualTo(2)
+            .Because("a feed picks its documents' size, so big ones must not pile up in memory");
+    }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task GetRegistrationClientAsync_ListGrowsTooBigOrGoesAway_ForgetsTheOldOne(bool goesAway)
+    {
+        var registration = InlinedRegistration(Entry("1.0.0"));
+        var http = new StubHandler(request => request.RequestUri!.AbsoluteUri == ServiceIndexUrl
+            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(DefaultServiceIndex()) }
+            : registration.Length == 0
+                ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(registration) });
+        var serviceIndex = new NuGetServiceIndex(
+            new SingleClientHttpClientFactory(new HttpClient(http)), TimeProvider.System, new CapturingLogger<NuGetServiceIndex>());
+        await (await OpenAsync(serviceIndex, "token")).GetAllVersionsAsync("Pkg", CancellationToken.None);
+
+        registration = goesAway
+            ? string.Empty
+            : InlinedRegistration(Entry("2.0.0", new { description = new string('x', NuGetRegistrationCache.MaxDocumentBytes) }));
+        await (await OpenAsync(serviceIndex, "token")).GetAllVersionsAsync("Pkg", CancellationToken.None);
+        var old = await (await OpenAsync(serviceIndex, "token")).GetVersionAsync("Pkg", "1.0.0", CancellationToken.None);
+
+        await Assert.That(old).IsNull();
+    }
+
+    [Test]
+    [Arguments(ServiceIndexUrl, "token-b")]
+    [Arguments("https://feed.example.com/other/index.json", "token-a")]
+    public async Task GetRegistrationClientAsync_PageReadByAnotherCallerOrFeed_IsNotShared(string otherFeed, string otherToken)
+    {
+        const string pageUrl = "https://feed.example.com/v3/registration5-gz-semver2/pkg/page/1.0.0/9.0.0.json";
+        var handler = new FakeCatalogHttpHandler()
+            .AddResponse(ServiceIndexUrl, DefaultServiceIndex())
+            .AddResponse("https://feed.example.com/other/index.json", DefaultServiceIndex())
+            .AddResponse(RegistrationIndexUrl("Pkg"), PagedRegistration(pageUrl))
+            .AddResponse(pageUrl, RegistrationPage(pageUrl, Entry("1.0.0")));
+        var serviceIndex = CreateServiceIndex(handler, out _);
+        await (await OpenAsync(serviceIndex, "token-a")).GetAllVersionsAsync("Pkg", CancellationToken.None);
+
+        var other = await serviceIndex.GetRegistrationClientAsync(
+            otherFeed, new AuthCredential(otherToken, CredentialScheme.BearerToken), CancellationToken.None);
+        await other.GetVersionAsync("Pkg", "1.0.0", CancellationToken.None);
+
+        await Assert.That(handler.RequestLog.Count(r => r.Url == pageUrl)).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task GetRegistrationClientAsync_KeptListExpires_AsksTheFeedAgain()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UnixEpoch);
+        var handler = FeedWithOneVersion();
+        var serviceIndex = CreateServiceIndex(handler, out _, clock);
+        await (await OpenAsync(serviceIndex, "token")).GetAllVersionsAsync("Pkg", CancellationToken.None);
+
+        clock.Advance(NuGetRegistrationCache.Duration + TimeSpan.FromSeconds(1));
+        await (await OpenAsync(serviceIndex, "token")).GetVersionAsync("Pkg", "1.0.0", CancellationToken.None);
+
+        await Assert.That(RegistrationReads(handler)).IsEqualTo(2);
+    }
+
+    private static Task<INuGetRegistrationClient> OpenAsync(NuGetServiceIndex serviceIndex, string token) =>
+        serviceIndex.GetRegistrationClientAsync(
+            ServiceIndexUrl, new AuthCredential(token, CredentialScheme.BearerToken), CancellationToken.None);
+
+    private static int RegistrationReads(FakeCatalogHttpHandler handler) =>
+        handler.RequestLog.Count(r => r.Url == RegistrationIndexUrl("Pkg"));
 
     [Test]
     public async Task GetRegistrationClientAsync_SameFeedAndCredential_ReadsTheServiceIndexOnce()

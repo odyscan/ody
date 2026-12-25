@@ -7,7 +7,7 @@ namespace Odyssey.NuGet.Scanner.Tests;
 public sealed class NuGetPackageDetailsClientTests
 {
     private static NuGetPackageDetailsClient CreateClient(FakeCatalogHttpHandler handler) =>
-        new(new NuGetRegistrationClient(TestFeed.Over(handler), RegistrationsBaseUrl));
+        new(new NuGetRegistrationClient(TestFeed.Over(handler), RegistrationsBaseUrl, TestFeed.EmptyCache()));
 
     private static Task<NuGetPackageDetailsResult?> DetailsAsync(params object[] entries) =>
         CreateClient(new FakeCatalogHttpHandler().AddResponse(RegistrationIndexUrl("Pkg"), InlinedRegistration(entries)))

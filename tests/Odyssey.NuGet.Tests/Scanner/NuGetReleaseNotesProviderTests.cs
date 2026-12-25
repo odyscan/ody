@@ -30,10 +30,12 @@ public sealed partial class NuGetReleaseNotesProviderTests
         FakeCatalogHttpHandler handler,
         out SingleClientHttpClientFactory factory,
         CapturingLogger<NuGetReleaseNotesProvider>? logger = null,
-        ILinkedNotesReader? linkedNotes = null)
+        ILinkedNotesReader? linkedNotes = null,
+        Func<string>? listedCatalogEntryUrl = null)
     {
         factory = new SingleClientHttpClientFactory(new HttpClient(handler));
-        var serviceIndex = new FakeServiceIndex(registrationsBaseUrl: RegistrationsBaseUrl);
+        var serviceIndex = new FakeServiceIndex(
+            new FakeRegistrationClient([], listedCatalogEntryUrl), registrationsBaseUrl: RegistrationsBaseUrl);
         return new NuGetReleaseNotesProvider(
             factory,
             serviceIndex,
@@ -58,6 +60,31 @@ public sealed partial class NuGetReleaseNotesProviderTests
             ServiceIndexUrl, "testpkg", "1.0.0", AuthCredential.None, CancellationToken.None);
 
         await Assert.That(result?.Text).IsEqualTo(ChangelogContent);
+    }
+
+    [Test]
+    public async Task GetReleaseNotesAsync_VersionListNamesTheCatalogEntry_ReadsOnlyThatEntry()
+    {
+        var handler = new FakeCatalogHttpHandler().AddResponse(CatalogEntryUrl, """{"releaseNotes":"Fixes"}""");
+        var provider = CreateProvider(handler, out _, listedCatalogEntryUrl: () => CatalogEntryUrl);
+
+        var result = await provider.GetReleaseNotesAsync(
+            ServiceIndexUrl, "testpkg", "1.0.0", AuthCredential.None, CancellationToken.None);
+
+        await Assert.That(result?.Text).IsEqualTo("Fixes");
+        await Assert.That(handler.RequestLog.Select(r => r.Url)).IsEquivalentTo([CatalogEntryUrl]);
+    }
+
+    [Test]
+    public async Task GetReleaseNotesAsync_VersionListCannotBeRead_ReadsTheVersionsOwnDocument()
+    {
+        var handler = CatalogHandlerReturning("""{"releaseNotes":"Fixes"}""");
+        var provider = CreateProvider(handler, out _, listedCatalogEntryUrl: () => throw new HttpRequestException("500"));
+
+        var result = await provider.GetReleaseNotesAsync(
+            ServiceIndexUrl, "testpkg", "1.0.0", AuthCredential.None, CancellationToken.None);
+
+        await Assert.That(result?.Text).IsEqualTo("Fixes");
     }
 
     /// <summary>

@@ -1,6 +1,7 @@
 ﻿using Odyssey.Abstractions.Security.CredentialTrust;
 using System.Net;
 using System.Text.Json;
+using Odyssey.Tests.Common;
 using TUnit.Assertions.Enums;
 using static Odyssey.Orchestration.Enrichers.Tests.GitHubReleasesEnricherSetup;
 
@@ -39,7 +40,7 @@ public sealed class GitHubReleasesEnricherTagLookupTests
 
         await Assert.That(result?.Text).IsEqualTo("Notes for Pkg-v1.3.1")
             .Because("a version beyond the first page is looked up first under the prefix that page shows for the package");
-        await Assert.That(handler.SentRequests.Count).IsEqualTo(2);
+        await Assert.That(TagLookups(handler).Count()).IsEqualTo(1);
     }
 
     [Test]
@@ -53,7 +54,7 @@ public sealed class GitHubReleasesEnricherTagLookupTests
             MakeSource(packageId: "@opentelemetry/api"), "1.3.1", null, CancellationToken.None);
 
         await Assert.That(result?.Text).IsEqualTo("Notes for api/v1.3.1");
-        await Assert.That(handler.SentRequests.Count).IsEqualTo(2);
+        await Assert.That(TagLookups(handler).Count()).IsEqualTo(1);
     }
 
     [Test]
@@ -67,7 +68,7 @@ public sealed class GitHubReleasesEnricherTagLookupTests
             MakeSource(packageId: "pkg"), "1.3.1", null, CancellationToken.None);
 
         await Assert.That(result?.Text).IsEqualTo("Notes for v1.3.1");
-        await Assert.That(handler.SentRequests.Skip(1).Select(request => request.RequestUri!.AbsolutePath))
+        await Assert.That(TagLookups(handler))
             .IsEquivalentTo(
                 ["/repos/owner/repo/releases/tags/Pkg-v1.3.1", "/repos/owner/repo/releases/tags/1.3.1",
                     "/repos/owner/repo/releases/tags/v1.3.1"],
@@ -115,7 +116,7 @@ public sealed class GitHubReleasesEnricherTagLookupTests
             MakeSource(packageId: "Pkg"), "1.3.1", null, CancellationToken.None);
 
         await Assert.That(result?.Text).IsEqualTo("Notes for v1.3.1");
-        await Assert.That(handler.SentRequests.Count).IsEqualTo(2)
+        await Assert.That(TagLookups(handler).Count()).IsEqualTo(1)
             .Because("the bare tag is already on the page, so only the package's own spelling is worth a request");
     }
 
@@ -145,7 +146,7 @@ public sealed class GitHubReleasesEnricherTagLookupTests
         await Assert.That(result?.Text).IsEqualTo("Notes for 4.6")
             .Because("MSAL tags 4.6.0 as 4.6 past its first page, and padded spellings are asked after the exact ones in the "
                 + "page's own convention: bare here");
-        await Assert.That(handler.SentRequests.Skip(1).Select(request => request.RequestUri!.AbsolutePath))
+        await Assert.That(TagLookups(handler))
             .IsEquivalentTo(
                 ["/repos/owner/repo/releases/tags/4.6.0", "/repos/owner/repo/releases/tags/v4.6.0",
                     "/repos/owner/repo/releases/tags/4.6"],
@@ -161,7 +162,7 @@ public sealed class GitHubReleasesEnricherTagLookupTests
         var result = await enricher.EnrichVersionAsync(MakeSource(), "4.0.0", null, CancellationToken.None);
 
         await Assert.That(result).IsNull();
-        await Assert.That(handler.SentRequests.Skip(1).Select(request => request.RequestUri!.AbsolutePath))
+        await Assert.That(TagLookups(handler))
             .IsEquivalentTo(
                 ["/repos/owner/repo/releases/tags/4.0.0", "/repos/owner/repo/releases/tags/v4.0.0",
                     "/repos/owner/repo/releases/tags/v4", "/repos/owner/repo/releases/tags/v4.0",
@@ -178,7 +179,7 @@ public sealed class GitHubReleasesEnricherTagLookupTests
         var result = await enricher.EnrichVersionAsync(MakeSource(packageId: "pkg"), "4.0.0", null, CancellationToken.None);
 
         await Assert.That(result).IsNull();
-        await Assert.That(handler.SentRequests.Skip(1).Select(request => request.RequestUri!.AbsolutePath))
+        await Assert.That(TagLookups(handler))
             .IsEquivalentTo(
                 ["/repos/owner/repo/releases/tags/Pkg-v4.0.0", "/repos/owner/repo/releases/tags/Pkg-v4",
                     "/repos/owner/repo/releases/tags/Pkg-v4.0", "/repos/owner/repo/releases/tags/Pkg-v4.0.0.0",
@@ -359,7 +360,7 @@ public sealed class GitHubReleasesEnricherTagLookupTests
 
         await enricher.EnrichVersionAsync(MakeSource(), "4.0.0", null, CancellationToken.None);
 
-        await Assert.That(handler.SentRequests.Skip(1).Select(request => request.RequestUri!.AbsolutePath))
+        await Assert.That(TagLookups(handler))
             .IsEquivalentTo(
                 ["/repos/owner/repo/releases/tags/4.0.0", "/repos/owner/repo/releases/tags/v4.0.0",
                     $"/repos/owner/repo/releases/tags/{expectedPrefix}4", $"/repos/owner/repo/releases/tags/{expectedPrefix}4.0",
@@ -367,6 +368,63 @@ public sealed class GitHubReleasesEnricherTagLookupTests
                 CollectionOrdering.Matching)
             .Because("padded lookups carry \"v\" when any tag on the page is \"v\" and a digit, v0.x included");
     }
+
+    [Test]
+    public async Task EnrichVersionAsync_TagListRead_LooksUpOnlyTheTagThatExists()
+    {
+        var (enricher, handler) = CreateEnricher();
+        handler.AddResponse(ListUrl, MakeFullReleaseListJson());
+        handler.AddResponse(TagListUrl, TagList("v1.3.1", "9.0.0"));
+        handler.AddResponse("releases/tags/v1.3.1", JsonSerializer.Serialize(MakeRelease("v1.3.1")));
+
+        var result = await enricher.EnrichVersionAsync(MakeSource(), "1.3.1", null, CancellationToken.None);
+
+        await Assert.That(result?.Text).IsEqualTo("Notes for v1.3.1");
+        await Assert.That(TagLookups(handler)).IsEquivalentTo(["/repos/owner/repo/releases/tags/v1.3.1"]);
+    }
+
+    [Test]
+    public async Task EnrichVersionAsync_NoTagForAnyVersion_ReadsTheTagListOnceAndLooksNothingUp()
+    {
+        var (enricher, handler) = CreateEnricher();
+        handler.AddResponse(ListUrl, MakeFullReleaseListJson());
+        handler.AddResponse(TagListUrl, TagList("9.0.0"));
+
+        foreach (var version in new[] { "1.3.1", "1.3.2", "1.3.3" })
+            await Assert.That(await enricher.EnrichVersionAsync(MakeSource(), version, null, CancellationToken.None)).IsNull();
+
+        await Assert.That(TagLookups(handler)).IsEmpty()
+            .Because("an AWS SDK package has hundreds of versions its repository never tagged, and each lookup spends quota");
+        await Assert.That(TagListReads(handler)).IsEqualTo(1);
+    }
+
+    [Test]
+    [Arguments(HttpStatusCode.NotFound)]
+    [Arguments(HttpStatusCode.InternalServerError)]
+    [Arguments(HttpStatusCode.TooManyRequests)]
+    public async Task EnrichVersionAsync_TagListCannotBeRead_LooksTagsUpAndAsksForTheListOnce(HttpStatusCode status)
+    {
+        var (enricher, handler) = CreateEnricher();
+        handler.AddResponse(ListUrl, MakeFullReleaseListJson());
+        handler.AddResponse(TagListUrl, status, string.Empty);
+        handler.AddResponse("releases/tags/1.3.1", JsonSerializer.Serialize(MakeRelease("1.3.1")));
+        handler.AddResponse("releases/tags/1.3.2", JsonSerializer.Serialize(MakeRelease("1.3.2")));
+
+        var first = await enricher.EnrichVersionAsync(MakeSource(), "1.3.1", null, CancellationToken.None);
+        var second = await enricher.EnrichVersionAsync(MakeSource(), "1.3.2", null, CancellationToken.None);
+
+        await Assert.That(first?.Text).IsEqualTo("Notes for 1.3.1");
+        await Assert.That(second?.Text).IsEqualTo("Notes for 1.3.2");
+        await Assert.That(TagListReads(handler)).IsEqualTo(1);
+    }
+
+    private const string TagListUrl = "github.com/owner/repo.git/git-upload-pack";
+
+    private static string TagList(params string[] tags) =>
+        string.Concat(tags.Select(tag => $"003d{new string('a', 40)} refs/tags/{tag}\n")) + "0000";
+
+    private static int TagListReads(FakeHttpMessageHandler handler) =>
+        handler.SentRequests.Count(request => request.RequestUri!.AbsoluteUri.EndsWith(TagListUrl, StringComparison.Ordinal));
 
     [Test]
     public async Task EnrichVersionAsync_TagLookupWithBearerCredential_SetsAuthorizationHeader()

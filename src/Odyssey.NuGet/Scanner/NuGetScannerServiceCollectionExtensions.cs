@@ -31,6 +31,7 @@ public static class NuGetScannerServiceCollectionExtensions
             services.AddEcosystem<NuGetEcosystem>();
             services.AddOptions<NuGetScannerOptions>();
 
+            services.TryAddSingleton(TimeProvider.System);
             services.AddSingleton<NuGetServiceIndex>();
             services.AddSingleton<INuGetServiceIndex>(sp => sp.GetRequiredService<NuGetServiceIndex>());
 

@@ -56,6 +56,10 @@ internal sealed class RegistrationLeaf
 
 internal sealed class RegistrationCatalogEntry
 {
+    /// <summary>Where the whole entry is, with the release notes this summary leaves out.</summary>
+    [JsonPropertyName("@id")]
+    public string? Url { get; init; }
+
     [JsonPropertyName("id")]
     public string Id { get; init; } = string.Empty;
 

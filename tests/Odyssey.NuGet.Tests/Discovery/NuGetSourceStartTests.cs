@@ -191,7 +191,7 @@ public sealed class NuGetSourceStartTests
               { "@id": "https://api.nuget.org/v3/registration5/", "@type": "RegistrationsBaseUrl/3.6.0" } ] }
             """);
         var factory = new SingleClientHttpClientFactory(new HttpClient(handler));
-        var serviceIndex = new NuGetServiceIndex(factory, NullLogger<NuGetServiceIndex>.Instance);
+        var serviceIndex = new NuGetServiceIndex(factory, TimeProvider.System, NullLogger<NuGetServiceIndex>.Instance);
         return (new NuGetEnrichmentSourceDiscoverer(serviceIndex, factory, new CapturingLogger<NuGetEnrichmentSourceDiscoverer>()), handler);
     }
 

@@ -135,10 +135,9 @@ public sealed class NpmVersionDetectorIncrementalTests
             ("1.0.0", "2016-01-01T00:00:00.000Z", null, null),
             ("1.1.11", "2018-01-01T00:00:00.000Z", null, null),
             ("4.0.1", "2024-01-01T00:00:00.000Z", null, null),
-            ("1.1.12", "2025-01-02T03:04:05.000Z", null, null));
+            ("1.1.12", "2025-01-02T03:04:05.000Z", null, "MIT"));
         var handler = new FakeNpmHttpHandler()
             .AddResponse("lodash", abbrJson, acceptContains: "vnd.npm.install-v1+json")
-            .AddResponse("lodash/1.1.12", MakeVersionDocumentJson("1.1.12", license: "MIT"))
             .AddFullPackument("lodash", fullJson);
         var detector = CreateDetector(handler);
         var context = MakeContext("4.0.1") with { HeldVersions = ["1.1.11", "4.0.1"] };
@@ -149,7 +148,7 @@ public sealed class NpmVersionDetectorIncrementalTests
         await Assert.That(backport.IsRestatementCandidate).IsTrue().Because("a backport is recorded as a new version is, so it needs a new version's whole document and date");
         await Assert.That(NpmVersionMetadataBag.License(Bag(backport))).IsEqualTo("MIT");
         await Assert.That(backport.ReleasedAt).IsEqualTo(new DateTime(2025, 1, 2, 3, 4, 5, DateTimeKind.Utc));
-        await Assert.That(FetchedVersions(handler)).IsEquivalentTo(["1.1.12"]);
+        await Assert.That(FetchedVersions(handler)).IsEmpty();
     }
 
     [Test]
@@ -175,6 +174,59 @@ public sealed class NpmVersionDetectorIncrementalTests
         await Assert.That(result.Single(v => v.Version == "1.0.0").ReleasedAt)
             .IsEqualTo(new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));
         await Assert.That(FullPackumentRequests(handler)).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task DetectVersionsAsync_Incremental_ReadsEveryVersionFromTheFullPackument()
+    {
+        var abbrJson = MakeAbbreviatedPackumentJson(latest: "3.0.0", versions: ["1.0.0", "2.0.0", "3.0.0"]);
+        var handler = new FakeNpmHttpHandler()
+            .AddResponse("lodash", abbrJson, acceptContains: "vnd.npm.install-v1+json")
+            .AddFullPackument("lodash", MakePackumentJson(
+                ("1.0.0", "2020-01-01T00:00:00.000Z", null, "MIT"),
+                ("2.0.0", "2021-01-01T00:00:00.000Z", null, "ISC"),
+                ("3.0.0", "2022-01-01T00:00:00.000Z", null, "Apache-2.0")));
+        var detector = CreateDetector(handler);
+        var context = MakeContext("1.0.0") with { VersionsAwaitingMetadata = ["1.0.0"] };
+
+        var result = (await detector.DetectVersionsAsync(MakeSource(), context, CancellationToken.None)).Versions;
+
+        await Assert.That(result.Select(v => $"{v.Version} {NpmVersionMetadataBag.License(Bag(v))}"))
+            .IsEquivalentTo(["1.0.0 MIT", "2.0.0 ISC", "3.0.0 Apache-2.0"]);
+        await Assert.That(FetchedVersions(handler)).IsEmpty()
+            .Because("a package with a thousand versions must not cost a thousand requests");
+    }
+
+    [Test]
+    public async Task DetectVersionsAsync_IncrementalVersionTheFullPackumentLacks_FetchesOnlyThatDocument()
+    {
+        var abbrJson = MakeAbbreviatedPackumentJson(latest: "3.0.0", versions: ["1.0.0", "2.0.0", "3.0.0"]);
+        var handler = new FakeNpmHttpHandler()
+            .AddResponse("lodash", abbrJson, acceptContains: "vnd.npm.install-v1+json")
+            .AddResponse("lodash/3.0.0", MakeVersionDocumentJson("3.0.0"))
+            .AddFullPackument("lodash", MakePackumentJson(("2.0.0", "2021-01-01T00:00:00.000Z", null, null)));
+        var detector = CreateDetector(handler);
+
+        var result = (await detector.DetectVersionsAsync(MakeSource(), MakeContext("1.0.0"), CancellationToken.None)).Versions;
+
+        await Assert.That(result.Where(v => !v.IsRestatementCandidate).Select(v => v.Version)).IsEquivalentTo(["2.0.0", "3.0.0"])
+            .Because("a cached copy of the full packument may be older than the abbreviated one");
+        await Assert.That(FetchedVersions(handler)).IsEquivalentTo(["3.0.0"]);
+    }
+
+    [Test]
+    public async Task DetectVersionsAsync_IncrementalVersionUnreadableInTheFullPackument_FetchesItsOwnDocument()
+    {
+        var abbrJson = MakeAbbreviatedPackumentJson(latest: "2.0.0", versions: ["1.0.0", "2.0.0"]);
+        var handler = new FakeNpmHttpHandler()
+            .AddResponse("lodash", abbrJson, acceptContains: "vnd.npm.install-v1+json")
+            .AddResponse("lodash/2.0.0", MakeVersionDocumentJson("2.0.0", license: "MIT"))
+            .AddFullPackument("lodash", """{"name":"lodash","time":{},"versions":{"2.0.0":"broken"}}""");
+        var detector = CreateDetector(handler);
+
+        var result = (await detector.DetectVersionsAsync(MakeSource(), MakeContext("1.0.0"), CancellationToken.None)).Versions;
+
+        await Assert.That(NpmVersionMetadataBag.License(Bag(result.Single(v => v.Version == "2.0.0")))).IsEqualTo("MIT");
     }
 
     [Test]
@@ -205,9 +257,7 @@ public sealed class NpmVersionDetectorIncrementalTests
         var abbrJson = MakeAbbreviatedPackumentJson(latest: "2.0.0", versions: ["1.0.0", "2.0.0"]);
         var handler = new FakeNpmHttpHandler()
             .AddResponse("lodash", abbrJson, acceptContains: "vnd.npm.install-v1+json")
-            .AddFullPackument("lodash", MakePackumentJson(
-                ("1.0.0", "2020-01-01T00:00:00.000Z", null, null),
-                ("2.0.0", "2021-01-01T00:00:00.000Z", null, null)));
+            .AddFullPackument("lodash", """{"name":"lodash","time":{"1.0.0":"2020-01-01T00:00:00.000Z"},"versions":{}}""");
         var detector = CreateDetector(handler);
         var context = MakeContext("2.0.0") with { VersionsAwaitingMetadata = ["1.0.0"] };
 

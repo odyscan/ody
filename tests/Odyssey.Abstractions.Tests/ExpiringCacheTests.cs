@@ -77,6 +77,20 @@ public sealed class ExpiringCacheTests
     }
 
     [Test]
+    public async Task Set_AKeyAFullCacheHolds_KeepsTheOthers()
+    {
+        var cache = CreateCache(maxEntries: 2);
+        cache.Set("a", 1);
+        cache.Set("b", 2);
+
+        cache.Set("a", 3);
+
+        await Assert.That(cache.TryGet("a", out var refreshed)).IsTrue();
+        await Assert.That(refreshed).IsEqualTo(3);
+        await Assert.That(cache.TryGet("b", out _)).IsTrue().Because("a refresh needs no room");
+    }
+
+    [Test]
     public async Task Set_AtTheCapWithSomeEntriesExpired_KeepsTheFreshOnes()
     {
         var time = new FakeTimeProvider(DateTimeOffset.UnixEpoch);

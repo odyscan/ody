@@ -174,7 +174,10 @@ internal sealed partial class GitHubReleasesEnricher(
     /// <param name="Parts">The parts of the page's releases that name one package and version.</param>
     /// <param name="OldestPublishedAt">When the page's oldest published release came out, if GitHub dated any.</param>
     private sealed record ReleaseList(
-        bool HasMore, GitHubRelease[] Published, bool TagsVersions, ReleasePart[] Parts, DateTimeOffset? OldestPublishedAt);
+        bool HasMore, GitHubRelease[] Published, bool TagsVersions, ReleasePart[] Parts, DateTimeOffset? OldestPublishedAt)
+    {
+        public HashSet<string> TagNames => field ??= [.. Published.Select(release => release.TagName)];
+    }
 
     private sealed record ReleasePart(GitHubRelease Release, ReleaseEntry Entry)
     {

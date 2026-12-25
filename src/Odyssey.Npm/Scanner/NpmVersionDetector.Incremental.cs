@@ -52,7 +52,7 @@ internal sealed partial class NpmVersionDetector
             newCount, source.PackageId, candidateCount, context.AfterVersion,
             context.IncludePrerelease ? "included" : "excluded");
 
-    /// <summary>Fetches and sorts the new and awaited version documents, reading publish times alongside.</summary>
+    /// <summary>Reads and sorts the new and awaited version documents and the publish times.</summary>
     private async Task<(List<VersionInfo> Results, Dictionary<string, VersionInfo> Whole, bool Dropped,
         Dictionary<string, string>? TimeMap)> FetchAndSortAsync(
         SourceDescriptor source,
@@ -60,20 +60,16 @@ internal sealed partial class NpmVersionDetector
         HashSet<string> awaited,
         CancellationToken cancellationToken)
     {
-        var nothingToDate = newVersionStrings.Count + awaited.Count == 0;
-        var publishTimes = nothingToDate
-            ? Task.FromResult<Dictionary<string, string>?>(null)
-            : ReadPublishTimesAsync(source, cancellationToken);
-        var versionResults = await FetchVersionDocumentsAsync(
-            source, newVersionStrings.Concat(awaited), awaited, cancellationToken);
-        var timeMap = await publishTimes;
-        var (results, wholeCandidates, dropped) = SortFetched(source, versionResults, awaited, timeMap);
-        return (results, wholeCandidates, dropped, timeMap);
+        List<string> wanted = [.. newVersionStrings, .. awaited];
+        var packument = wanted.Count == 0 ? null : await ReadFullPackumentAsync(source, cancellationToken);
+        var documents = await ReadVersionDocumentsAsync(source, wanted, awaited, packument, cancellationToken);
+        var (results, wholeCandidates, dropped) = SortFetched(source, documents, awaited, packument?.Time);
+        return (results, wholeCandidates, dropped, packument?.Time);
     }
 
     private (List<VersionInfo> Results, Dictionary<string, VersionInfo> Whole, bool Dropped) SortFetched(
         SourceDescriptor source,
-        (string Version, NpmVersionDocument? Doc, bool Error)[] fetched,
+        (string Version, NpmVersionDocument? Doc)[] fetched,
         HashSet<string> awaited,
         Dictionary<string, string>? timeMap)
     {
@@ -81,14 +77,14 @@ internal sealed partial class NpmVersionDetector
         var wholeCandidates = new Dictionary<string, VersionInfo>(StringComparer.Ordinal);
         var dropped = false;
 
-        foreach (var (version, doc, error) in fetched)
+        foreach (var (version, doc) in fetched)
         {
             if (awaited.Contains(version))
             {
                 if (WholeCandidate(source, version, doc, timeMap) is { } whole)
                     wholeCandidates[version] = whole;
             }
-            else if (error || doc is null)
+            else if (doc is null)
             {
                 logger.LogWarning(
                     "Version metadata not found for '{PackageId}@{Version}'; skipping it.",

@@ -70,17 +70,6 @@ internal sealed class NpmFullPackument
 }
 
 /// <summary>
-/// The full packument read for its <c>time</c> map alone. Every other property is skipped unread, so an old
-/// version's legacy shape (a <c>license</c> object, an <c>engines</c> array) cannot cost the dates.
-/// </summary>
-internal sealed class NpmPackumentTimes
-{
-    /// <summary>Version (plus "created" and "modified") to ISO-8601 time.</summary>
-    [JsonPropertyName("time"), JsonConverter(typeof(NpmStringMapConverter))]
-    public Dictionary<string, string>? Time { get; set; }
-}
-
-/// <summary>
 /// The abbreviated packument, from <c>Accept: application/vnd.npm.install-v1+json</c>. Much smaller, but it
 /// has no <c>time</c> map, so no publish dates.
 /// </summary>

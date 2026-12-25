@@ -29,7 +29,7 @@ public sealed class ExpiringCache<TKey, TValue>(
     private readonly Lock _gatesLock = new();
 
     /// <summary>The value held under <paramref name="key"/>, if there is one and it has not expired.</summary>
-    internal bool TryGet(TKey key, out TValue value)
+    public bool TryGet(TKey key, out TValue value)
     {
         if (_entries.TryGetValue(key, out var entry) && entry.ExpiresAt > _timeProvider.GetUtcNow())
         {
@@ -123,14 +123,21 @@ public sealed class ExpiringCache<TKey, TValue>(
     /// Holds <paramref name="value"/> for the cache's duration from now, so a slow fetch still gets its
     /// whole window.
     /// </summary>
-    internal void Set(TKey key, TValue value)
+    public void Set(TKey key, TValue value)
     {
         lock (_writeLock)
         {
             var now = _timeProvider.GetUtcNow();
-            TrimIfFull(now);
+            if (!_entries.ContainsKey(key))
+                TrimIfFull(now);
             _entries[key] = new Entry(now + _duration, value);
         }
+    }
+
+    public void Remove(TKey key)
+    {
+        lock (_writeLock)
+            _entries.TryRemove(key, out _);
     }
 
     private void TrimIfFull(DateTimeOffset now)

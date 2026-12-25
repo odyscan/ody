@@ -1,6 +1,7 @@
 using System.Net;
 using NuGet.Frameworks;
 using NuGet.Versioning;
+using Odyssey.Abstractions;
 using Odyssey.Abstractions.Security.CredentialTrust;
 
 namespace Odyssey.NuGet.Scanner;
@@ -9,7 +10,8 @@ namespace Odyssey.NuGet.Scanner;
 /// Reads a package's versions from the V3 registration resource: its index, then any page the index
 /// does not inline.
 /// </summary>
-internal sealed class NuGetRegistrationClient(NuGetFeed feed, string registrationsBaseUrl) : INuGetRegistrationClient
+internal sealed class NuGetRegistrationClient(NuGetFeed feed, string registrationsBaseUrl, NuGetRegistrationCache cache)
+    : INuGetRegistrationClient
 {
     /// <summary>The dependency group target of a group that names no framework.</summary>
     internal const string AnyFramework = "any";
@@ -34,42 +36,82 @@ internal sealed class NuGetRegistrationClient(NuGetFeed feed, string registratio
         string version,
         CancellationToken cancellationToken)
     {
-        if (!NuGetVersion.TryParse(version, out var wanted))
-            return null;
-
-        var entries = await GetCatalogEntriesAsync(packageId, cancellationToken, page => MayHold(page, wanted));
-        var entry = entries.FirstOrDefault(e => ParseVersion(e) == wanted);
+        var entry = await FindEntryAsync(packageId, version, cancellationToken);
         return entry is null ? null : ToVersionMetadata(entry);
     }
 
-    /// <summary>
-    /// Every catalog entry for <paramref name="packageId"/>, listed or not, on the pages <paramref name="readPage"/>
-    /// accepts. Empty when the feed does not hold the package.
-    /// </summary>
-    internal async Task<IReadOnlyList<RegistrationCatalogEntry>> GetCatalogEntriesAsync(
+    /// <inheritdoc/>
+    public async Task<string> FindCatalogEntryUrlAsync(
         string packageId,
-        CancellationToken cancellationToken,
-        Func<RegistrationPage, bool>? readPage = null)
+        string version,
+        CancellationToken cancellationToken) =>
+        (await FindEntryAsync(packageId, version, cancellationToken))?.Url ?? string.Empty;
+
+    /// <summary>
+    /// Every catalog entry for <paramref name="packageId"/>, listed or not, as the feed has them now. Empty when the
+    /// feed does not hold the package.
+    /// </summary>
+    internal Task<IReadOnlyList<RegistrationCatalogEntry>> GetCatalogEntriesAsync(
+        string packageId, CancellationToken cancellationToken) =>
+        ReadEntriesAsync(packageId, readPage: _ => true, useKept: false, cancellationToken);
+
+    private async Task<RegistrationCatalogEntry?> FindEntryAsync(
+        string packageId, string version, CancellationToken cancellationToken)
+    {
+        if (!NuGetVersion.TryParse(version, out var wanted))
+            return null;
+
+        var entries = await ReadEntriesAsync(packageId, page => MayHold(page, wanted), useKept: true, cancellationToken);
+        return entries.FirstOrDefault(e => ParseVersion(e) == wanted);
+    }
+
+    private async Task<IReadOnlyList<RegistrationCatalogEntry>> ReadEntriesAsync(
+        string packageId, Func<RegistrationPage, bool> readPage, bool useKept, CancellationToken cancellationToken)
     {
         var indexUrl = $"{registrationsBaseUrl.TrimEnd('/')}/{Uri.EscapeDataString(packageId.ToLowerInvariant())}/index.json";
-        var index = await feed.GetJsonAsync<RegistrationIndex>(indexUrl, cancellationToken);
+        var index = await ReadAsync(cache.Indexes, indexUrl, useKept, cancellationToken);
         if (index is null)
             return [];
 
         using var throttle = new SemaphoreSlim(MaxConcurrentPageFetches);
         var leavesByPage = await Task.WhenAll((index.Items ?? [])
-            .Where(page => readPage?.Invoke(page) ?? true)
+            .Where(readPage)
             .Select(async page =>
             {
                 if (page.Items is not null)
                     return page.Items;
 
                 await throttle.WaitAsync(cancellationToken);
-                try { return await FetchPageItemsAsync(page.Id, cancellationToken); }
+                try { return await ReadPageItemsAsync(page.Id, useKept, cancellationToken); }
                 finally { throttle.Release(); }
             }));
 
         return [.. leavesByPage.SelectMany(leaves => leaves).Select(l => l.CatalogEntry).OfType<RegistrationCatalogEntry>()];
+    }
+
+    /// <summary>
+    /// Reads a document and keeps it. One that is gone or too big replaces nothing, so the older answer is dropped. An
+    /// answer already kept is used only when <paramref name="useKept"/>.
+    /// </summary>
+    private async Task<T?> ReadAsync<T>(
+        ExpiringCache<NuGetFeedRequest, T?> kept, string url, bool useKept, CancellationToken cancellationToken)
+        where T : class
+    {
+        if (useKept)
+            return await kept.GetOrAddAsync(feed.RequestFor(url), FetchAsync, cancellationToken);
+
+        var (document, keep) = await FetchAsync(cancellationToken);
+        if (keep)
+            kept.Set(feed.RequestFor(url), document);
+        else
+            kept.Remove(feed.RequestFor(url));
+        return document;
+
+        async Task<(T? Document, bool Keep)> FetchAsync(CancellationToken token)
+        {
+            var (document, bytes) = await feed.GetSizedJsonAsync<T>(url, token);
+            return (document, document is not null && bytes <= NuGetRegistrationCache.MaxDocumentBytes);
+        }
     }
 
     /// <summary>False only when the page's bounds parse and leave <paramref name="version"/> outside them.</summary>
@@ -78,9 +120,9 @@ internal sealed class NuGetRegistrationClient(NuGetFeed feed, string registratio
         || !NuGetVersion.TryParse(page.Upper, out var upper)
         || (version >= lower && version <= upper);
 
-    private async Task<List<RegistrationLeaf>> FetchPageItemsAsync(string pageUrl, CancellationToken cancellationToken)
+    private async Task<List<RegistrationLeaf>> ReadPageItemsAsync(string pageUrl, bool useKept, CancellationToken cancellationToken)
     {
-        var page = await feed.GetJsonAsync<RegistrationPage>(pageUrl, cancellationToken);
+        var page = await ReadAsync(cache.Pages, pageUrl, useKept, cancellationToken);
         return page?.Items ?? throw new HttpRequestException(
             $"The NuGet feed did not return the registration page '{pageUrl.ToCredentialSafeUrl()}' that its index lists.",
             inner: null,
