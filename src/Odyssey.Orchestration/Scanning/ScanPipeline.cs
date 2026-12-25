@@ -85,7 +85,7 @@ public sealed class ScanPipeline(
         ReportWriteResult reportResult;
         if (scanResult.FoundNothingNew)
         {
-            reportResult = await RestateAndReportAsync(run, conclusions, ct);
+            reportResult = await RestateAndReportAsync(run, plan, conclusions, ct);
         }
         else
         {
@@ -170,12 +170,11 @@ public sealed class ScanPipeline(
     /// versions above it takes <see cref="PersistAndReportAsync"/> and passes them as recorded deltas.
     /// </summary>
     private async Task<ReportWriteResult> RestateAndReportAsync(
-        ScanRun run, ScanConclusions conclusions, CancellationToken ct)
+        ScanRun run, ScanPlan plan, ScanConclusions conclusions, CancellationToken ct)
     {
         await concluder.RestateAsync(run.Target.Id, conclusions.Restatements, ct);
 
-        return await WriteReportsAsync(
-            ReportContextFor(run, conclusions), ct);
+        return await WriteReportsAsync(ReportContextFor(run, plan, conclusions), ct);
     }
 
     /// <summary>
@@ -197,16 +196,16 @@ public sealed class ScanPipeline(
 
         var recordedNewTransitions = recorded.NewTransitionCount > 0;
         var context = recordedNewTransitions
-            ? ReportContextFor(run, conclusions) with
+            ? ReportContextFor(run, plan, conclusions) with
             {
                 VersionDeltas = processedDeltas,
                 VersionToTransitionId = recorded.VersionToTransitionId,
             }
-            : ReportContextFor(run, conclusions) with
+            : ReportContextFor(run, plan, conclusions) with
             {
                 RecordedDeltas = [.. processedDeltas.Where(d => recorded.VersionToTransitionId.ContainsKey(d.VersionString))],
             };
-        var reportResult = await WriteReportsAsync(context with { Sources = plan.Request.Sources }, ct);
+        var reportResult = await WriteReportsAsync(context, ct);
 
         activity?.SetTag("report.count", reportResult.Written);
         return reportResult;
@@ -216,11 +215,12 @@ public sealed class ScanPipeline(
     /// What the scan's one report write reads, with no transitions: a write that grades only the version each
     /// project runs.
     /// </summary>
-    private static ReportWriteContext ReportContextFor(ScanRun run, ScanConclusions conclusions) =>
+    private static ReportWriteContext ReportContextFor(ScanRun run, ScanPlan plan, ScanConclusions conclusions) =>
         ReportWriteContext.WithoutTransitions(run.Target.Id, run.Target.ReportFloor) with
         {
             CheckAdvisories = run.CheckAdvisories,
             Standing = conclusions.Standing,
+            Sources = plan.Request.Sources,
         };
 
     /// <summary>The one report write of a scan, whichever path it took.</summary>

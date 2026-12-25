@@ -45,9 +45,7 @@ public sealed record ReportWriteContext(
     /// </summary>
     public IReadOnlyList<VersionDelta> RecordedDeltas { get; init; } = [];
 
-    /// <summary>
-    /// The scan's sources, for a writer that looks up more notes. Empty on a scan that found no new version.
-    /// </summary>
+    /// <summary>The scan's sources, for a writer that looks up more notes.</summary>
     public IReadOnlyList<ConfiguredSource> Sources { get; init; } = [];
 
     /// <summary>
