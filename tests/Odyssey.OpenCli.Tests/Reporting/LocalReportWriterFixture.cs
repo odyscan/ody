@@ -40,6 +40,8 @@ internal sealed class LocalReportWriterFixture : IDisposable
 
     public FakeCompareLinkFinder CompareLinks { get; } = new();
 
+    public FakePublicApiComparer PublicApis { get; } = new();
+
     public IReportGenerator Generator { get; } =
         new RuleBasedReportGenerator(NullLogger<RuleBasedReportGenerator>.Instance, []);
 
@@ -98,7 +100,9 @@ internal sealed class LocalReportWriterFixture : IDisposable
             AdvisoriesFrom(advisoryProvider), advisoryLogger ?? NullLogger<IntegrationAdvisoryCheck>.Instance);
         var reader = new ReportInputsReader(LocalStore, Reports, Versions, advisories, Comparers);
         var logger = NullLogger<LocalReportWriter>.Instance;
-        var updates = new UpdateReportWriter(reader, Reports, generator ?? Generator, OfflineMigrationGuides(), new PrereleaseNotesLookup(PrereleaseNotes), CompareLinks, logger);
+        var publicApi = new PublicApiLookup([PublicApis], new PublicApiStore(Connection), NullLogger<PublicApiLookup>.Instance);
+        var planner = new UpdateReportPlanner(OfflineMigrationGuides(), CompareLinks, publicApi);
+        var updates = new UpdateReportWriter(reader, Reports, generator ?? Generator, planner, new PrereleaseNotesLookup(PrereleaseNotes), logger);
         return new LocalReportWriter(LocalStore, Reports, updates, reader, logger);
     }
 

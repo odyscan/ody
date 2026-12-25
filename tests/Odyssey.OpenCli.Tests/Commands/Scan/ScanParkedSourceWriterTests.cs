@@ -188,7 +188,7 @@ public sealed class ScanParkedSourceWriterTests
         ScanIntegrationResult[] results = [ResultParking() with { ReportsUpdated = 1 }, ResultParking()];
 
         await Assert.That(await TextFor(results, gitHubAnonymous: false))
-            .Contains("Reports updated with newly read release notes or guides: 1");
+            .Contains("Reports updated with newly read release notes, guides or API changes: 1");
         await Assert.That(await TextFor([ResultParking()], gitHubAnonymous: false)).DoesNotContain("Reports updated");
 
         var sw = new StringWriter();

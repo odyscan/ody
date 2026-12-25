@@ -36,6 +36,11 @@ internal static class ReportEnvelopeJsonWriter
         foreach (var report in reports)
         {
             var item = Row(report);
+            if (body != ReportBody.None)
+            {
+                item["removedApis"] = RemovedApis(report);
+            }
+
             switch (body)
             {
                 case ReportBody.Markdown:
@@ -109,6 +114,15 @@ internal static class ReportEnvelopeJsonWriter
         })]),
     };
 
+    /// <summary>Every type that lost public names, where the text shows only the first ones. No members means the whole type.</summary>
+    private static JsonArray RemovedApis(ChangeReportRecord report) =>
+        new([.. report.Content.Report.Metadata.RemovedApis.Select(removed => (JsonNode)new JsonObject
+        {
+            ["type"] = removed.Type,
+            ["members"] = new JsonArray([.. removed.Members.Select(member => (JsonNode)member)]),
+            ["file"] = removed.File,
+        })]);
+
     private static JsonArray Entries(IReadOnlyList<DigestEntry> entries) =>
         new([.. entries.Select(e => (JsonNode)new JsonObject { ["version"] = e.Version, ["text"] = e.Text })]);
 
@@ -127,6 +141,7 @@ internal static class ReportEnvelopeJsonWriter
         ["registryStanding"] = report.Content.Standing?.Word ?? string.Empty,
         ["transitive"] = report.IsTransitive,
         ["compareUrl"] = report.Content.CompareUrl,
+        ["publicApiNotCompared"] = report.Content.PublicApiNotCompared,
         ["generatedAt"] = report.GeneratedAt.ToString("o", CultureInfo.InvariantCulture),
     };
 }

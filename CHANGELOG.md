@@ -19,7 +19,15 @@ below, so add each change under Unreleased as it lands.
     framework that no remaining one covers are breaking changes in a major upgrade (or from 0.4 to 0.5), and
     compatibility notes in a smaller one.
   - A package's first `exports` map and new major versions of a NuGet package's dependencies are compatibility notes.
-  - A report written before this keeps its content until a newer version comes out.
+- A major upgrade of a NuGet package (or from 0.4 to 0.5) lists the types and members the new version removed, under
+  "Removed from the public API", and what it newly marks `[Obsolete]`, under Deprecations. ody downloads both versions
+  of the package for this, once per open upgrade, and reads the assemblies without running them. It compares them for the
+  newest target framework that can use both.
+  - Only names that are gone count: an overload that is gone while another stays is not listed. Names in an
+    `Internal` namespace or starting with `_` are left out. A type the package moved to one of its dependencies without a forwarder is listed as removed.
+  - A removal makes the report Critical. The report shows the first 20 types; `report show --json` has all of them in
+    `removedApis`, and `publicApiNotCompared` says why a package was not compared, such as a file over 100 MB.
+  - Open reports from an earlier ody get this at the next scan.
 - The deprecation note of a NuGet package names the package its registry suggests instead.
 
 ## [0.3.0] - 2026-12-24

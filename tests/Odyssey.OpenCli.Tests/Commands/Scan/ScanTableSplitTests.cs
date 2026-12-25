@@ -1,4 +1,5 @@
 using Odyssey.Abstractions;
+using Odyssey.Abstractions.Reporting;
 using Odyssey.OpenCli.Commands.Scan;
 using Odyssey.OpenCli.Output;
 using Odyssey.OpenCli.Store;
@@ -84,6 +85,23 @@ public sealed class ScanTableSplitTests
         await Assert.That(text).DoesNotContain("│ plain").And.DoesNotContain("│ current");
         await Assert.That(text).Contains("1 other upgrade with no known breaking change: ody report list");
         await Assert.That(text).Contains("1 up to date");
+    }
+
+    [Test]
+    public async Task Write_OnlyRemovedApis_NeedsAction()
+    {
+        var result = Result("removes-types");
+        var report = Report(result, Severity.Critical);
+        var body = report.Content.Report;
+        report = report with
+        {
+            Content = report.Content with
+            {
+                Report = body with { Metadata = body.Metadata with { RemovedApis = [new RemovedApi("Test.Gone", [], "lib/net8.0/Test.dll")] } },
+            },
+        };
+
+        await Assert.That(Rows(Write([result], [report])).Length).IsEqualTo(1);
     }
 
     [Test]

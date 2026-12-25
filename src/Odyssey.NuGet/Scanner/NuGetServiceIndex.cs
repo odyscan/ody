@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
+using Odyssey.Abstractions.Scanner;
+using Odyssey.Abstractions.Security;
 using Odyssey.Abstractions.Security.CredentialTrust;
 
 namespace Odyssey.NuGet.Scanner;
@@ -99,14 +101,30 @@ internal sealed class NuGetServiceIndex(
     }
 
     /// <summary>
-    /// The base URL of the feed's package files, such as <c>https://api.nuget.org/v3-flatcontainer/</c>, or null when
-    /// it serves none.
+    /// The URL of a version's package file, or null when the feed serves none or the id or version is not safe in a URL.
     /// </summary>
-    internal async Task<string?> FindPackageBaseAddressAsync(
-        string serviceIndexUrl, AuthCredential credential, CancellationToken cancellationToken)
+    internal Task<string?> FindPackageAsync(SourceDescriptor registrySource, string version, CancellationToken cancellationToken) =>
+        FindFileAsync(registrySource, version, (id, versionSegment) => $"{id}.{versionSegment}.nupkg", cancellationToken);
+
+    /// <summary>The URL of a version's nuspec, or null as for <see cref="FindPackageAsync"/>.</summary>
+    internal Task<string?> FindNuspecAsync(SourceDescriptor registrySource, string version, CancellationToken cancellationToken) =>
+        FindFileAsync(registrySource, version, (id, _) => $"{id}.nuspec", cancellationToken);
+
+    private async Task<string?> FindFileAsync(
+        SourceDescriptor registrySource, string version, Func<string, string, string> fileName, CancellationToken cancellationToken)
     {
-        var (_, resources) = await OpenAsync(serviceIndexUrl, credential, cancellationToken);
-        return FindResource(resources, PackageBaseAddressTypes);
+        if (registrySource.PackageId is not { } package
+            || !package.TryToRegistrationPathSegment(out var id)
+            || !version.ToLowerInvariant().TryToUrlPathSegment(out var versionSegment))
+        {
+            return null;
+        }
+
+        var (_, resources) = await OpenAsync(registrySource.Url, registrySource.Credential, cancellationToken);
+        if (FindResource(resources, PackageBaseAddressTypes) is not { } packages)
+            return null;
+
+        return $"{packages.TrimEnd('/')}/{id}/{versionSegment}/{fileName(id, versionSegment)}";
     }
 
     private async Task<(NuGetFeed Feed, IReadOnlyList<ServiceIndexResource> Resources)> OpenAsync(

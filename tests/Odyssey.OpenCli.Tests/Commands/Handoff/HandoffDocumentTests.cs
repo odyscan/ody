@@ -1,5 +1,6 @@
 using Odyssey.Abstractions.Advisories;
 using Odyssey.Abstractions.Discovery;
+using Odyssey.Abstractions.Reporting;
 using Odyssey.Abstractions.Scanner;
 using Odyssey.ConsoleUi.Output;
 using Odyssey.OpenCli.Commands.Handoff;
@@ -97,6 +98,26 @@ public sealed class HandoffDocumentTests
             "\n## npm aws-sdk 1.0.0 → 2.0.0 · Critical\n"
             + "advisory GHSA-abcd (High), 2 breaking changes (2.0.0), 1 deprecation, 1 compatibility note, transitive\n"
             + "→ `ody report show npm:aws-sdk`\n");
+    }
+
+    [Test]
+    public async Task Build_OnlyRemovedApis_CountsThemAndKeepsTheEntryOverTheLimit()
+    {
+        var report = Report("nuget", "NUnit", Severity.Critical);
+        report = report with
+        {
+            Content = report.Content with
+            {
+                Report = report.Content.Report with
+                {
+                    Metadata = new ChangeReportMetadata([], [], [], []) { RemovedApis = [new RemovedApi("NUnit.Framework.List", [], "lib/net8.0/nunit.framework.dll")] },
+                },
+            },
+        };
+
+        var document = Build([.. Enumerable.Range(0, 300).Select(i => Report("npm", $"upgrade-{i:D3}")), report]);
+
+        await Assert.That(document.Text).Contains("\n## nuget NUnit 1.0.0 → 2.0.0 · Critical\nAPI removed from 1 type\n");
     }
 
     [Test]

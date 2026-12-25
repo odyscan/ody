@@ -56,6 +56,7 @@ internal static class MarkdownReportFormatter
         var (sectionLevel, report) = (headingLevel + 1, row.Content.Report);
         AppendIntermediateVersionsSection(sb, sectionLevel, row.Content.IntermediateVersions);
         AppendBulletSection(sb, sectionLevel, "Breaking changes", report.Metadata.BreakingChanges);
+        sb.AppendRemovedApis(sectionLevel, report.Metadata.RemovedApis);
         AppendBulletSection(sb, sectionLevel, "Deprecations", report.Metadata.Deprecations);
         AppendBulletSection(sb, sectionLevel, "Compatibility notes", report.Metadata.CompatibilityNotes);
         AppendBulletSection(sb, sectionLevel, "New features", report.Metadata.NewFeatures);
@@ -97,6 +98,10 @@ internal static class MarkdownReportFormatter
         if (content.CompareUrl.Length > 0)
         {
             sb.Append("Compare: ").AppendLine(content.CompareUrl.ToMarkdownCodeSpan());
+        }
+        if (content.PublicApiNotCompared.Length > 0)
+        {
+            sb.Append("Public API not compared: ").Append(content.PublicApiNotCompared.EscapeMarkdownInline()).AppendLine(".");
         }
         if (content.ManifestPaths is { Count: > 0 })
         {

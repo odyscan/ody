@@ -35,6 +35,7 @@ internal static class HandoffJson
                 ["count"] = entry.BreakingChanges,
                 ["versions"] = new JsonArray([.. entry.BreakingVersions.Select(v => (JsonNode)v)]),
             };
+            row["removedApis"] = entry.RemovedApis;
             row["deprecations"] = entry.Deprecations;
             row["compatibilityNotes"] = entry.CompatibilityNotes;
             row["show"] = entry.ShowCommand;

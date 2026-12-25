@@ -3,11 +3,12 @@ using Odyssey.Abstractions.Scanner;
 
 namespace Odyssey.Orchestration.Scanning;
 
-internal static class ConfiguredSourceExtensions
+public static class ConfiguredSourceExtensions
 {
     extension(ConfiguredSource source)
     {
-        internal SourceDescriptor ToDetectorDescriptor() =>
+        /// <summary>The descriptor for a reader of the source's own registry, with the whole credential.</summary>
+        public SourceDescriptor ToDetectorDescriptor() =>
             new(source.Type, source.Url, source.Credential, source.PackageId, source.SourceId);
 
         /// <summary>

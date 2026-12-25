@@ -54,6 +54,8 @@ internal static class OpenCliServiceCollectionExtensions
             services.AddSingleton<IntegrationAdvisoryCheck>();
             services.AddSingleton<ReportInputsReader>();
             services.AddSingleton<MigrationGuideLookup>();
+            services.AddSingleton<PublicApiLookup>();
+            services.AddSingleton<UpdateReportPlanner>();
             services.AddSingleton<PrereleaseNotesLookup>();
             services.AddSingleton<UpdateReportWriter>();
             services.AddSingleton<IReportWriter, LocalReportWriter>();
