@@ -47,6 +47,8 @@ internal sealed partial class GitHubReleasesEnricher(
     private readonly ExpiringCache<(string Owner, string Repo, AuthCredential Credential, int Page), ReleaseList?> _cache =
         new("GitHub release-list", CacheDuration, MaxCacheEntries, logger, timeProvider);
 
+    private readonly GitHubPace _pace = new(timeProvider);
+
     /// <inheritdoc/>
     public async Task<VersionEnrichment?> EnrichVersionAsync(
         SourceDescriptor source,

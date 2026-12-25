@@ -99,6 +99,19 @@ public sealed class IntegrationScannerServicePackageChangelogTests
     }
 
     [Test]
+    public async Task ScanAsync_WhenTheLookupKeepsFailing_AVersionWithItsOwnSectionMissedNothing()
+    {
+        _locator.FindAsync(Arg.Any<SourceDescriptor>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new HttpRequestException("down"));
+        _changelog.EnrichVersionAsync(Arg.Is<SourceDescriptor>(d => d.Url == "https://github.com/o/r"), "7.8.2", Arg.Any<DateTime?>(), Arg.Any<CancellationToken>())
+            .Returns(new VersionEnrichment(ScanSourceType.Changelog, "- From the repository", "repo", EnrichmentKind.ChangelogSection));
+
+        var result = await Scan(versions: ["7.8.0", "7.8.1", "7.8.2"], withRepositoryChangelog: true);
+
+        await Assert.That(result.Versions.Select(v => v.HasUnansweredSource)).IsEquivalentTo([true, true, false]);
+    }
+
+    [Test]
     public async Task ScanAsync_PackageReadWithACredential_IsNotLookedUp()
     {
         var result = await Scan(registryCredential: new AuthCredential("t", CredentialScheme.BearerToken));
@@ -134,6 +147,29 @@ public sealed class IntegrationScannerServicePackageChangelogTests
         await Scan(versions: versions);
 
         await _locator.ReceivedWithAnyArgs(PackageChangelogReader.MaxLookupsWithoutChangelog).FindAsync(default!, default!, default);
+    }
+
+    [Test]
+    public async Task ScanAsync_ManyVersionsShipAChangelog_LooksUpSeveralAtOnce()
+    {
+        var secondStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var waiting = 0;
+        var gathered = true;
+        _locator.FindAsync(Arg.Any<SourceDescriptor>(), Arg.Is<string>(v => v != "1.0.0" && v != "1.0.1"), Arg.Any<CancellationToken>())
+            .Returns(_ => FindOnceTwoWaitAsync());
+
+        await Scan(versions: ["1.0.0", "1.0.1", "1.0.2", "1.0.3"]);
+
+        await Assert.That(gathered).IsTrue().Because("each lookup waits for the other, so one at a time would time out");
+
+        async Task<string?> FindOnceTwoWaitAsync()
+        {
+            if (Interlocked.Increment(ref waiting) >= 2)
+                secondStarted.TrySetResult();
+            if (await Task.WhenAny(secondStarted.Task, Task.Delay(TimeSpan.FromSeconds(5))) != secondStarted.Task)
+                gathered = false;
+            return PackageFile;
+        }
     }
 
     private Task<ScanResult> Scan(

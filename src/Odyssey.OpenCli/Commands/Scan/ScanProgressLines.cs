@@ -28,12 +28,28 @@ internal static class ScanProgressLines
 
     public static void CheckingAdvisories(OutputContext context) => Passing(context, "checking advisories");
 
-    public static void Integration(OutputContext context, int number, int total, InventoryEntry entry)
+    public static void Integration(OutputContext context, int number, int total, InventoryEntry entry) =>
+        Passing(context, IntegrationLine(number, total, entry));
+
+    /// <summary>
+    /// On a terminal, names an integration still running after another ended. Elsewhere its line is already written.
+    /// </summary>
+    public static void StillRunning(OutputContext context, int started, int total, InventoryEntry entry)
     {
-        var ecosystem = entry.Ecosystem.WithoutControlCharacters();
-        var identifier = entry.Identifier.WithoutControlCharacters();
-        Passing(context, $"[{number}/{total}] {ecosystem} {identifier}");
+        if (context.Error is StatusLineWriter)
+        {
+            Passing(context, IntegrationLine(started, total, entry));
+        }
     }
+
+    public static void IntegrationFailed(OutputContext context, InventoryEntry entry, string message)
+    {
+        var package = $"{entry.Ecosystem}/{entry.Identifier}".WithoutControlCharacters();
+        context.Error.WriteLine($"{context.StderrInvocation(ScanCommand.Name)}: {context.Error.Inked(package, Ink.Warning)}: {message}");
+    }
+
+    private static string IntegrationLine(int number, int total, InventoryEntry entry) =>
+        $"[{number}/{total}] {entry.Ecosystem.WithoutControlCharacters()} {entry.Identifier.WithoutControlCharacters()}";
 
     public static void CheckingTransitive(OutputContext context) => Passing(context, "checking transitive packages");
 

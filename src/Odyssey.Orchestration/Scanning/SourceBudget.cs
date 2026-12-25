@@ -15,7 +15,7 @@ internal sealed class SourceBudget(TimeProvider clock, ILogger logger)
     /// How many versions a source may fail on before it is skipped for the rest of the scan. Two, so one
     /// bad response never costs the next version its notes, while a source that is down stops being asked.
     /// </summary>
-    private const int MaxFailedVersionsBeforeParking = 2;
+    internal const int MaxFailedVersionsBeforeParking = 2;
 
     /// <summary>Sources parked for the rest of the scan, with the reason: told to come back later, or failing.</summary>
     private readonly ConcurrentDictionary<string, EnrichmentEnding> _parked = new();
@@ -23,6 +23,11 @@ internal sealed class SourceBudget(TimeProvider clock, ILogger logger)
     private readonly ConcurrentDictionary<string, byte> _retryAnnounced = new();
 
     private readonly ConcurrentDictionary<string, int> _failedVersions = new();
+
+    private readonly ConcurrentDictionary<string, LoneStart> _starts = new();
+
+    /// <summary>Where the first requests to <paramref name="source"/> take turns.</summary>
+    public LoneStart StartOf(ConfiguredSource source) => _starts.GetOrAdd(KeyFor(source), _ => new LoneStart());
 
     /// <summary>
     /// Whether <paramref name="source"/> is still worth asking. Asking a rate-limited endpoint again early
@@ -36,7 +41,7 @@ internal sealed class SourceBudget(TimeProvider clock, ILogger logger)
 
     /// <summary>
     /// Whether a transient failure gets its one immediate retry, parking the source and reporting it
-    /// when the answer is no.
+    /// when the answer is no. A source other versions parked meanwhile gets none.
     /// </summary>
     /// <remarks>Deciding and announcing are one call so the <c>TryAdd</c> dedupe stays atomic.</remarks>
     public bool TryClaimRetry(ConfiguredSource source, TransientHttpRequestException failure)
@@ -57,6 +62,9 @@ internal sealed class SourceBudget(TimeProvider clock, ILogger logger)
 
             return false;
         }
+
+        if (_parked.ContainsKey(key))
+            return false;
 
         if (_retryAnnounced.TryAdd(key, 0))
         {

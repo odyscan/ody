@@ -13,12 +13,18 @@ internal sealed class FakePublicApiComparer : IPublicApiComparer
 
     public List<(string From, string To)> Asked { get; } = [];
 
-    public Task<PublicApiComparison?> CompareAsync(
+    /// <summary>Awaited during each comparison, so a test can hold one while others wait.</summary>
+    public Func<Task> OnCompare { get; set; } = () => Task.CompletedTask;
+
+    public async Task<PublicApiComparison?> CompareAsync(
         SourceDescriptor registrySource, string fromVersion, string toVersion, CancellationToken cancellationToken)
     {
-        Asked.Add((fromVersion, toVersion));
-        return Found is null
-            ? Task.FromException<PublicApiComparison?>(new HttpRequestException("the feed is down"))
-            : Task.FromResult<PublicApiComparison?>(Found);
+        lock (Asked)
+        {
+            Asked.Add((fromVersion, toVersion));
+        }
+
+        await OnCompare();
+        return Found ?? throw new HttpRequestException("the feed is down");
     }
 }

@@ -165,6 +165,7 @@ internal sealed partial class GitHubReleasesEnricher
 
         var slug = $"{owner}/{repo}";
 
+        await _pace.WaitAsync(credential, cancellationToken);
         using var response = await httpClient.SendOrThrowOnWireFailureAsync(
             request, $"GitHub release list for {slug}", cancellationToken);
 
@@ -228,6 +229,7 @@ internal sealed partial class GitHubReleasesEnricher
 
             var escapedLookup = $"{owner}/{repo} {segment}";
 
+            await _pace.WaitAsync(credential, cancellationToken);
             using var response = await httpClient.SendOrThrowOnWireFailureAsync(
                 request, $"GitHub release tag lookup for {escapedLookup}", cancellationToken);
 

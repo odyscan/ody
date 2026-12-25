@@ -29,6 +29,9 @@ internal sealed class MigrationGuideLookup(
 
     private readonly ConcurrentDictionary<string, DateTime> _failedAt = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>One package at a time per repository, so the others find what the first one listed.</summary>
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _turns = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>
     /// The guides for <paramref name="entry"/>'s update through <paramref name="versions"/>, lowest first; offline,
     /// only a kept repository listing is used.
@@ -50,7 +53,7 @@ internal sealed class MigrationGuideLookup(
         var missing = Missing(crossed, guides);
         if (missing.Count > 0 && repository is not null)
         {
-            var listed = await ListedAsync(repository, entry.Identifier, missing, online, cancellationToken).ConfigureAwait(false);
+            var listed = await ListedInTurnAsync(repository, entry.Identifier, missing, online, cancellationToken).ConfigureAwait(false);
             couldNotLook = listed.CouldNotLook;
             guides.AddRange(listed.Guides.Where(g => g.Major is not { } major || missing.Contains(major)));
         }
@@ -60,6 +63,21 @@ internal sealed class MigrationGuideLookup(
 
     private static List<int> Missing(IReadOnlyList<int> majors, IReadOnlyList<MigrationGuide> guides) =>
         [.. majors.Where(major => guides.All(g => g.Major != major))];
+
+    private async Task<MigrationGuideAnswer> ListedInTurnAsync(
+        GitHubRepo repository, string package, IReadOnlyList<int> majors, bool online, CancellationToken cancellationToken)
+    {
+        var turn = _turns.GetOrAdd(repository.FullName, _ => new SemaphoreSlim(1, 1));
+        await turn.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await ListedAsync(repository, package, majors, online, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            turn.Release();
+        }
+    }
 
     /// <summary>The guides in the repository for <paramref name="package"/>, listed again when the kept ones miss a major.</summary>
     private async Task<MigrationGuideAnswer> ListedAsync(

@@ -21,12 +21,19 @@ public sealed class MigrationGuideLookupTests : IDisposable
     private string[] _paths = ["UPGRADING-16.md", "UPGRADING-17.md", "UPGRADING.md"];
     private string _tree = "https://api.github.com/repos/owner/repo/git/trees/HEAD";
     private bool _down;
+    private CountdownEvent? _holdUntilAskedTwice;
     private readonly StubHandler _github;
 
     public MigrationGuideLookupTests() => _github = new StubHandler(Answer);
 
     private HttpResponseMessage Answer(HttpRequestMessage request)
     {
+        if (_holdUntilAskedTwice is { } asked)
+        {
+            asked.Signal();
+            asked.Wait(TimeSpan.FromSeconds(1));
+        }
+
         if (_down)
         {
             return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
@@ -91,6 +98,20 @@ public sealed class MigrationGuideLookupTests : IDisposable
         await Assert.That(guides.Select(g => g.Major)).IsEquivalentTo(majors.Select(m => (int?)m));
         await Assert.That(_github.SendCount).IsEqualTo(majors.Length == 0 ? 0 : 1)
             .Because("a report that crosses no major looks up no guide");
+    }
+
+    [Test]
+    public async Task ForAsync_PackagesOfOneRepositoryAtOnce_ListsItOnce()
+    {
+        var package = await PackageAsync();
+        var lookup = Lookup();
+        using var secondRequest = new CountdownEvent(2);
+        _holdUntilAskedTwice = secondRequest;
+
+        await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => Task.Run(
+            () => lookup.ForAsync(package, "15.0.0", To("17.0.0"), online: true, CancellationToken.None))));
+
+        await Assert.That(_github.SendCount).IsEqualTo(1);
     }
 
     [Test]

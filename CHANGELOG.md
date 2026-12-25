@@ -35,6 +35,11 @@ below, so add each change under Unreleased as it lands.
 - `ody scan` sends far fewer requests, with the same reports. It reads all of an npm package's versions from one
   document instead of one request per version, reads a NuGet package's version list once, looks up only the GitHub
   tags that exist, and downloads a changelog as big as Angular's once per scan.
+- `ody scan` scans up to eight packages at once, and looks up eight versions of each at once. A scan of 15 old
+  packages takes about a minute and a half, down from 16 minutes. The progress lines keep their shape, but a package's
+  failure line may now come after the line of a package that started later. Each host gets at most 16 requests at once,
+  and GitHub's API at most 800 a minute. When GitHub's limit is reached, as it soon is without a token, or a source fails
+  partway through a scan, which versions get notes can differ between scans.
 
 ## [0.3.0] - 2026-12-24
 

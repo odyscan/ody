@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http;
 using Odyssey.Abstractions.Advisories;
 using Odyssey.Abstractions.Security.NetworkTrust;
 using Odyssey.ConsoleUi.Logging;
@@ -19,6 +20,12 @@ namespace Odyssey.OpenCli;
 /// </remarks>
 internal static class OpenCliServiceCollectionExtensions
 {
+    /// <summary>
+    /// How many requests one client sends a host at once, however many packages a scan reads together. Well below the
+    /// 100 GitHub allows; the rest wait their turn.
+    /// </summary>
+    internal const int MaxConnectionsPerHost = 16;
+
     private static readonly TimeSpan OsvTimeout = TimeSpan.FromSeconds(10);
 
     extension(IServiceCollection services)
@@ -47,6 +54,8 @@ internal static class OpenCliServiceCollectionExtensions
             services.AddRuleBasedReportGenerator(ServiceLifetime.Singleton);
 
             services.AddOsvAdvisoryClient(timeout: OsvTimeout);
+            services.PostConfigureAll<HttpClientFactoryOptions>(client =>
+                client.HttpMessageHandlerBuilderActions.Add(LimitConnections));
             services.AddScoped<AdvisoryScanPass>();
             services.AddSingleton<ISecurityAdvisoryProvider, PersistedAdvisoryProvider>();
             services.AddSingleton<OsvAdvisoryGate>();
@@ -61,6 +70,14 @@ internal static class OpenCliServiceCollectionExtensions
             services.AddSingleton<IReportWriter, LocalReportWriter>();
 
             return services;
+        }
+    }
+
+    private static void LimitConnections(HttpMessageHandlerBuilder builder)
+    {
+        if (builder.PrimaryHandler is SocketsHttpHandler handler)
+        {
+            handler.MaxConnectionsPerServer = MaxConnectionsPerHost;
         }
     }
 }

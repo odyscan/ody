@@ -1,6 +1,7 @@
 using Odyssey.Abstractions.Advisories;
 using Odyssey.Abstractions.Discovery;
 using Odyssey.ConsoleUi.Output;
+using Odyssey.OpenCli.Commands.Scan;
 using Odyssey.OpenCli.Output;
 using Odyssey.OpenCli.Store;
 
@@ -27,13 +28,14 @@ public sealed class ScanCommandHandlerProgressTests
 
         var (_, _, stderr) = await fixture.InvokeAsync(json ? OutputFormat.Json : OutputFormat.Text, noEnrichment: true);
 
-        await Assert.That(Lines(stderr)).IsEqualTo(string.Join('\n',
+        var lines = Lines(stderr).Split('\n');
+        await Assert.That(lines[..^1]).IsEquivalentTo(
             [
                 "ody scan: [1/2] nuget BrokenPackage",
                 "ody scan: nuget/BrokenPackage: registry blew up",
                 "ody scan: [2/2] nuget WorkingPackage",
-                "ody scan: done, 2 integrations, 1 reports, 1 failed",
-            ]));
+            ]);
+        await Assert.That(lines[^1]).IsEqualTo("ody scan: done, 2 integrations, 1 reports, 1 failed");
     }
 
     [Test]
@@ -81,20 +83,36 @@ public sealed class ScanCommandHandlerProgressTests
     }
 
     [Test]
-    public async Task Run_Cancelled_WritesNoTotals()
+    public async Task Run_CancelledWithSeveralPackagesRunning_StartsNoMoreAndWritesNoTotals()
     {
         using var fixture = new ScanCommandHandlerFixture();
         await fixture.LocalStore.InitializeAsync(CancellationToken.None);
-        var cancelled = await fixture.SeedAsync("nuget", "SlowPackage", "1.0.0");
-        await fixture.SeedAsync("nuget", "UnreachedPackage", "1.0.0");
-        fixture.Scanner.FailWith(cancelled.Id, new OperationCanceledException());
+        for (var package = 0; package < TrackedIntegrationScan.IntegrationsAtOnce * 2; package++)
+        {
+            await fixture.SeedAsync("nuget", $"Package{package}", "1.0.0");
+        }
+
+        using var cancellation = new CancellationTokenSource();
+        var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = 0;
+        fixture.Scanner.OnScan = async _ =>
+        {
+            if (Interlocked.Increment(ref started) == 2)
+            {
+                await cancellation.CancelAsync();
+                cancelled.TrySetResult();
+            }
+
+            await cancelled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        };
         var stderr = new StringWriter();
 
         await Assert.That(() => fixture.Handler.RunAsync(
-                true, DiscoveryFilter.None, OutputContext.Text(new StringWriter(), stderr), CancellationToken.None))
+                true, DiscoveryFilter.None, OutputContext.Text(new StringWriter(), stderr), cancellation.Token))
             .Throws<OperationCanceledException>();
 
-        await Assert.That(Lines(stderr.ToString())).IsEqualTo("ody scan: [1/2] nuget SlowPackage");
+        await Assert.That(fixture.Scanner.Calls.Count).IsLessThanOrEqualTo(TrackedIntegrationScan.IntegrationsAtOnce);
+        await Assert.That(Lines(stderr.ToString())).DoesNotContain("done,");
     }
 
     [Test]
@@ -113,6 +131,49 @@ public sealed class ScanCommandHandlerProgressTests
         await Assert.That(screen[..screen.IndexOf("Scanned", StringComparison.Ordinal)])
             .IsEqualTo("\r- ody scan: [1/1] nuget WorkingPackage\u001b[K\r\u001b[2K")
             .Because("stdout and stderr share the screen, so a status left up would run into the summary");
+    }
+
+    [Test]
+    public async Task Run_OnATerminalWhenAPackageEnds_NamesTheOneStillRunning()
+    {
+        using var fixture = new ScanCommandHandlerFixture();
+        await fixture.LocalStore.InitializeAsync(CancellationToken.None);
+        var slow = await fixture.SeedAsync("nuget", "A.Slow", "1.0.0");
+        await fixture.SeedAsync("nuget", "B.Quick", "1.0.0");
+        var terminal = new StringWriter { NewLine = "\n" };
+        using var error = new StatusLineWriter(terminal, () => 80, Timeout.InfiniteTimeSpan);
+        var quickStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var shown = string.Empty;
+        fixture.Scanner.OnScan = async request =>
+        {
+            if (request.IntegrationId != slow.Id)
+            {
+                quickStarted.TrySetResult();
+                return;
+            }
+
+            await quickStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await WaitUntilAsync(() =>
+            {
+                error.Tick();
+                shown = terminal.ToString();
+                return shown.EndsWith("ody scan: [2/2] nuget A.Slow\u001b[K", StringComparison.Ordinal);
+            });
+        };
+
+        await fixture.Handler.RunAsync(
+            true, DiscoveryFilter.None, OutputContext.Text(TextWriter.Null, error), CancellationToken.None);
+
+        await Assert.That(shown).EndsWith("ody scan: [2/2] nuget A.Slow\u001b[K")
+            .Because("the line would otherwise name a package that is done");
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        for (var tries = 0; tries < 200 && !condition(); tries++)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(10));
+        }
     }
 
     private static Task SeedTransitiveAsync(ScanCommandHandlerFixture fixture) =>

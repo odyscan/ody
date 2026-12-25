@@ -5,6 +5,7 @@ using Odyssey.NuGet;
 using Odyssey.Npm;
 using Odyssey.Orchestration.Scanning.Models;
 using Odyssey.Tests.Common;
+using Odyssey.Tests.Common.Orchestration;
 
 namespace Odyssey.Orchestration.Scanning.Tests;
 
@@ -140,14 +141,19 @@ public sealed class IntegrationScannerServiceScanAsyncTests
         detector.DetectVersionsAsync(Arg.Any<SourceDescriptor>(), Arg.Any<ScanContext>(), Arg.Any<CancellationToken>())
             .Returns(new VersionDetection([new VersionInfo("1.2.0", null)], Enumerated: true));
         _registrations.AddDetector(NuGetEcosystem.Key, detector);
-        var enricher = Substitute.For<IVersionEnricher>();
-        enricher.EnrichVersionAsync(Arg.Any<SourceDescriptor>(), Arg.Any<string>(), Arg.Any<DateTime?>(), Arg.Any<CancellationToken>())
-            .Returns<Task<VersionEnrichment?>>(_ =>
+        var asked = 0;
+        var cancelled = new TaskCompletionSource();
+        _registrations.AddEnricher(ScanSourceType.Changelog, new FakeVersionEnricher(async _ =>
+        {
+            if (Interlocked.Increment(ref asked) == 2)
             {
-                cancellation.Cancel();
-                throw new InvalidOperationException("changelog down");
-            });
-        _registrations.AddEnricher(ScanSourceType.Changelog, enricher);
+                await cancellation.CancelAsync();
+                cancelled.SetResult();
+            }
+
+            await cancelled.Task;
+            throw new InvalidOperationException("changelog down");
+        }));
         var sources = new[]
         {
             new ConfiguredSource(ScanSourceType.NuGet, "Newtonsoft.Json", Ecosystem: NuGetEcosystem.Key) { Credential = AuthCredential.None },
