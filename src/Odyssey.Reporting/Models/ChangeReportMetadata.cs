@@ -14,6 +14,9 @@ public sealed record ChangeReportMetadata(
     /// <summary>Caveats about the target version that its registry metadata shows.</summary>
     public string[] CompatibilityNotes { get; init; } = [];
 
+    /// <summary>The types that lost public names; each one breaks the code that uses it.</summary>
+    public RemovedApi[] RemovedApis { get; init; } = [];
+
     /// <summary>
     /// The oldest version whose notes state each breaking change, by the change's text. Empty on reports stored
     /// before it; a change that registry metadata shows has no entry.

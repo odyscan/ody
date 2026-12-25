@@ -138,7 +138,7 @@ public sealed class ScanCommandHandlerEnrichmentTests : IDisposable
         var report = (await _fixture.ReportsAsync()).Single().Content.Report;
         await Assert.That(report.Severity).IsEqualTo(Severity.Critical);
         await Assert.That(report.Metadata.BreakingChanges).Count().IsEqualTo(1);
-        await Assert.That(stdout).Contains("Reports updated with newly read release notes or guides: 1");
+        await Assert.That(stdout).Contains("Reports updated with newly read release notes, guides or API changes: 1");
     }
 
     [Test]

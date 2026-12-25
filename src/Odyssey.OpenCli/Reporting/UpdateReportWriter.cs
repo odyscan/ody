@@ -18,9 +18,8 @@ internal sealed class UpdateReportWriter(
     ReportInputsReader reader,
     ChangeReportStore reports,
     IReportGenerator reportGenerator,
-    MigrationGuideLookup migrationGuides,
+    UpdateReportPlanner planner,
     PrereleaseNotesLookup prereleaseNotes,
-    ICompareLinkFinder compareLinks,
     ILogger<LocalReportWriter> logger)
 {
     public async Task<ReportWriteResult> WriteAsync(
@@ -37,7 +36,7 @@ internal sealed class UpdateReportWriter(
             return ReportWriteResult.None;
         }
 
-        var plan = await PlanAsync(inputs, context, newDeltas, ct).ConfigureAwait(false);
+        var plan = await planner.PlanAsync(inputs, context, newDeltas, ct).ConfigureAwait(false);
         activity?.SetTag("freeze.disposition", plan.Update.Disposition.ToString());
 
         var (row, verdict, baselineRow) = await BuildRowsAsync(plan, context, ct).ConfigureAwait(false);
@@ -91,22 +90,9 @@ internal sealed class UpdateReportWriter(
             return null;
         }
 
-        var plan = await PlanAsync(inputs, context, deltas, ct).ConfigureAwait(false);
+        var plan = await planner.PlanAsync(inputs, context, deltas, ct).ConfigureAwait(false);
         var body = await GenerateAsync(plan, context, ct).ConfigureAwait(false);
         return plan.Content(body.Generated, open.Content.SecurityAdvisories, body.HasUnreadNotes);
-    }
-
-    private async Task<UpdateReportPlan> PlanAsync(
-        ReportInputs inputs, ReportWriteContext context, IReadOnlyList<VersionDelta> deltas, CancellationToken ct)
-    {
-        var plan = UpdateReportPlan.For(inputs, context.LatestKnownVersion, deltas);
-        var guides = await migrationGuides
-            .ForAsync(inputs.Entry, plan.FromVersion, plan.Deltas, online: context.CheckAdvisories, ct)
-            .ConfigureAwait(false);
-        var compareLink = !plan.HasBaseline ? CompareLink.None
-            : !context.CheckAdvisories ? CompareLink.NotLookedUp
-            : await compareLinks.FindAsync(context.Sources, plan.FromVersion, plan.ToVersion, ct).ConfigureAwait(false);
-        return plan with { MigrationGuides = guides, CompareLink = compareLink };
     }
 
     /// <summary>Writes the update and baseline rows, and retires every other open row.</summary>
@@ -178,7 +164,7 @@ internal sealed class UpdateReportWriter(
             open.Identifier,
             open.FromVersion,
             open.ToVersion,
-            saysSomethingNew ? "newly read notes or guides" : "nothing new to read");
+            saysSomethingNew ? "newly read notes, guides or API changes" : "nothing new to read");
 
     private void LogWritten(UpdateReportPlan plan, Activity? activity)
     {

@@ -67,6 +67,7 @@ internal sealed record ScanTable(
             || Result.Vulnerable > 0
             || Active.Any(r => r.CarriesAdvisory
                 || r.Content.Report.Metadata.BreakingChanges.Length > 0
+                || r.Content.Report.Metadata.RemovedApis.Length > 0
                 || RegistryStandingGrade.Band(r.Content.Standing) == ReportBand.Critical);
 
         public Odyssey.Reporting.Models.Severity WorstSeverity =>

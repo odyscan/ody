@@ -100,6 +100,9 @@ internal sealed class ScanCommandHandlerFixture : IDisposable
         services.AddSingleton<IPrereleaseNotesReader>(new Reporting.FakePrereleaseNotesReader());
         services.AddSingleton<PrereleaseNotesLookup>();
         services.AddSingleton<ICompareLinkFinder>(new Reporting.FakeCompareLinkFinder());
+        services.AddSingleton(new PublicApiStore(connection));
+        services.AddSingleton<PublicApiLookup>();
+        services.AddSingleton<UpdateReportPlanner>();
         services.AddSingleton<UpdateReportWriter>();
         services.AddSingleton<IReportWriter, LocalReportWriter>();
         services.AddSingleton<IIntegrationScanner>(Scanner);

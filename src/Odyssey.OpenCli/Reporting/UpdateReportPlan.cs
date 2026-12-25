@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Advisories;
+using Odyssey.Abstractions.Reporting;
 using Odyssey.Abstractions.Scanner;
 using Odyssey.OpenCli.Store;
 using Odyssey.Orchestration.Scanning;
@@ -34,6 +35,9 @@ internal sealed record UpdateReportPlan
 
     /// <summary>The GitHub page that compares the update's two versions.</summary>
     public CompareLink CompareLink { get; init; } = CompareLink.None;
+
+    /// <summary>What the update removes from the package's public API.</summary>
+    public PublicApiComparison PublicApi { get; init; } = PublicApiComparison.None;
 
     /// <summary>The newest stable new version the registry offers, which the update moves to.</summary>
     public VersionDelta Newest => Deltas[^1];
@@ -77,6 +81,7 @@ internal sealed record UpdateReportPlan
         {
             BaselineMetadata = baselineMetadata,
             MayHaveMajorMigrationGuide = MigrationGuides.MayNameAMajor,
+            PublicApi = PublicApi,
         };
 
     /// <summary>Every source's notes, best first, so the generator can pass over a stub.</summary>
@@ -136,6 +141,8 @@ internal sealed record UpdateReportPlan
             MigrationGuides = MigrationGuides.Guides,
             CompareUrl = CompareLink.Url,
             HasUnreadCompareLink = CompareLink.CouldNotLook,
+            PublicApiNotCompared = PublicApi.NotCompared,
+            HasReadPublicApi = !PublicApi.MayRetry,
             HasUnreadNotes = hasUnreadNotes,
         };
 

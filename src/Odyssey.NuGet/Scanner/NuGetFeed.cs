@@ -22,6 +22,12 @@ internal sealed class NuGetFeed(
     /// <summary>The client for every URL off the feed's origin: no credential, public addresses only.</summary>
     internal const string PublicFetchHttpClientName = $"{nameof(NuGetFeed)}.PublicFetch";
 
+    /// <summary><see cref="HttpClientName"/> with room and time for a whole package file.</summary>
+    internal const string PackageHttpClientName = $"{nameof(NuGetFeed)}.Package";
+
+    /// <summary><see cref="PublicFetchHttpClientName"/> with room and time for a whole package file.</summary>
+    internal const string PublicPackageHttpClientName = $"{nameof(NuGetFeed)}.PublicPackage";
+
     private readonly IHttpClientFactory _httpClientFactory = httpClientFactory;
     private readonly AuthCredential _credential = credential;
     private readonly ILogger _logger = logger;
@@ -34,13 +40,21 @@ internal sealed class NuGetFeed(
     /// <remarks>
     /// The whole body is buffered inside this call, so a size refusal throws here rather than at the next read.
     /// </remarks>
-    public async Task<HttpResponseMessage> SendAsync(string url, CancellationToken cancellationToken, int? maxResponseBytes = null)
+    public Task<HttpResponseMessage> SendAsync(string url, CancellationToken cancellationToken, int? maxResponseBytes = null) =>
+        SendAsync(url, HttpClientName, PublicFetchHttpClientName, maxResponseBytes, cancellationToken);
+
+    /// <summary>Downloads a package file, with the credential under the same rule as <see cref="SendAsync(string, CancellationToken, int?)"/>.</summary>
+    public Task<HttpResponseMessage> DownloadPackageAsync(string url, CancellationToken cancellationToken) =>
+        SendAsync(url, PackageHttpClientName, PublicPackageHttpClientName, maxResponseBytes: null, cancellationToken);
+
+    private async Task<HttpResponseMessage> SendAsync(
+        string url, string feedClient, string publicClient, int? maxResponseBytes, CancellationToken cancellationToken)
     {
         var sameOrigin = ServiceIndexUri is not null
             && Uri.TryCreate(url, UriKind.Absolute, out var target)
             && ServiceIndexUri.IsSameOriginAs(target);
 
-        var httpClient = _httpClientFactory.CreateClient(sameOrigin ? HttpClientName : PublicFetchHttpClientName);
+        var httpClient = _httpClientFactory.CreateClient(sameOrigin ? feedClient : publicClient);
 
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         if (sameOrigin)

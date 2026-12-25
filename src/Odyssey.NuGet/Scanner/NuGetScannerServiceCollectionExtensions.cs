@@ -9,6 +9,7 @@ using Odyssey.Abstractions.Reporting;
 using Odyssey.Abstractions.Discovery;
 using Odyssey.Abstractions.Scanner;
 using Odyssey.NuGet.Discovery;
+using Odyssey.NuGet.PublicApi;
 using Odyssey.Abstractions.Telemetry;
 
 namespace Odyssey.NuGet.Scanner;
@@ -33,29 +34,11 @@ public static class NuGetScannerServiceCollectionExtensions
             services.AddSingleton<NuGetServiceIndex>();
             services.AddSingleton<INuGetServiceIndex>(sp => sp.GetRequiredService<NuGetServiceIndex>());
 
-            static int MaxRedirects(IServiceProvider sp) =>
-                sp.GetRequiredService<IOptions<NuGetScannerOptions>>().Value.MaxRedirects;
-
-            static void FeedTimeout(IServiceProvider sp, HttpClient client) =>
-                client.Timeout = TimeSpan.FromSeconds(
-                    sp.GetRequiredService<IOptions<NuGetScannerOptions>>().Value.RegistrationFetchTimeoutSeconds);
-
-            services.AddHttpClient(NuGetFeed.HttpClientName)
-                .ConfigureHttpClient(FeedTimeout)
-                .AddCredentialSafeRedirects(
-                    HostNamedBy.Tenant,
-                    MaxRedirects,
-                    DecompressionMethods.All,
-                    maxResponseBytes: MaxResponseBytes);
-
             services.AddPublicAddressGuard();
-            services.AddHttpClient(NuGetFeed.PublicFetchHttpClientName)
-                .ConfigureHttpClient(FeedTimeout)
-                .AddCredentialSafeRedirects(
-                    HostNamedBy.Feed,
-                    MaxRedirects,
-                    DecompressionMethods.All,
-                    maxResponseBytes: MaxResponseBytes);
+            services.AddFeedClient(NuGetFeed.HttpClientName, HostNamedBy.Tenant, MaxResponseBytes, o => o.RegistrationFetchTimeoutSeconds);
+            services.AddFeedClient(NuGetFeed.PublicFetchHttpClientName, HostNamedBy.Feed, MaxResponseBytes, o => o.RegistrationFetchTimeoutSeconds);
+            services.AddFeedClient(NuGetFeed.PackageHttpClientName, HostNamedBy.Tenant, NuGetPublicApiComparer.MaxPackageBytes, o => o.PackageDownloadTimeoutSeconds);
+            services.AddFeedClient(NuGetFeed.PublicPackageHttpClientName, HostNamedBy.Feed, NuGetPublicApiComparer.MaxPackageBytes, o => o.PackageDownloadTimeoutSeconds);
 
             services.TryAddEnumerable(ServiceDescriptor.Singleton<IEnrichmentSourceDiscoverer, NuGetEnrichmentSourceDiscoverer>());
 
@@ -65,7 +48,19 @@ public static class NuGetScannerServiceCollectionExtensions
             services.AddKeyedSingleton<IPublishedCommitReader, NuGetCommitReader>(ScanSourceType.NuGet);
 
             services.TryAddEnumerable(ServiceDescriptor.Singleton<IVersionMetadataComparer, NuGetVersionMetadataComparer>());
+            services.TryAddEnumerable(ServiceDescriptor.Singleton<IPublicApiComparer, NuGetPublicApiComparer>());
             return services;
         }
+
+        private void AddFeedClient(
+            string name, HostNamedBy namedBy, int maxResponseBytes, Func<NuGetScannerOptions, int> timeoutSeconds) =>
+            services.AddHttpClient(name)
+                .ConfigureHttpClient((sp, client) =>
+                    client.Timeout = TimeSpan.FromSeconds(timeoutSeconds(sp.GetRequiredService<IOptions<NuGetScannerOptions>>().Value)))
+                .AddCredentialSafeRedirects(
+                    namedBy,
+                    sp => sp.GetRequiredService<IOptions<NuGetScannerOptions>>().Value.MaxRedirects,
+                    DecompressionMethods.All,
+                    maxResponseBytes: maxResponseBytes);
     }
 }

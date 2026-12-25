@@ -3,7 +3,6 @@ using System.Xml;
 using System.Xml.Linq;
 using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions.Scanner;
-using Odyssey.Abstractions.Security;
 
 namespace Odyssey.NuGet.Scanner;
 
@@ -22,17 +21,11 @@ internal sealed class NuGetCommitReader(
     public async Task<string?> ReadCommitAsync(
         SourceDescriptor registrySource, string version, CancellationToken cancellationToken)
     {
-        if (registrySource.PackageId is not { } package
-            || !package.TryToRegistrationPathSegment(out var id)
-            || !version.ToLowerInvariant().TryToUrlPathSegment(out var versionSegment)
-            || await serviceIndex.FindPackageBaseAddressAsync(registrySource.Url, registrySource.Credential, cancellationToken) is not { } packages)
-        {
+        if (await serviceIndex.FindNuspecAsync(registrySource, version, cancellationToken) is not { } url)
             return null;
-        }
 
         var feed = new NuGetFeed(httpClientFactory, registrySource.Url, registrySource.Credential, logger);
-        using var response = await feed.SendAsync(
-            $"{packages.TrimEnd('/')}/{id}/{versionSegment}/{id}.nuspec", cancellationToken, MaxNuspecBytes);
+        using var response = await feed.SendAsync(url, cancellationToken, MaxNuspecBytes);
         if (response.StatusCode == HttpStatusCode.NotFound)
             return null;
 

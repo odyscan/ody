@@ -95,7 +95,7 @@ advisory, a known breaking change, or a version its registry removed. The rest a
 upgrades, the frozen integrations with an upgrade held back, those with a notice on their current version,
 and those up to date. `ody report list` shows every open report, and `scan --json` lists every integration.
 
-A scan that can read release notes or migration guides that an earlier one could not, such as after a rate limit,
+A scan that can read release notes, migration guides or package files that an earlier one could not, such as after a rate limit,
 updates the open report and prints how many it updated (`summary.reportsUpdated` in `--json`). A compare link found
 later is added without being counted. Held-back reports of frozen packages are updated too, but not counted.
 
@@ -144,7 +144,9 @@ maintainers' migration guide for each major the upgrade crosses, then the breaki
 and compatibility notes, each with the version that brought it, newest first. A digest stays near one
 screen, so it counts what it leaves out and gives the command for the rest. Breaking changes come from the release notes
 and from comparing the two versions in the registry: removed import paths, and, in a major upgrade (from 0.4 to 0.5 counts
-as one), a higher Node minimum, dropped peer majors and dropped .NET target frameworks. `Compare:` at the top links the GitHub page
+as one), a higher Node minimum, dropped peer majors and dropped .NET target frameworks. For a major upgrade of a NuGet
+package, ody also downloads both versions and lists the types and members that are gone, up to 20 types, and what is newly
+marked `[Obsolete]`. The packages' code is never run. `Compare:` at the top links the GitHub page
 with every commit between the two versions, when the repository has both.
 `--full` prints every version with its release notes instead. Name the package as `npm:aws-sdk`, as a bare
 name for every ecosystem, or with `-i` and `-e`; the name may be a glob.

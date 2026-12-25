@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Odyssey.Abstractions.Reporting;
 
 namespace Odyssey.Reporting.Models;
 
@@ -21,6 +22,9 @@ public sealed record ReportRequest(
     /// last changelog's <see cref="VersionChangelog.Metadata"/>.
     /// </summary>
     public JsonObject? BaselineMetadata { get; init; }
+
+    /// <summary>What the target removed from the public API, when the host compared the two packages.</summary>
+    public PublicApiComparison PublicApi { get; init; } = PublicApiComparison.None;
 
     /// <summary>
     /// Whether a migration guide names a major this upgrade crosses, or may do because nobody could look. It keeps

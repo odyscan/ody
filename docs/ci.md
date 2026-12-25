@@ -113,7 +113,7 @@ in CI:
 
 `severity` is `Critical`, `High`, `Medium` or `Low`; see [the quickstart](quickstart.md#read-the-reports).
 
-`ody handoff --json` lists the reports the index keeps, each with `advisories`, `breakingChanges`,
+`ody handoff --json` lists the reports the index keeps, each with `advisories`, `breakingChanges`, `removedApis` (a count),
 `deprecations`, `compatibilityNotes` and `show`, the command for its digest. `migrationGuides` lists each
 guide once, with its `major` (`null` when it names none), its `url` and the `packages` it applies to. `more`
 names the upgrades the index shrank, and `document` holds the index as Markdown. `summary.total` counts every

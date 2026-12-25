@@ -39,6 +39,9 @@ internal sealed class HandoffEntry
     /// <summary>The versions that brought a breaking change, newest first.</summary>
     public IReadOnlyList<string> BreakingVersions => _digest.BreakingVersions;
 
+    /// <summary>The types that lost public names.</summary>
+    public int RemovedApis => Report.Content.Report.Metadata.RemovedApis.Length;
+
     public int Deprecations => _digest.Deprecations.Count + _digest.MoreDeprecations;
 
     public int CompatibilityNotes => _digest.CompatibilityNotes.Count + _digest.MoreCompatibilityNotes;
@@ -50,6 +53,7 @@ internal sealed class HandoffEntry
     /// </summary>
     public bool CanShrink =>
         BreakingChanges == 0
+        && RemovedApis == 0
         && Report.TypedPackage is not null
         && !Report.CarriesAdvisory
         && !Report.CarriesStanding
@@ -84,6 +88,7 @@ internal sealed class HandoffEntry
             {
                 Advisories(),
                 BreakingChanges == 0 ? null : $"{Counted.Of(BreakingChanges, "breaking change")} ({NewestBreakingVersions()})",
+                RemovedApis == 0 ? null : $"API removed from {Counted.Of(RemovedApis, "type")}",
                 Counted.IfAny(Deprecations, "deprecation"),
                 Counted.IfAny(CompatibilityNotes, "compatibility note"),
                 Report.CarriesStanding ? $"registry: {Report.Content.Standing?.Word}" : null,

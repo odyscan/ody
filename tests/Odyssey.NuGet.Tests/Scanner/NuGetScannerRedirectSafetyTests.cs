@@ -18,6 +18,7 @@ public sealed class NuGetScannerRedirectSafetyTests
 {
     [Test]
     [Arguments(NuGetFeed.HttpClientName)]
+    [Arguments(NuGetFeed.PackageHttpClientName)]
     public async Task AddNuGetScanner_CredentialedClient_DisablesAutoRedirectOnPrimaryHandler(string clientName)
     {
         using var provider = BuildProvider();
@@ -29,6 +30,7 @@ public sealed class NuGetScannerRedirectSafetyTests
 
     [Test]
     [Arguments(NuGetFeed.HttpClientName)]
+    [Arguments(NuGetFeed.PackageHttpClientName)]
     public async Task AddNuGetScanner_CredentialedClient_InstallsCredentialRedirectHandler(string clientName)
     {
         using var provider = BuildProvider();
@@ -69,23 +71,26 @@ public sealed class NuGetScannerRedirectSafetyTests
     }
 
     [Test]
-    [Arguments(NuGetFeed.HttpClientName)]
-    [Arguments(NuGetFeed.PublicFetchHttpClientName)]
-    public async Task AddNuGetScanner_CredentialedClient_CapsResponseBodySize(string clientName)
+    [Arguments(NuGetFeed.HttpClientName, 10)]
+    [Arguments(NuGetFeed.PublicFetchHttpClientName, 10)]
+    [Arguments(NuGetFeed.PackageHttpClientName, 100)]
+    [Arguments(NuGetFeed.PublicPackageHttpClientName, 100)]
+    public async Task AddNuGetScanner_CredentialedClient_CapsResponseBodySize(string clientName, int expectedMegabytes)
     {
-        const int expectedCap = 10 * 1024 * 1024;
         using var provider = BuildProvider();
         var factory = provider.GetRequiredService<IHttpMessageHandlerFactory>();
 
         var bound = HttpMessageHandlerChain.Find<BoundedResponseHandler>(factory.CreateHandler(clientName));
 
         await Assert.That(bound).IsNotNull();
-        await Assert.That(bound!.MaxResponseBytes).IsEqualTo(expectedCap);
+        await Assert.That(bound!.MaxResponseBytes).IsEqualTo(expectedMegabytes * 1024 * 1024);
     }
 
     [Test]
     [Arguments(NuGetFeed.HttpClientName)]
     [Arguments(NuGetFeed.PublicFetchHttpClientName)]
+    [Arguments(NuGetFeed.PackageHttpClientName)]
+    [Arguments(NuGetFeed.PublicPackageHttpClientName)]
     public async Task AddNuGetScanner_EveryClient_DisablesCookies(string clientName)
     {
         using var provider = BuildProvider();
@@ -96,11 +101,13 @@ public sealed class NuGetScannerRedirectSafetyTests
     }
 
     [Test]
-    public async Task AddNuGetScanner_PublicFetchClient_ScreensAddressesAtConnectTime()
+    [Arguments(NuGetFeed.PublicFetchHttpClientName)]
+    [Arguments(NuGetFeed.PublicPackageHttpClientName)]
+    public async Task AddNuGetScanner_PublicFetchClient_ScreensAddressesAtConnectTime(string clientName)
     {
         using var provider = BuildProvider();
 
-        var primary = ResolvePrimaryHandler(provider, NuGetFeed.PublicFetchHttpClientName);
+        var primary = ResolvePrimaryHandler(provider, clientName);
 
         await Assert.That(primary.ConnectCallback is not null).IsTrue().Because("the public-fetch client follows URLs the feed chose, so it is limited to public addresses everywhere");
         await Assert.That(primary.UseProxy).IsFalse();
@@ -147,6 +154,8 @@ public sealed class NuGetScannerRedirectSafetyTests
     [Test]
     [Arguments(NuGetFeed.HttpClientName, Tenancy.MultiTenant, true)]
     [Arguments(NuGetFeed.HttpClientName, Tenancy.SingleTenant, false)]
+    [Arguments(NuGetFeed.PackageHttpClientName, Tenancy.MultiTenant, true)]
+    [Arguments(NuGetFeed.PackageHttpClientName, Tenancy.SingleTenant, false)]
     public async Task AddNuGetScanner_FeedClient_IsScreenedAsUntrustedInput(
         string clientName, Tenancy tenancy, bool expectScreenedAboveTheFloor)
     {

@@ -21,6 +21,7 @@ internal static class MarkdownDigestFormatter
         var sectionLevel = headingLevel + 1;
         AppendGuides(sb, sectionLevel, digest.MigrationGuides);
         AppendSection(sb, sectionLevel, "Breaking changes", digest.BreakingChanges);
+        sb.AppendRemovedApis(sectionLevel, row.Content.Report.Metadata.RemovedApis);
         AppendSection(sb, sectionLevel, "Deprecations", digest.Deprecations);
         AppendSection(sb, sectionLevel, "Compatibility notes", digest.CompatibilityNotes);
 

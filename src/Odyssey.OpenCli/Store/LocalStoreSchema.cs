@@ -145,6 +145,15 @@ internal static class LocalStoreSchema
             listing    TEXT NOT NULL
         );
 
+        -- What an integration's open update removes from the public API, so its two packages are
+        -- downloaded once. comparison is a JSON PublicApiComparison.
+        CREATE TABLE IF NOT EXISTS public_api_comparisons (
+            integration_id TEXT NOT NULL PRIMARY KEY REFERENCES integrations(id) ON DELETE CASCADE,
+            from_version   TEXT NOT NULL,
+            to_version     TEXT NOT NULL,
+            comparison     TEXT NOT NULL
+        );
+
         INSERT INTO schema_version(id, version) VALUES (1, $v)
         ON CONFLICT(id) DO UPDATE SET version = excluded.version;
         """;
@@ -209,6 +218,7 @@ internal static class LocalStoreSchema
             DROP TABLE IF EXISTS transitive_packages;
             DROP TABLE IF EXISTS locked_ecosystems;
             DROP TABLE IF EXISTS repository_guides;
+            DROP TABLE IF EXISTS public_api_comparisons;
             DROP TABLE IF EXISTS integrations;
             """, transaction, cancellationToken).ConfigureAwait(false);
 

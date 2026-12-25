@@ -52,17 +52,22 @@ public sealed class RuleBasedReportGenerator(
             string[] breakingChanges = [.. classification.BreakingChanges, .. registry.BreakingChanges];
             var newFeatures = classification.NewFeatures;
 
-            var severity = Graded(request, breakingChanges.Length, classification.MigrationSteps.Length);
-            var summary = ChangeReportSummary.Format(request, severity, breakingChanges.Length, newFeatures.Length);
+            RemovedApi[] removedApis = [.. request.PublicApi.Removed];
+            string[] deprecations = [.. classification.Deprecations, .. request.PublicApi.Obsoleted];
+
+            var severity = Graded(request, breakingChanges.Length + removedApis.Length, classification.MigrationSteps.Length);
+            string[] apiPart = removedApis.Length == 0 ? [] : [$"API removed from {removedApis.Length} type(s)"];
+            var summary = ChangeReportSummary.Format(request, severity, breakingChanges.Length, newFeatures.Length, apiPart);
 
             var metadata = new ChangeReportMetadata(
                 BreakingChanges: breakingChanges,
-                Deprecations: classification.Deprecations,
+                Deprecations: deprecations,
                 NewFeatures: newFeatures,
                 MigrationSteps: classification.MigrationSteps
             )
             {
                 CompatibilityNotes = [.. registry.CompatibilityNotes],
+                RemovedApis = removedApis,
                 BreakingChangeVersions = versions
                     .SelectMany(v => v.Changes.BreakingChanges, (v, text) => (text, v.VersionString))
                     .DistinctBy(b => b.text, StringComparer.Ordinal)
@@ -76,13 +81,10 @@ public sealed class RuleBasedReportGenerator(
                 summary,
                 severity,
                 breakingChanges.Length,
-                classification.Deprecations.Length,
+                deprecations.Length,
                 newFeatures.Length);
 
-            activity?.SetTag("change.breaking_count", breakingChanges.Length);
-            activity?.SetTag("change.warning_count", classification.Deprecations.Length);
-            activity?.SetTag("change.info_count", newFeatures.Length);
-            activity?.SetTag("report.severity", severity.ToString());
+            SetOutcomeTags(activity, metadata, severity);
             SetChangelogSignalTags(activity, classification.Signals);
             activity?.SetStatus(ActivityStatusCode.Ok);
             OdysseyMetrics.ReportsGenerated.Add(1);
@@ -94,6 +96,15 @@ public sealed class RuleBasedReportGenerator(
             activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
             throw;
         }
+    }
+
+    private static void SetOutcomeTags(Activity? activity, ChangeReportMetadata metadata, Severity severity)
+    {
+        activity?.SetTag("change.breaking_count", metadata.BreakingChanges.Length);
+        activity?.SetTag("change.removed_api_count", metadata.RemovedApis.Length);
+        activity?.SetTag("change.warning_count", metadata.Deprecations.Length);
+        activity?.SetTag("change.info_count", metadata.NewFeatures.Length);
+        activity?.SetTag("report.severity", severity.ToString());
     }
 
     private static ReportedVersion Reported(VersionChangelog changelog) =>

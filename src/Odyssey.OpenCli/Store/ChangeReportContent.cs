@@ -41,6 +41,15 @@ internal sealed record ChangeReportContent(
     /// <summary>Whether the lookup for <see cref="CompareUrl"/> failed or was not made, so a later scan tries it again.</summary>
     public bool HasUnreadCompareLink { get; init; }
 
+    /// <summary>Why the public API of the update's two versions was not compared; empty when it was.</summary>
+    public string PublicApiNotCompared { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Whether the public API comparison is settled. False after a failed download, and on rows from before it, so a
+    /// later scan compares it.
+    /// </summary>
+    public bool HasReadPublicApi { get; init; }
+
     /// <summary>
     /// Whether release notes or migration guides may exist that the scan could not read, as offline or when
     /// rate-limited. A later scan that can read them updates the report. False on rows from before it.

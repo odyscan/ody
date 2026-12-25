@@ -140,7 +140,7 @@ internal static class ScanTextWriter
         var reportsUpdated = outcome.Results.Sum(r => r.ReportsUpdated);
         if (reportsUpdated > 0)
         {
-            Line(console, $"Reports updated with newly read release notes or guides: {reportsUpdated}");
+            Line(console, $"Reports updated with newly read release notes, guides or API changes: {reportsUpdated}");
         }
 
         context.Out.Flush();
