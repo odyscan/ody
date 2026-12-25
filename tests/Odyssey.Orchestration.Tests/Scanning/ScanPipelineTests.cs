@@ -84,6 +84,19 @@ public sealed class ScanPipelineTests
     }
 
     [Test]
+    public async Task ExecuteScan_WithNoNewVersions_HandsTheWriterTheSources()
+    {
+        var store = new InMemoryScanStore { Target = Target([Source()]) };
+        var reportWriter = new RecordingReportWriter();
+
+        await CreatePipeline(store, FakeIntegrationScanner.Returning(), reportWriter)
+            .ExecuteScanAsync(store.Target.Id);
+
+        await Assert.That(reportWriter.LastContext!.Sources.Select(s => s.Url))
+            .IsEquivalentTo(store.Target.Sources.Select(s => s.Url));
+    }
+
+    [Test]
     public async Task ExecuteScan_WithNewVersions_ReportsEachStageWithItsCounts()
     {
         var store = new InMemoryScanStore { Target = Target([Source()]) };
