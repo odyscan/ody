@@ -17,9 +17,14 @@ internal sealed class PublicApiLookup(
 {
     private const string NoDownload = "the package files could not be downloaded; the next scan tries again";
 
+    /// <summary>A comparison holds both package files in memory, up to 200 MB, and packages are scanned at once.</summary>
+    internal const int ComparisonsAtOnce = 2;
+
     private const string Offline = "the scan was offline; the next online scan compares it";
 
     private readonly IReadOnlyDictionary<string, IPublicApiComparer> _comparers = comparers.ByEcosystem();
+
+    private readonly SemaphoreSlim _comparisons = new(ComparisonsAtOnce);
 
     /// <summary>The comparison for <paramref name="package"/>'s update; offline, only a kept one is used.</summary>
     public async Task<PublicApiComparison> ForAsync(
@@ -40,7 +45,7 @@ internal sealed class PublicApiLookup(
             return PublicApiComparison.Failed(Offline);
         }
 
-        if (await CompareAsync(comparer, context.Sources, fromVersion, toVersion, cancellationToken).ConfigureAwait(false)
+        if (await CompareInTurnAsync(comparer, context.Sources, fromVersion, toVersion, cancellationToken).ConfigureAwait(false)
             is not { } found)
         {
             return PublicApiComparison.Failed(NoDownload);
@@ -48,6 +53,24 @@ internal sealed class PublicApiLookup(
 
         await store.SaveAsync(package, fromVersion, toVersion, found, cancellationToken).ConfigureAwait(false);
         return found;
+    }
+
+    private async Task<PublicApiComparison?> CompareInTurnAsync(
+        IPublicApiComparer comparer,
+        IReadOnlyList<ConfiguredSource> sources,
+        string fromVersion,
+        string toVersion,
+        CancellationToken cancellationToken)
+    {
+        await _comparisons.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await CompareAsync(comparer, sources, fromVersion, toVersion, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _comparisons.Release();
+        }
     }
 
     /// <summary>The answer of the first registry that serves both versions, or null when none does.</summary>

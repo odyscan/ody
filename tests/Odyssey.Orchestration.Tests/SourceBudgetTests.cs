@@ -97,6 +97,16 @@ public sealed class SourceBudgetTests
     }
 
     [Test]
+    public async Task TryClaimRetry_AfterOtherVersionsParkedTheSource_IsFalse()
+    {
+        var (budget, _) = BudgetAt(Now);
+        budget.RecordFailure(Source(), new InvalidOperationException("malformed payload"));
+        budget.RecordFailure(Source(), new InvalidOperationException("malformed payload"));
+
+        await Assert.That(budget.TryClaimRetry(Source(), new TransientHttpRequestException("bad gateway"))).IsFalse();
+    }
+
+    [Test]
     public async Task RecordFailure_OnTheFirstVersion_KeepsAskingTheSource()
     {
         var (budget, logger) = BudgetAt(Now);

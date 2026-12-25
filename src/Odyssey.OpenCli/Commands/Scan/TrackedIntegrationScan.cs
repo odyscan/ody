@@ -3,7 +3,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions.Advisories;
 using Odyssey.Abstractions.Security.CredentialTrust;
-using Odyssey.ConsoleUi.Output;
 using Odyssey.OpenCli.Advisories;
 using Odyssey.OpenCli.Output;
 using Odyssey.OpenCli.Store;
@@ -14,8 +13,8 @@ namespace Odyssey.OpenCli.Commands.Scan;
 
 /// <summary>
 /// The part of <c>ody scan</c> that scans the tracked integrations: the online pre-pass, one pipeline run per
-/// integration in its own DI scope, the credential denials, the pruning of adopted reports and the parked
-/// sources.
+/// integration in its own DI scope, several at once, the credential denials, the pruning of adopted reports and the
+/// parked sources.
 /// </summary>
 [SuppressMessage("Major Code Smell", "S107", Justification =
     "Each dependency serves one step the handler runs; grouping them would only add a pass-through type.")]
@@ -28,6 +27,8 @@ internal sealed class TrackedIntegrationScan(
     AmbientGitHubTokenReader gitHubTokenReader,
     ReportPruner pruner)
 {
+    internal const int IntegrationsAtOnce = 8;
+
     /// <summary>What the scan of the tracked integrations found.</summary>
     /// <param name="Results">One per tracked integration, flagged where a feed's credential was withheld.</param>
     /// <param name="DenialReports">One report per host whose credential was withheld.</param>
@@ -79,17 +80,20 @@ internal sealed class TrackedIntegrationScan(
     private async Task<List<ScanIntegrationResult>> ScanAllAsync(
         IReadOnlyList<InventoryEntry> tracked, bool checkAdvisories, OutputContext context, CancellationToken cancellationToken)
     {
-        var results = new List<ScanIntegrationResult>(tracked.Count);
+        var results = new ScanIntegrationResult[tracked.Count];
+        var running = new RunningIntegrations(tracked, context);
 
-        foreach (var (index, entry) in tracked.Index())
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            ScanProgressLines.Integration(context, index + 1, tracked.Count, entry);
-            var result = await ScanOneAsync(entry, checkAdvisories, context, cancellationToken).ConfigureAwait(false);
-            results.Add(result);
-        }
+        await Parallel.ForEachAsync(
+            tracked,
+            new ParallelOptions { MaxDegreeOfParallelism = IntegrationsAtOnce, CancellationToken = cancellationToken },
+            async (_, ct) =>
+            {
+                var index = running.StartNext();
+                results[index] = await ScanOneAsync(tracked[index], checkAdvisories, running, ct).ConfigureAwait(false);
+                running.End(index);
+            }).ConfigureAwait(false);
 
-        return results;
+        return [.. results];
     }
 
     private static List<InventoryEntry> FailedEntries(IEnumerable<ScanIntegrationResult> results) =>
@@ -166,7 +170,7 @@ internal sealed class TrackedIntegrationScan(
     private async Task<ScanIntegrationResult> ScanOneAsync(
         InventoryEntry entry,
         bool checkAdvisories,
-        OutputContext context,
+        RunningIntegrations running,
         CancellationToken cancellationToken)
     {
         var progress = new CapturingScanProgressReporter();
@@ -187,7 +191,7 @@ internal sealed class TrackedIntegrationScan(
         }
         catch (Exception ex)
         {
-            return Failed(entry, progress, ex, context);
+            return Failed(entry, progress, ex, running);
         }
     }
 
@@ -211,9 +215,9 @@ internal sealed class TrackedIntegrationScan(
             ReportsUpdated = result.Updated,
         };
 
-    /// <summary>Logs the failure, writes it to <paramref name="context"/>, and returns the failed result.</summary>
+    /// <summary>Logs the failure, writes it to <paramref name="running"/>, and returns the failed result.</summary>
     private ScanIntegrationResult Failed(
-        InventoryEntry entry, CapturingScanProgressReporter progress, Exception ex, OutputContext context)
+        InventoryEntry entry, CapturingScanProgressReporter progress, Exception ex, RunningIntegrations running)
     {
         logger.LogError(
             ex,
@@ -222,8 +226,7 @@ internal sealed class TrackedIntegrationScan(
             entry.Identifier,
             entry.Id);
         var message = string.IsNullOrWhiteSpace(ex.Message) ? $"{ex.GetType().Name} with no message" : ex.Message;
-        var package = $"{entry.Ecosystem}/{entry.Identifier}".WithoutControlCharacters();
-        context.Error.WriteLine($"{context.StderrInvocation(ScanCommand.Name)}: {context.Error.Inked(package, Ink.Warning)}: {message}");
+        running.WriteFailure(entry, message);
         return new ScanIntegrationResult(
             entry,
             progress.VersionsFound,

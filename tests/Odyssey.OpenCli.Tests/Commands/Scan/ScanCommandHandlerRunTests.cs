@@ -1,9 +1,11 @@
 using System.Text.Json;
 using Odyssey.Abstractions.Discovery;
 using Odyssey.Abstractions.Scanner;
+using Odyssey.OpenCli.Commands.Scan;
 using Odyssey.OpenCli.Output;
 using Odyssey.OpenCli.Store;
 using Odyssey.Orchestration.Scanning.Models;
+using Odyssey.Tests.Common;
 using Odyssey.Tests.Common.Orchestration;
 using static Odyssey.OpenCli.Tests.Commands.Scan.ScanCommandHandlerFixture;
 
@@ -57,6 +59,28 @@ public sealed class ScanCommandHandlerRunTests : IDisposable
 
         await Assert.That(exit).IsEqualTo(ExitCodes.Success);
         await Assert.That(await ReportsAsync()).IsEmpty();
+    }
+
+    [Test]
+    public async Task Run_ManyPackages_ScansEightAtOnceAndListsThemInOrder()
+    {
+        await _localStore.InitializeAsync(CancellationToken.None);
+        string[] names = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"];
+        foreach (var name in names)
+        {
+            await SeedAsync("nuget", name, "1.0.0");
+        }
+
+        var gathering = new Gathering(TrackedIntegrationScan.IntegrationsAtOnce + 1);
+        _scanner.OnScan = _ => gathering.PassAsync();
+
+        var (exit, stdout, _) = await InvokeAsync(OutputFormat.Json);
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.Success);
+        await Assert.That(gathering.MostAtOnce).IsEqualTo(TrackedIntegrationScan.IntegrationsAtOnce);
+        var listed = JsonDocument.Parse(stdout).RootElement.GetProperty("results").EnumerateArray();
+        await Assert.That(listed.Select(r => r.GetProperty("identifier").GetString()!))
+            .IsEquivalentTo(names, TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 
     [Test]

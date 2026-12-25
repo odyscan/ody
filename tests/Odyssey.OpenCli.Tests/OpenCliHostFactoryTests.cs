@@ -5,6 +5,7 @@ using Odyssey.OpenCli.Commands.Discover;
 using Odyssey.OpenCli.Commands.Report;
 using Odyssey.OpenCli.Commands.Scan;
 using Odyssey.OpenCli.Commands.Search;
+using Odyssey.Tests.Common;
 
 namespace Odyssey.OpenCli.Tests;
 
@@ -33,6 +34,22 @@ public sealed class OpenCliHostFactoryTests
         await Assert.That(provider.GetService<DiscoverCommandHandler>()).IsNull();
         await Assert.That(provider.GetService<ReportListCommandHandler>()).IsNull();
         await Assert.That(provider.GetService<ReportShowCommandHandler>()).IsNull();
+    }
+
+    [Test]
+    [Arguments("GitHub")]
+    [Arguments("NpmRegistry")]
+    [Arguments("IOsvAdvisoryClient")]
+    public async Task BuildEngines_EveryClient_LimitsItsConnectionsToOneHost(string client)
+    {
+        await using var provider = OpenCliHostFactory.BuildEngines();
+
+        var primary = HttpMessageHandlerChain.ResolvePrimaryHandler(
+            provider.GetRequiredService<IHttpMessageHandlerFactory>().CreateHandler(client));
+
+        await Assert.That(primary.MaxConnectionsPerServer)
+            .IsEqualTo(OpenCliServiceCollectionExtensions.MaxConnectionsPerHost)
+            .Because("packages and versions are read at once, and one registry or GitHub must not get all of it");
     }
 
     /// <summary>

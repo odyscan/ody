@@ -1,7 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
-using Odyssey.Abstractions;
 using Odyssey.Abstractions.Scanner;
 using Odyssey.Abstractions.Versioning;
 using Odyssey.Orchestration.Scanning.Models;
@@ -20,7 +19,16 @@ internal sealed class EnrichmentRun(
     PackageChangelogReader packageChangelogs,
     ILogger logger)
 {
-    private readonly EnrichmentOutcomes _outcomes = new();
+    /// <summary>How many versions are looked up at once.</summary>
+    internal const int VersionsAtOnce = 8;
+
+    /// <summary>
+    /// The first versions are looked up one by one, as many as may fail before a source is parked, so a source that is
+    /// down fails on the same versions in every scan. <see cref="LoneStart"/> covers a source that starts later.
+    /// </summary>
+    private const int VersionsReadAlone = SourceBudget.MaxFailedVersionsBeforeParking;
+
+    private readonly SourceAsker _sources = new(enrichers, budget, logger);
 
     private readonly Dictionary<ConfiguredSource, HashSet<string>> _versionsParkingLeftWithoutNotes = [];
 
@@ -75,7 +83,7 @@ internal sealed class EnrichmentRun(
     }
 
     /// <summary>
-    /// Asks every enricher about each of <paramref name="versionStrings"/> in budget order, then about each of
+    /// Asks every enricher about each of <paramref name="versionStrings"/>, several at once, then about each of
     /// <paramref name="awaitingNotes"/>: stored versions with their stored dates, asked last so new versions
     /// spend the budget first. <paramref name="versions"/> gives the detected release dates and metadata. A
     /// prerelease is not looked up unless <paramref name="tracksPrerelease"/>.
@@ -87,40 +95,37 @@ internal sealed class EnrichmentRun(
         bool tracksPrerelease,
         CancellationToken cancellationToken)
     {
-        var deltas = new List<VersionDelta>(versionStrings.Count);
-        foreach (var versionString in versionStrings)
-        {
-            var version = versions.GetValueOrDefault(versionString);
-            deltas.Add(VersionNormalizer.IsReported(versionString, tracksPrerelease)
-                ? await EnrichVersionAsync(versionString, version, cancellationToken)
-                : NotLookedUp(versionString, version));
-        }
+        var answers = (await AnswerAsync(
+                [.. versionStrings
+                    .Where(v => VersionNormalizer.IsReported(v, tracksPrerelease))
+                    .Distinct(StringComparer.Ordinal)
+                    .Select(v => (v, versions.GetValueOrDefault(v)?.ReleasedAt))],
+                cancellationToken))
+            .ToDictionary(answer => answer.Version, StringComparer.Ordinal);
+        foreach (var answer in answers.Values.Where(a => a.Notes.Count == 0))
+            RecordUnanswered(answer);
 
+        List<VersionDelta> deltas =
+        [
+            .. versionStrings.Select(v => answers.TryGetValue(v, out var answer)
+                ? LookedUp(answer, versions.GetValueOrDefault(v))
+                : NotLookedUp(v, versions.GetValueOrDefault(v))),
+        ];
         var recovered = await RecoverAwaitingNotesAsync(awaitingNotes, versions, cancellationToken);
 
-        return new EnrichmentResult(deltas, SummarizeParked(), recovered, _outcomes);
+        return new EnrichmentResult(deltas, SummarizeParked(), recovered, _sources.Outcomes);
     }
 
-    private async Task<VersionDelta> EnrichVersionAsync(
-        string versionString, VersionInfo? version, CancellationToken cancellationToken)
-    {
-        var (answers, notes) = await AnswerAsync(versionString, version?.ReleasedAt, cancellationToken);
-
-        if (notes.Count == 0)
-            RecordUnanswered(answers, versionString);
-
-        return new VersionDelta(
-            versionString,
+    private VersionDelta LookedUp(VersionAnswer answer, VersionInfo? version) =>
+        new(
+            answer.Version,
             version?.ReleasedAt ?? DateTime.MinValue,
-            notes,
-            ParseMetadata(versionString, version?.Metadata, logger))
+            answer.Notes,
+            ParseMetadata(answer.Version, version?.Metadata, logger))
         {
-            NoNotesReason = notes.Count > 0 ? string.Empty : SourceAnswer.NoNotesReason(answers),
-            HasUnansweredSource = answers.Any(a => a.WentUnanswered)
-                || linkedChangelogs.MayHaveMissed(versionString)
-                || packageChangelogs.MayHaveMissed(versionString),
+            NoNotesReason = answer.Notes.Count > 0 ? string.Empty : SourceAnswer.NoNotesReason(answer.Sources),
+            HasUnansweredSource = answer.HasUnansweredSource,
         };
-    }
 
     /// <summary>A version recorded with its metadata and no notes, and no reason, since no source was asked.</summary>
     private VersionDelta NotLookedUp(string versionString, VersionInfo? version) =>
@@ -130,13 +135,13 @@ internal sealed class EnrichmentRun(
             [],
             ParseMetadata(versionString, version?.Metadata, logger));
 
-    private void RecordUnanswered(IReadOnlyList<SourceAnswer> answers, string versionString)
+    private void RecordUnanswered(VersionAnswer version)
     {
-        foreach (var answer in answers.Where(a => a.WentUnanswered))
+        foreach (var answer in version.Sources.Where(a => a.WentUnanswered))
         {
             if (!_versionsParkingLeftWithoutNotes.TryGetValue(answer.Source, out var unanswered))
                 _versionsParkingLeftWithoutNotes[answer.Source] = unanswered = [];
-            unanswered.Add(versionString);
+            unanswered.Add(version.Version);
         }
     }
 
@@ -149,16 +154,12 @@ internal sealed class EnrichmentRun(
         IReadOnlyDictionary<string, VersionInfo> versions,
         CancellationToken cancellationToken)
     {
-        var recovered = new Dictionary<string, IReadOnlyList<VersionEnrichment>>(StringComparer.Ordinal);
-        foreach (var (versionString, storedReleasedAt) in awaitingNotes)
-        {
-            var releasedAt = versions.GetValueOrDefault(versionString)?.ReleasedAt ?? storedReleasedAt;
-            var (_, notes) = await AnswerAsync(versionString, releasedAt, cancellationToken);
-            if (notes.Count > 0)
-                recovered[versionString] = notes;
-        }
-
-        return recovered;
+        var answers = await AnswerAsync(
+            [.. awaitingNotes.Select(stored => (stored.Key, versions.GetValueOrDefault(stored.Key)?.ReleasedAt ?? stored.Value))],
+            cancellationToken);
+        return answers
+            .Where(answer => answer.Notes.Count > 0)
+            .ToDictionary(answer => answer.Version, IReadOnlyList<VersionEnrichment> (answer) => answer.Notes, StringComparer.Ordinal);
     }
 
     /// <summary>
@@ -178,102 +179,36 @@ internal sealed class EnrichmentRun(
     ];
 
     /// <summary>
-    /// Asks every enricher about one version, then reads the changelog file their registry notes link to, then,
-    /// with no changelog section yet, the changelog the package ships.
+    /// Asks every enricher about each version and reads the changelog file their registry notes link to, then,
+    /// for those with no changelog section yet, the changelog the package ships.
     /// </summary>
-    /// <returns>What each enricher answered, and the notes the version ends up with.</returns>
-    private async Task<(List<SourceAnswer> Answers, List<VersionEnrichment> Notes)> AnswerAsync(
-        string versionString, DateTime? releasedAt, CancellationToken cancellationToken)
+    /// <returns>One answer per version, in their order.</returns>
+    private async Task<IReadOnlyList<VersionAnswer>> AnswerAsync(
+        IReadOnlyList<(string Version, DateTime? ReleasedAt)> versions, CancellationToken cancellationToken)
     {
-        var answers = await AskEveryEnricherAsync(versionString, releasedAt, cancellationToken);
+        var answers = new VersionAnswer[versions.Count];
+        var alone = Math.Min(VersionsReadAlone, versions.Count);
+        for (var index = 0; index < alone; index++)
+            await AnswerOneAsync(index, cancellationToken);
+
+        await Parallel.ForEachAsync(
+            Enumerable.Range(alone, versions.Count - alone),
+            new ParallelOptions { MaxDegreeOfParallelism = VersionsAtOnce, CancellationToken = cancellationToken },
+            AnswerOneAsync);
+
+        return await packageChangelogs.AddToAsync(answers, cancellationToken);
+
+        async ValueTask AnswerOneAsync(int index, CancellationToken token) =>
+            answers[index] = await AnswerFromSourcesAsync(versions[index].Version, versions[index].ReleasedAt, token);
+    }
+
+    private async Task<VersionAnswer> AnswerFromSourcesAsync(
+        string version, DateTime? releasedAt, CancellationToken cancellationToken)
+    {
+        var sources = await _sources.AskEveryAsync(version, releasedAt, cancellationToken);
         var notes = await linkedChangelogs.AddToAsync(
-            [.. answers.Select(a => a.Enrichment).OfType<VersionEnrichment>()], versionString, cancellationToken);
-        notes = await packageChangelogs.AddToAsync(PackageNotes.Of(notes, versionString), versionString, cancellationToken);
-        return (answers, notes);
-    }
-
-    /// <summary>Asks every enricher about one version, in parallel.</summary>
-    /// <returns>One answer per enricher: its notes, or the ending that says why it gave none.</returns>
-    private async Task<List<SourceAnswer>> AskEveryEnricherAsync(
-        string versionString, DateTime? releasedAt, CancellationToken cancellationToken)
-    {
-        var enricherTaskList = enrichers
-            .Select(binding => AskAsync(binding, versionString, releasedAt, cancellationToken))
-            .ToList();
-
-        try
-        {
-            return [.. await Task.WhenAll(enricherTaskList)];
-        }
-        catch when (cancellationToken.IsCancellationRequested)
-        {
-            logger.LogFaultsOnCancel(enricherTaskList, "Enricher");
-            throw;
-        }
-    }
-
-    /// <summary>
-    /// Asks one enricher about one version, retrying once on a transient failure when the budget allows.
-    /// </summary>
-    private async Task<SourceAnswer> AskAsync(
-        EnricherBinding binding, string versionString, DateTime? releasedAt, CancellationToken cancellationToken)
-    {
-        var source = binding.Source;
-
-        if (!source.AppliesTo(versionString))
-            return SourceAnswer.Ended(source, EnrichmentEnding.BeforeFirstVersion);
-
-        if (!budget.MayAsk(source))
-            return SourceAnswer.Ended(source, budget.ParkedReason(source)!);
-
-        var attempt = await TryEnrichAsync(binding, versionString, releasedAt, cancellationToken);
-        var transient = attempt.Failure as TransientHttpRequestException;
-        if (transient is not null)
-        {
-            if (!budget.TryClaimRetry(source, transient))
-                return SourceAnswer.Ended(source, EnrichmentEnding.RateLimited);
-
-            attempt = await TryEnrichAsync(binding, versionString, releasedAt, cancellationToken);
-            var again = attempt.Failure as TransientHttpRequestException;
-            if (again is not null && !budget.TryClaimRetry(source, again))
-                return SourceAnswer.Ended(source, EnrichmentEnding.RateLimited);
-        }
-
-        return Settle(source, attempt.Enrichment, attempt.Failure);
-    }
-
-    /// <summary>Records what the source's last attempt came to, and answers with it.</summary>
-    private SourceAnswer Settle(ConfiguredSource source, VersionEnrichment? enrichment, Exception? failure)
-    {
-        if (failure is null)
-        {
-            _outcomes.Answered(source);
-            return enrichment is null
-                ? SourceAnswer.Ended(source, EnrichmentEnding.ReturnedNothing)
-                : SourceAnswer.WithNotes(source, enrichment);
-        }
-
-        budget.RecordFailure(source, failure);
-        _outcomes.Failed(source, failure);
-        return SourceAnswer.Ended(source, EnrichmentEnding.Unreachable);
-    }
-
-    /// <summary>One call to the enricher, with any failure returned instead of thrown.</summary>
-    /// <remarks>
-    /// Cancellation of the scan still throws: caught, it would record every version as having no notes.
-    /// </remarks>
-    private static async Task<(VersionEnrichment? Enrichment, Exception? Failure)> TryEnrichAsync(
-        EnricherBinding binding, string versionString, DateTime? releasedAt, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return (await binding.Enricher.EnrichVersionAsync(
-                binding.Descriptor, versionString, releasedAt, cancellationToken), null);
-        }
-        catch (Exception ex) when (ex.IsFailureNotCancellation(cancellationToken))
-        {
-            return (null, ex);
-        }
+            [.. sources.Select(a => a.Enrichment).OfType<VersionEnrichment>()], version, cancellationToken);
+        return new VersionAnswer(version, sources, PackageNotes.Of(notes, version), linkedChangelogs.MayHaveMissed(version));
     }
 
     /// <summary>

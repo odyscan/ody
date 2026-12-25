@@ -9,7 +9,7 @@ namespace Odyssey.Orchestration.Scanning;
 /// Reads the changelog a published package ships, for a version no source gave a changelog section. Read anonymously,
 /// and not a source: a failure is logged and charged to no one.
 /// </summary>
-/// <remarks>One per scan. Versions are read one at a time, so the counts need no lock.</remarks>
+/// <remarks>One per scan.</remarks>
 internal sealed class PackageChangelogReader(
     IReadOnlyList<(SourceDescriptor RegistrySource, IPackageChangelogLocator Locator)> locators,
     IVersionEnricher? enricher,
@@ -25,19 +25,42 @@ internal sealed class PackageChangelogReader(
 
     private int _lookupsWithoutChangelog;
 
-    /// <inheritdoc cref="FailedVersionLimit.MayHaveMissed"/>
-    public bool MayHaveMissed(string version) => _failures.MayHaveMissed(version);
-
     /// <summary>
-    /// <paramref name="notes"/> with the package changelog's section added when they hold no changelog section or
-    /// release of their own, or <paramref name="notes"/> unchanged.
+    /// <paramref name="versions"/> with the package changelog's section added to those whose notes hold no changelog
+    /// section or release of their own. Several are looked up at once, but never more than
+    /// <see cref="MaxLookupsWithoutChangelog"/> has room for, so it stops at the same version as one at a time would.
     /// </summary>
-    public async Task<List<VersionEnrichment>> AddToAsync(
+    public async Task<IReadOnlyList<VersionAnswer>> AddToAsync(
+        IReadOnlyList<VersionAnswer> versions, CancellationToken cancellationToken)
+    {
+        if (enricher is null || locators.Count == 0)
+            return versions;
+
+        VersionAnswer[] all = [.. versions];
+        int[] without = [.. all.Index().Where(v => !v.Item.Notes.Any(n => n.Kind >= EnrichmentKind.ChangelogSection)).Select(v => v.Index)];
+        for (var read = 0; read < without.Length;)
+        {
+            var batch = without.AsSpan(read, Math.Min(BatchSize(read), without.Length - read)).ToArray();
+            await Task.WhenAll(batch.Select(async index => all[index] = await AddSectionAsync(all[index], cancellationToken)));
+            read += batch.Length;
+        }
+
+        return all;
+    }
+
+    private int BatchSize(int alreadyRead) => alreadyRead < FailedVersionLimit.MaxFailedVersions
+        ? 1
+        : Math.Clamp((MaxLookupsWithoutChangelog - _lookupsWithoutChangelog) / locators.Count, 1, EnrichmentRun.VersionsAtOnce);
+
+    private async Task<VersionAnswer> AddSectionAsync(VersionAnswer version, CancellationToken cancellationToken)
+    {
+        var notes = await ReadSectionAsync(version.Notes, version.Version, cancellationToken);
+        return version with { Notes = notes, MayHaveMissedNotes = version.MayHaveMissedNotes || _failures.MayHaveMissed(version.Version) };
+    }
+
+    private async Task<List<VersionEnrichment>> ReadSectionAsync(
         List<VersionEnrichment> notes, string versionString, CancellationToken cancellationToken)
     {
-        if (enricher is null || notes.Any(n => n.Kind >= EnrichmentKind.ChangelogSection))
-            return notes;
-
         foreach (var (registrySource, locator) in locators)
         {
             if (_failures.IsReached || _lookupsWithoutChangelog >= MaxLookupsWithoutChangelog)
@@ -47,11 +70,11 @@ internal sealed class PackageChangelogReader(
             {
                 if (await locator.FindAsync(registrySource, versionString, cancellationToken) is not { } url)
                 {
-                    _lookupsWithoutChangelog++;
+                    Interlocked.Increment(ref _lookupsWithoutChangelog);
                     continue;
                 }
 
-                var section = await enricher.EnrichVersionAsync(
+                var section = await enricher!.EnrichVersionAsync(
                     new SourceDescriptor(ScanSourceType.Changelog, url, AuthCredential.None),
                     versionString,
                     releasedAt: null,

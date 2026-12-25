@@ -34,6 +34,9 @@ public sealed class FakeIntegrationScanner : IIntegrationScanner
 
     private FakeIntegrationScanner(ScanAnswer @default) => _default = @default;
 
+    /// <summary>Awaited at the start of each scan, so a test can hold one while others run.</summary>
+    public Func<ScanRequest, Task> OnScan { get; set; } = _ => Task.CompletedTask;
+
     public IReadOnlyList<ScanRequest> Calls => [.. _calls];
 
     public ScanRequest? LastRequest => _calls.LastOrDefault();
@@ -136,29 +139,27 @@ public sealed class FakeIntegrationScanner : IIntegrationScanner
         return this;
     }
 
-    public Task<ScanResult> ScanAsync(ScanRequest request, CancellationToken cancellationToken = default)
+    public async Task<ScanResult> ScanAsync(ScanRequest request, CancellationToken cancellationToken = default)
     {
         _calls.Enqueue(request);
+        await OnScan(request);
         cancellationToken.ThrowIfCancellationRequested();
 
         var answer = _answersByIntegration.GetValueOrDefault(request.IntegrationId, _default);
 
         return answer.Failure is null
-            ? Task.FromResult(
-                new ScanResult(
-                    AboveFloor(answer.Versions, request.AfterVersion), _candidates, _enumerated, Outcomes(request))
-                {
-                    RecoveredEnrichments = request.VersionsAwaitingNotes.Keys
-                        .Where(_recovered.ContainsKey)
-                        .ToDictionary(v => v, v => _recovered[v]),
-                    DetectorStates = _detectorStates,
-                    Parked = _parked,
-                    Backports = _backports,
-                })
-            : FaultedLikeARealScanner(answer.Failure);
+            ? new ScanResult(
+                AboveFloor(answer.Versions, request.AfterVersion), _candidates, _enumerated, Outcomes(request))
+            {
+                RecoveredEnrichments = request.VersionsAwaitingNotes.Keys
+                    .Where(_recovered.ContainsKey)
+                    .ToDictionary(v => v, v => _recovered[v]),
+                DetectorStates = _detectorStates,
+                Parked = _parked,
+                Backports = _backports,
+            }
+            : throw answer.Failure;
     }
-
-    private static Task<ScanResult> FaultedLikeARealScanner(Exception failure) => Task.FromException<ScanResult>(failure);
 
     /// <summary>
     /// Every registry source, since each runs a detector; an enrichment source only once its enricher is told to fail.
