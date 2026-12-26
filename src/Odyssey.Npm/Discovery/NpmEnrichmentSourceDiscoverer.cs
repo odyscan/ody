@@ -47,9 +47,7 @@ internal sealed class NpmEnrichmentSourceDiscoverer(
 
         var repository = packument.Repository;
         var folder = repository?.Directory ?? HomepageFolder(repository?.Url, packument.Homepage);
-        var repositoryUrl = repository?.Url is { } repoUrl && folder is not null
-            ? GitHubUrl.FolderUrl(repoUrl, folder) ?? repoUrl
-            : repository?.Url;
+        var repositoryUrl = repository?.Url is { } repoUrl ? UrlOf(repoUrl, folder) : null;
 
         var hint = EnrichmentHint.From(
             (repositoryUrl, UrlKind.Repository),
@@ -91,29 +89,44 @@ internal sealed class NpmEnrichmentSourceDiscoverer(
             return hint;
         }
 
-        HashSet<string> sourceRepos = new([sourceRepo], StringComparer.OrdinalIgnoreCase);
-        var olderNewestFirst = VersionNormalizer.Sort(packument.Versions.Keys)
-            .Reverse().SkipWhile(v => v != source).Skip(1);
-        var newer = source;
-        (string Name, SourceStart Start)? unconfirmed = null;
+        string[] newestFirst = [.. VersionNormalizer.Sort(packument.Versions.Keys).Reverse().SkipWhile(v => v != source)];
+        if (FindMove(sourceRepo, newestFirst, packument.Versions) is not { } move)
+            return hint;
 
-        foreach (var version in olderNewestFirst)
+        var earlierMove = FindMove(move.PreviousRepo, newestFirst[move.PreviousIndex..], packument.Versions);
+        return hint.WithStart(
+            move.Start with { PreviousStart = earlierMove?.Start },
+            new HashSet<string>([sourceRepo], StringComparer.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// The newest move to <paramref name="repo"/>, whose newest version comes first in <paramref name="newestFirst"/>.
+    /// Two versions in a row must name the previous repository, since one alone can be a typo.
+    /// </summary>
+    private static Move? FindMove(string repo, string[] newestFirst, Dictionary<string, NpmVersionSlim?> versions)
+    {
+        Move? unconfirmed = null;
+        for (var i = 1; i < newestFirst.Length; i++)
         {
-            if (packument.Versions[version]?.Repository?.Url is { } url && GitHubRepo.Parse(url)?.FullName is { } name)
-            {
-                if (sourceRepos.Contains(name))
-                    unconfirmed = null;
-                else if (unconfirmed is { } other && other.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
-                    return hint.WithStart(other.Start, sourceRepos);
-                else
-                    unconfirmed = (name, new SourceStart(newer, url));
-            }
+            if (versions[newestFirst[i]]?.Repository is not { Url: { } url } repository || GitHubRepo.Parse(url)?.FullName is not { } name)
+                continue;
 
-            newer = version;
+            if (name.Equals(repo, StringComparison.OrdinalIgnoreCase))
+                unconfirmed = null;
+            else if (name.Equals(unconfirmed?.PreviousRepo, StringComparison.OrdinalIgnoreCase))
+                return unconfirmed;
+            else
+                unconfirmed = new Move(new SourceStart(newestFirst[i - 1], UrlOf(url, repository.Directory)), name, i);
         }
 
-        return hint;
+        return null;
     }
+
+    private static string UrlOf(string repositoryUrl, string? folder) =>
+        folder is null ? repositoryUrl : GitHubUrl.FolderUrl(repositoryUrl, folder) ?? repositoryUrl;
+
+    /// <summary>A move from <paramref name="PreviousRepo"/>, last named by the version at <paramref name="PreviousIndex"/>.</summary>
+    private sealed record Move(SourceStart Start, string PreviousRepo, int PreviousIndex);
 
     private sealed record NpmPackumentSlim(
         [property: JsonPropertyName("repository")] NpmRepository? Repository,

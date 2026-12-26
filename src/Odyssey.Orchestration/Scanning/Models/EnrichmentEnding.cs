@@ -32,6 +32,10 @@ public sealed record EnrichmentEnding
     internal static readonly EnrichmentEnding BeforeFirstVersion =
         new("before first version", string.Empty, countsAgainstParking: false);
 
+    /// <summary>The package had moved to another repository by this version, so it was never the source's to answer.</summary>
+    internal static readonly EnrichmentEnding AfterLastVersion =
+        new("after last version", string.Empty, countsAgainstParking: false);
+
     /// <summary>Parked on a retry hint still in the future.</summary>
     public static readonly EnrichmentEnding RateLimited = new("rate-limited", string.Empty, countsAgainstParking: true);
 
@@ -53,7 +57,7 @@ public sealed record EnrichmentEnding
 
     /// <summary>
     /// Whether a version left without notes this way is one the source's parking cost. A source that returned
-    /// nothing did answer, and a version before its first version was never its to answer.
+    /// nothing did answer, and a version before its first or after its last was never its to answer.
     /// </summary>
     internal bool CountsAgainstParking { get; }
 

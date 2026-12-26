@@ -39,7 +39,8 @@ internal sealed class MigrationGuideLookup(
         }
 
         var sources = await localStore.ListEnrichmentSourcesAsync(entry.Id, cancellationToken).ConfigureAwait(false);
-        var repository = MigrationGuideSearch.RepositoryOf(sources.Select(source => (source.Type, source.Url)));
+        var repository = MigrationGuideSearch.RepositoryOf(
+            sources.Where(source => source.EndVersion is null).Select(source => (source.Type, source.Url)));
         var search = MigrationGuideSearch.For(entry.Identifier, repository, fromVersion, versions);
         return search.NeedsRepository
             ? await ListedInTurnAsync(search, search.Repository, online, cancellationToken).ConfigureAwait(false)

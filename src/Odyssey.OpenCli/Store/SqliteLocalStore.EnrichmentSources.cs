@@ -30,14 +30,15 @@ internal sealed partial class SqliteLocalStore
         {
             insert.Transaction = transaction;
             insert.CommandText = """
-                INSERT INTO enrichment_sources(integration_id, type, url, name, description, is_verified, first_version)
-                VALUES ($id, $type, $url, $name, $description, $verified, $firstVersion)
+                INSERT INTO enrichment_sources(integration_id, type, url, name, description, is_verified, first_version, end_version)
+                VALUES ($id, $type, $url, $name, $description, $verified, $firstVersion, $endVersion)
                 ON CONFLICT(integration_id, url) DO UPDATE SET
                     type          = excluded.type,
                     name          = excluded.name,
                     description   = excluded.description,
                     is_verified   = excluded.is_verified,
-                    first_version = excluded.first_version;
+                    first_version = excluded.first_version,
+                    end_version   = excluded.end_version;
                 """;
             insert.Parameters.AddWithValue("$id", integrationId.ToString("D"));
             var typeParam = insert.Parameters.Add("$type", SqliteType.Text);
@@ -46,6 +47,7 @@ internal sealed partial class SqliteLocalStore
             var descriptionParam = insert.Parameters.Add("$description", SqliteType.Text);
             var verifiedParam = insert.Parameters.Add("$verified", SqliteType.Integer);
             var firstVersionParam = insert.Parameters.Add("$firstVersion", SqliteType.Text);
+            var endVersionParam = insert.Parameters.Add("$endVersion", SqliteType.Text);
 
             await insert.ExecutePerRowAsync(sources, source =>
             {
@@ -55,6 +57,7 @@ internal sealed partial class SqliteLocalStore
                 descriptionParam.Value = source.Description;
                 verifiedParam.Value = source.IsVerified ? 1 : 0;
                 firstVersionParam.Value = (object?)source.FirstVersion ?? DBNull.Value;
+                endVersionParam.Value = (object?)source.EndVersion ?? DBNull.Value;
             }, cancellationToken).ConfigureAwait(false);
         }
 
@@ -102,7 +105,7 @@ internal sealed partial class SqliteLocalStore
         await using var connection = await _connection.OpenAsync(cancellationToken).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT type, url, name, description, is_verified, first_version
+            SELECT type, url, name, description, is_verified, first_version, end_version
             FROM enrichment_sources
             WHERE integration_id = $id
             ORDER BY url;
@@ -126,6 +129,7 @@ internal sealed partial class SqliteLocalStore
                 IsVerified: reader.GetInt64(4) != 0)
             {
                 FirstVersion = reader.IsDBNull(5) ? null : reader.GetString(5),
+                EndVersion = reader.IsDBNull(6) ? null : reader.GetString(6),
             });
         }
         return results;

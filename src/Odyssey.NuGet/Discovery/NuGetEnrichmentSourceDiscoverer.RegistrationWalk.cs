@@ -166,6 +166,10 @@ internal sealed partial class NuGetEnrichmentSourceDiscoverer
             }
         }
 
+        /// <summary>
+        /// The hint with the start of its repository, and the start of the one before it, as far as the caps let the
+        /// walk see.
+        /// </summary>
         private async Task<EnrichmentHint> WithStartAsync(EnrichmentHint hint, string? sourceVersion)
         {
             if (sourceVersion is null || !NuGetVersion.TryParse(sourceVersion, out var source))
@@ -173,22 +177,31 @@ internal sealed partial class NuGetEnrichmentSourceDiscoverer
 
             var sourceRepos = hint.Candidates
                 .Select(c => GitHubRepo.Parse(c.Url)?.FullName).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+            IReadOnlySet<string> namedNow = sourceRepos;
+            SourceStart? start = null;
             var newer = sourceVersion;
 
             await foreach (var (summary, versionString) in OlderVersionsNewestFirstAsync(source))
             {
                 var named = GitHubRepository(summary.ProjectUrl);
                 if (named is null && !MayReadLeaf(summary))
-                    return hint;
+                    break;
                 named ??= await LeafRepositoryAsync(summary);
 
-                if (named is { } previous && !sourceRepos.Contains(previous.Name))
-                    return hint.WithStart(new SourceStart(newer, previous.Url), sourceRepos);
+                if (named is { } previous && !namedNow.Contains(previous.Name))
+                {
+                    var move = new SourceStart(newer, IsDotnetPlatformOnlyRepo(previous.Url) ? string.Empty : previous.Url);
+                    if (start is not null)
+                        return hint.WithStart(start with { PreviousStart = move }, sourceRepos);
+
+                    start = move;
+                    namedNow = new HashSet<string>([previous.Name], StringComparer.OrdinalIgnoreCase);
+                }
 
                 newer = versionString;
             }
 
-            return hint;
+            return start is null ? hint : hint.WithStart(start, sourceRepos);
         }
 
         private async IAsyncEnumerable<(NuGetCatalogEntry Summary, string Version)> OlderVersionsNewestFirstAsync(

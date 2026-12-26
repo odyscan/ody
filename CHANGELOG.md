@@ -6,6 +6,11 @@ below, so add each change under Unreleased as it lands.
 
 ## [Unreleased]
 
+### Breaking
+
+- The first `ody` command after the update empties the workspace database, `.ody/ody.db`, because its format changed.
+  Run `ody discover`, then `ody scan`, to fill it again. Packages you chose not to track stay that way.
+
 ### Added
 
 - Each upgrade report links the GitHub page that compares the two versions, as `Compare:` at the top and as
@@ -49,6 +54,8 @@ below, so add each change under Unreleased as it lands.
   the next scans, 20 versions per package at a time.
 - Release notes for `highcharts`, read from the vendor's changelog page. The same list can now name a web page that has
   every version, for packages whose repository has no notes.
+- When a package moved to another GitHub repository, the versions from before the move get their release notes from the
+  previous one. `primeng` is an example: the repository it moved to is not public, so none of its versions had notes.
 - A collapsible section on a release notes page, such as "Upgrade notes", counts as a section, so its items are listed as
   migration steps.
 - The deprecation note of a NuGet package names the package its registry suggests instead.

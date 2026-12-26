@@ -219,6 +219,7 @@ public sealed class IntegrationScannerServiceSavedAnswerTests
     [
         () => source => source with { Url = "https://github.com/test/moved" },
         () => source => source with { FirstVersion = "1.0.0" },
+        () => source => source with { EndVersion = "2.0.0" },
         () => source => source with { PackageId = "Other.Package" },
         () => source => source with { Credential = new AuthCredential("token", CredentialScheme.BearerToken) },
     ];

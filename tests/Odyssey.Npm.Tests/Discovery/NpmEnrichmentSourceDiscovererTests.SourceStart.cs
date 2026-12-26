@@ -187,6 +187,44 @@ public sealed partial class NpmEnrichmentSourceDiscovererTests
     }
 
     [Test]
+    public async Task DiscoverAsync_OldestVersionsNameAThirdRepository_ThePreviousOneHasAStartToo()
+    {
+        var (discoverer, handler) = Create();
+        handler.AddResponse("api", PackumentWithVersionRepositories("1.3.0", $$"""
+            "1.3.0": { "repository": {{SourceRepository}} },
+            "1.2.0": { "repository": {{PreviousRepository}} },
+            "1.1.0": { "repository": {{PreviousRepository}} },
+            "1.0.1": { "repository": "https://github.com/first/api" },
+            "1.0.0": { "repository": "https://github.com/first/api" }
+            """));
+
+        var result = await discoverer.DiscoverAsync("@opentelemetry/api", RegistryUrl, AuthCredential.None, CancellationToken.None);
+
+        await Assert.That(result!.Candidates[0].Start).IsEqualTo(
+            new SourceStart("1.3.0", "git+https://github.com/open-telemetry/opentelemetry-js-api.git")
+            {
+                PreviousStart = new SourceStart("1.1.0", "https://github.com/first/api"),
+            });
+    }
+
+    [Test]
+    public async Task DiscoverAsync_PreviousRepositoryNamesAFolder_TheStartNamesTheFolder()
+    {
+        var (discoverer, handler) = Create();
+        const string inFolder = """{ "url": "git+https://github.com/old/monorepo.git", "directory": "packages/api" }""";
+        handler.AddResponse("api", PackumentWithVersionRepositories("1.3.0", $$"""
+            "1.3.0": { "repository": {{SourceRepository}} },
+            "1.2.0": { "repository": {{inFolder}} },
+            "1.1.0": { "repository": {{inFolder}} }
+            """));
+
+        var result = await discoverer.DiscoverAsync("@opentelemetry/api", RegistryUrl, AuthCredential.None, CancellationToken.None);
+
+        await Assert.That(result!.Candidates[0].Start).IsEqualTo(
+            new SourceStart("1.3.0", "https://github.com/old/monorepo/tree/HEAD/packages/api"));
+    }
+
+    [Test]
     public async Task DiscoverAsync_HomepageNamesAnotherGitHubRepository_GetsNoStart()
     {
         var (discoverer, handler) = Create();
