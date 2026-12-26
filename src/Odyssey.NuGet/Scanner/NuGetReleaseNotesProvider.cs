@@ -66,16 +66,23 @@ internal sealed class NuGetReleaseNotesProvider(
             return new NuGetReleaseNotes(trimmed);
         }
 
+        var notesPage = trimmed.ToCredentialSafeUrl();
         if (notesUri.ToGitHubFileUrl() is not { } fileUrl)
         {
             logger.LogInformation(
                 "Skipping the releaseNotes URL '{Url}' for '{PackageId}@{Version}': a GitHub page, not a file.",
-                trimmed.ToCredentialSafeUrl(), packageId, version);
+                notesPage, packageId, version);
+            ReadGaps.ReportUnreadNotesPage(notesPage);
             return null;
         }
 
-        var text = await FetchStringAsync(feed, fileUrl, cancellationToken);
-        return text is null ? null : new NuGetReleaseNotes(text, trimmed.ToCredentialSafeUrl());
+        var (text, isRefused) = await FetchStringAsync(feed, fileUrl, cancellationToken);
+        if (text is not null)
+            return new NuGetReleaseNotes(text, notesPage);
+
+        if (!isRefused)
+            ReadGaps.ReportUnreadNotesPage(notesPage);
+        return null;
     }
 
     /// <summary>The entry the package's version list names, or empty when it names none or cannot be read.</summary>
@@ -118,19 +125,21 @@ internal sealed class NuGetReleaseNotesProvider(
     private async Task<T?> FetchJsonAsync<T>(
         NuGetFeed feed, string url, CancellationToken ct)
     {
-        using var response = await SendAsync(feed, url, ct);
+        using var response = (await SendAsync(feed, url, ct)).Response;
         if (response is null || !response.IsSuccessStatusCode)
             return default;
 
         return await response.Content.ReadFromJsonAsync<T>(NuGetSerializerOptions.Default, ct);
     }
 
-    private async Task<string?> FetchStringAsync(
+    /// <summary>The text, or null, and whether the host was refused: such a link must not reach a report either.</summary>
+    private async Task<(string? Text, bool IsRefused)> FetchStringAsync(
         NuGetFeed feed, string url, CancellationToken ct)
     {
-        using var response = await SendAsync(feed, url, ct, MaxReleaseNotesBytes);
+        var (answer, isRefused) = await SendAsync(feed, url, ct, MaxReleaseNotesBytes);
+        using var response = answer;
         if (response is null || !response.IsSuccessStatusCode)
-            return null;
+            return (null, isRefused);
 
         var body = await response.Content.ReadAsStringAsync(ct);
         var declaredHtml = string.Equals(
@@ -140,13 +149,13 @@ internal sealed class NuGetReleaseNotesProvider(
             logger.LogWarning(
                 "The releaseNotes URL '{Url}' returned an HTML page, not notes; storing nothing.",
                 url.ToCredentialSafeUrl());
-            return null;
+            return (null, false);
         }
 
-        return body;
+        return (body, false);
     }
 
-    private async Task<HttpResponseMessage?> SendAsync(
+    private async Task<(HttpResponseMessage? Response, bool IsRefused)> SendAsync(
         NuGetFeed feed,
         string url,
         CancellationToken ct,
@@ -157,7 +166,7 @@ internal sealed class NuGetReleaseNotesProvider(
             var response = await feed.SendAsync(url, ct, maxResponseBytes);
             if (response.StatusCode is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests or >= HttpStatusCode.InternalServerError)
                 ReadGaps.Report();
-            return response;
+            return (response, false);
         }
         catch (ResponseTooLargeException ex)
         {
@@ -165,7 +174,7 @@ internal sealed class NuGetReleaseNotesProvider(
                 "Refusing the URL '{Url}' from the feed: it is at least {ObservedBytes} bytes, "
                 + "over the {MaxBytes} byte limit.",
                 url.ToCredentialSafeUrl(), ex.ObservedBytes, ex.MaxBytes);
-            return null;
+            return (null, false);
         }
         catch (HttpRequestException ex) when (ex.IsPublicAddressRefusal())
         {
@@ -174,7 +183,7 @@ internal sealed class NuGetReleaseNotesProvider(
                 "Refusing the URL '{Url}' from the feed: its host does not resolve to a public "
                 + "address.",
                 url.ToCredentialSafeUrl());
-            return null;
+            return (null, true);
         }
     }
 }

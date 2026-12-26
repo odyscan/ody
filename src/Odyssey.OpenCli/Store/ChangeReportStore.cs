@@ -11,7 +11,11 @@ internal sealed class ChangeReportStore(SqliteWorkspaceConnection connection)
     /// </summary>
     private const string SelectColumns = """
         SELECT r.integration_id, r.ecosystem, r.identifier, r.from_version, r.to_version,
-               r.is_suppressed, r.freeze_note, r.generated_at, r.content
+               r.is_suppressed, r.freeze_note, r.generated_at, r.content,
+               (SELECT json_group_array(s.url) FROM (
+                   SELECT url FROM enrichment_sources
+                   WHERE integration_id = r.integration_id AND type IN ('changelog', 'github-releases')
+                   ORDER BY type, url) s)
         FROM change_reports r
         """;
 
@@ -158,6 +162,7 @@ internal sealed class ChangeReportStore(SqliteWorkspaceConnection connection)
                 GeneratedAt = SqliteTimestamp.Parse(reader.GetString(7)),
                 Content = JsonSerializer.Deserialize<ChangeReportContent>(reader.GetString(8), StoreJson.Options)
                     ?? throw new InvalidOperationException("change_reports.content read back as null."),
+                SourceUrls = JsonSerializer.Deserialize<string[]>(reader.GetString(9)) is { Length: > 0 } urls ? urls : [],
             });
         }
 

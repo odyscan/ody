@@ -1,3 +1,4 @@
+using Odyssey.Abstractions.Scanner;
 using Odyssey.Abstractions.Security.NetworkTrust;
 using Odyssey.NuGet.Scanner.Tests.Fakes;
 
@@ -161,17 +162,19 @@ public sealed partial class NuGetReleaseNotesProviderTests
     }
 
     [Test]
-    public async Task GetReleaseNotesAsync_ScreenedClientRefusesTheHost_ReturnsNull()
+    public async Task GetReleaseNotesAsync_ScreenedClientRefusesTheHost_ReturnsNullAndDoesNotPassOnTheLink()
     {
         const string blockedUrl = "http://metadata.internal/latest";
         var handler = CatalogHandlerReturning($$"""{"releaseNotes":"{{blockedUrl}}"}""")
             .ThrowFor(blockedUrl, new PublicAddressBlockedException("metadata.internal"));
         var provider = CreateProvider(handler);
+        var gaps = ReadGaps.Track();
 
         var result = await provider.GetReleaseNotesAsync(
             ServiceIndexUrl, "testpkg", "1.0.0", ApiKeyCredential, CancellationToken.None);
 
         await Assert.That(result).IsNull();
+        await Assert.That(gaps.UnreadNotesPage).IsEmpty().Because("a report would send its reader to an address ody refused");
     }
 
     private static string? ApiKeyOf(FakeCatalogHttpHandler handler, string url) =>

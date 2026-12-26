@@ -22,6 +22,9 @@ public sealed record NuGetVersionMetadata(
     [property: JsonPropertyName(NuGetVersionMetadataBag.DependenciesKey)] IReadOnlyDictionary<string, IReadOnlyList<NuGetPackageDependency>> DependencyGroups
 )
 {
+    [JsonIgnore]
+    public string Homepage { get; init; } = string.Empty;
+
     /// <summary>"Deprecated: … — consider migrating to …", or null when the version is not deprecated.</summary>
     internal string? DeprecationLine()
     {

@@ -168,11 +168,13 @@ public sealed partial class NuGetReleaseNotesProviderTests
         var logger = new CapturingLogger<NuGetReleaseNotesProvider>();
 
         var provider = CreateProvider(handler, logger);
+        var gaps = ReadGaps.Track();
 
         var result = await provider.GetReleaseNotesAsync(
             ServiceIndexUrl, "testpkg", "1.0.0", AuthCredential.None, CancellationToken.None);
 
         await Assert.That(result).IsNull();
+        await Assert.That(gaps.UnreadNotesPage).IsEqualTo(pageUrl);
         await Assert.That(handler.RequestLog.Select(r => r.Url)).DoesNotContain(pageUrl);
         await Assert.That(logger.Messages(LogLevel.Information)).Contains(m => m.Contains(pageUrl) && m.Contains("GitHub page"));
     }
@@ -204,11 +206,14 @@ public sealed partial class NuGetReleaseNotesProviderTests
         var logger = new CapturingLogger<NuGetReleaseNotesProvider>();
 
         var provider = CreateProvider(handler, logger);
+        var gaps = ReadGaps.Track();
 
         var result = await provider.GetReleaseNotesAsync(
             ServiceIndexUrl, "testpkg", "1.0.0", AuthCredential.None, CancellationToken.None);
 
         await Assert.That(result).IsNull();
+        await Assert.That(gaps.UnreadNotesPage).IsEqualTo(notesUrl);
+        await Assert.That(gaps.Any).IsFalse().Because("the page answered, so asking again tells nothing new");
         await Assert.That(logger.Warnings).Contains(m => m.Contains(notesUrl) && m.Contains("HTML page"));
     }
 

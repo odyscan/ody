@@ -91,7 +91,7 @@ internal sealed class NuGetVersionDetector(
     }
 
     private static VersionInfo ToVersionInfo(NuGetVersionMetadata m, bool isRestatementCandidate) =>
-        new(m.Version, m.PublishedAt, SerializeMetadata(m), isRestatementCandidate);
+        new(m.Version, m.PublishedAt, SerializeMetadata(m), isRestatementCandidate) { Homepage = m.Homepage };
 
     private static string SerializeMetadata(NuGetVersionMetadata m)
     {

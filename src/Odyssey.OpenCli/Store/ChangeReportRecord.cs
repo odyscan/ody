@@ -53,6 +53,9 @@ internal sealed partial record ChangeReportRecord
 
     public required ChangeReportContent Content { get; init; }
 
+    /// <summary>The package's changelog and releases sources as the store has them now. Read with the row, never written.</summary>
+    public IReadOnlyList<string> SourceUrls { get; init; } = [];
+
     public string Status => IsSuppressed ? "suppressed" : "active";
 
     /// <summary>

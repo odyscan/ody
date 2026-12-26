@@ -10,4 +10,8 @@ public sealed record VersionInfo(
     DateTime? ReleasedAt,
     string? Metadata = null,
     bool IsRestatementCandidate = false
-);
+)
+{
+    /// <summary>The package's homepage as the registry states it for this version; empty when it names none.</summary>
+    public string Homepage { get; init; } = string.Empty;
+}

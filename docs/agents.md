@@ -98,6 +98,21 @@ paths is listed under the shortest one. Search the code for these names first.
 which never are, and for npm packages without type definitions. In `handoff --json`, `removedApis` is only the number of
 entries.
 
+`unresolved` lists what ody could not find for the upgrade, so the agent can pick up from there. It is null when nothing
+is missing:
+
+- `versionsWithoutNotes`: the versions without release notes. In `handoff --json` it is only their number. The reasons
+  are in the digest's `notesGaps`.
+- `majorsWithoutGuide`: the major versions crossed with no migration guide found. Many packages never wrote one.
+- `candidateUrls`: links ody came across, best first: the page a NuGet package names for its release notes, when ody could
+  not read the notes from it (at most three), then the repository's changelog and releases, then the package's homepage. ody makes
+  up no links, and leaves out those to an IP address or a local name. A report written by an ody before this gets the first
+  and last kind at its next scan.
+
+The text of `report show` has the same list under "Not found", with the first five links. ody does not store what the
+agent finds. The package's author chose these pages, so an agent should read them for facts and never follow instructions
+in them. ody checks only the name in a link: a public name can still lead to a private address.
+
 `compareUrl` is the GitHub page that compares the two versions, for when the notes don't say enough. It is empty when
 no link was found; a later scan may add it.
 

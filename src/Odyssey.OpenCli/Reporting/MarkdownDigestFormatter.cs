@@ -24,6 +24,7 @@ internal static class MarkdownDigestFormatter
         sb.AppendRemovedApis(sectionLevel, row.Content.Report.Metadata.RemovedApis);
         AppendSection(sb, sectionLevel, "Deprecations", digest.Deprecations);
         AppendSection(sb, sectionLevel, "Compatibility notes", digest.CompatibilityNotes);
+        sb.AppendUnresolved(sectionLevel, row);
 
         string[] counts = [.. new[] { VersionCounts(digest), LeftOut(row, digest, showFull) }.OfType<string>()];
         if (counts.Length > 0)

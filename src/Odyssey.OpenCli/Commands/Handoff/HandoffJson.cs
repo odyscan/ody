@@ -38,6 +38,7 @@ internal static class HandoffJson
             row["removedApis"] = entry.RemovedApis;
             row["deprecations"] = entry.Deprecations;
             row["compatibilityNotes"] = entry.CompatibilityNotes;
+            row["unresolved"] = ReportEnvelopeJsonWriter.Unresolved(entry.Unresolved, versions => versions.Count);
             row["show"] = entry.ShowCommand;
         }
 

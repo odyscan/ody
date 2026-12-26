@@ -103,7 +103,32 @@ public sealed class IntegrationScannerServiceSavedAnswerTests
         var (_, asked) = await ScanAsync(request, FirstScan.AddHours(1));
 
         await Assert.That(first.Versions.Single().HasUnansweredSource).IsFalse();
+        await Assert.That(first.Versions.Single().HasReadGap).IsTrue();
         await Assert.That(asked).IsEquivalentTo(["1.2.0"]);
+    }
+
+    [Test]
+    public async Task ScanAsync_NotesPageCouldNotBeRead_IsNamedByTheScanAndItsRepeat()
+    {
+        const string page = "https://example.test/changelog";
+        var request = Listing(
+            version =>
+            {
+                ReadGaps.ReportUnreadNotesPage(page);
+                ReadGaps.ReportUnreadNotesPage("https://other.test/changelog");
+                return NotesOf(version);
+            },
+            Old(WithoutNotes) with { Homepage = "https://example.test" });
+
+        var (first, _) = await ScanAsync(request, FirstScan);
+        var (repeat, asked) = await ScanAsync(request, FirstScan.AddHours(1));
+
+        await Assert.That(asked).IsEmpty();
+        foreach (var version in new[] { first.Versions.Single(), repeat.Versions.Single() })
+        {
+            await Assert.That(version.UnreadNotesPage).IsEqualTo(page);
+            await Assert.That(version.Homepage).IsEqualTo("https://example.test");
+        }
     }
 
     [Test]

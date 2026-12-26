@@ -19,6 +19,8 @@ internal sealed record UpdateReportPlan
 {
     private const string UnknownBaseline = "unknown";
 
+    private const int MaxUnreadNotesPages = 3;
+
     public required ReportInputs Inputs { get; init; }
 
     public required string FromVersion { get; init; }
@@ -145,7 +147,27 @@ internal sealed record UpdateReportPlan
             PublicApiNotCompared = PublicApi.NotCompared,
             HasReadPublicApi = !PublicApi.MayRetry,
             HasUnreadNotes = hasUnreadNotes,
+            UnreadNotesPages = UnreadNotesPages(),
+            Homepage = UnresolvedUpgrade.Openable(Newest.Homepage),
         };
+
+    /// <summary>
+    /// Newest first, since a package that gives each version its own page would fill the report with them. Null when
+    /// none is known because the registry failed to answer.
+    /// </summary>
+    private string[]? UnreadNotesPages()
+    {
+        string[] pages =
+        [
+            .. Deltas.Reverse()
+                .Where(d => d.Enrichments.StoredNotes() is null)
+                .Select(d => UnresolvedUpgrade.Openable(d.UnreadNotesPage))
+                .Where(page => page.Length > 0)
+                .Distinct(StringComparer.Ordinal)
+                .Take(MaxUnreadNotesPages),
+        ];
+        return pages.Length == 0 && Deltas.Any(d => d.HasReadGap) ? null : pages;
+    }
 
     /// <summary>
     /// Grades the baseline this update moves off. An update report says nothing about where the registry

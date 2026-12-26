@@ -33,6 +33,23 @@ public static partial class GitHubUrl
     }
 
     /// <summary>
+    /// The page a person opens for an enrichment source: the releases page for a releases API URL, the file's page for
+    /// a raw file, and any other URL as it is.
+    /// </summary>
+    public static string SourcePage(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || GitHubRepo.Parse(url) is not { } repo)
+            return url;
+
+        return uri.Host.ToLowerInvariant() switch
+        {
+            "api.github.com" => repo.ReleasesPageUrl,
+            "raw.githubusercontent.com" => repo.BlobUrl(string.Join('/', uri.AbsolutePath.Trim('/').Split('/')[2..])),
+            _ => url,
+        };
+    }
+
+    /// <summary>
     /// The <c>github.com/{owner}/{repo}/tree/HEAD/{folder}</c> page of a folder in the repository, or null
     /// when the URL names no GitHub repository or the folder is not a plain path. Every folder segment is
     /// held to the owner/repo allow-list, because the folder comes from registry metadata.

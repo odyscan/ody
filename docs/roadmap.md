@@ -37,15 +37,19 @@ In 0.3.0, migration guides, and fewer breaking changes missed:
   that covers many.
 - Reports and `handoff` styled for reading on a terminal, and package names completed with Tab in the shell.
 
-## Being built: more and better release notes
-
-The epic is odyscan/ody#60. In short:
+Not in a release yet:
 
 - **A compare link** on each report, to the code changes between the two versions (odyscan/ody#56).
 - **Breaking changes the notes miss**: from changes in the package's metadata and public API
   (odyscan/ody#57).
-- **Your coding agent picks up where ody stops**: reports list what ody could not resolve, with the URLs it
-  found (odyscan/ody#58).
+- **Your coding agent picks up where ody stops**: reports list what ody could not find, with the links it came
+  across (odyscan/ody#58).
+
+## Being built: more and better release notes
+
+The epic is odyscan/ody#60. What is left:
+
+- **A curated list** of changelogs and guides that no lookup finds, open to pull requests (odyscan/ody#55).
 
 `ody` stays deterministic: it calls no AI model, and works fully without one.
 

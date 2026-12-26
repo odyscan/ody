@@ -39,6 +39,7 @@ internal static class ReportEnvelopeJsonWriter
             if (body != ReportBody.None)
             {
                 item["removedApis"] = RemovedApis(report);
+                item["unresolved"] = Unresolved(UnresolvedUpgrade.Of(report), versions => new JsonArray([.. versions.Select(v => (JsonNode)v)]));
             }
 
             switch (body)
@@ -80,6 +81,20 @@ internal static class ReportEnvelopeJsonWriter
         output.WriteLine(envelope.ToJsonString(pretty ? CliBootstrapper.PrettyJson : CliBootstrapper.CompactJson));
         output.Flush();
     }
+
+    /// <summary>
+    /// What ody could not find for the upgrade, or null when nothing is missing. <paramref name="versions"/> writes the
+    /// versions without notes, which the handoff only counts.
+    /// </summary>
+    public static JsonObject? Unresolved(UnresolvedUpgrade? unresolved, Func<IReadOnlyList<string>, JsonNode> versions) =>
+        unresolved is null
+            ? null
+            : new JsonObject
+            {
+                ["versionsWithoutNotes"] = versions(unresolved.VersionsWithoutNotes),
+                ["majorsWithoutGuide"] = new JsonArray([.. unresolved.MajorsWithoutGuide.Select(major => (JsonNode)major)]),
+                ["candidateUrls"] = new JsonArray([.. unresolved.CandidateUrls.Select(url => (JsonNode)url)]),
+            };
 
     private static JsonObject DigestJson(ReportDigest digest) => new()
     {

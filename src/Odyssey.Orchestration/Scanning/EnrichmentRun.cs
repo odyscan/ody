@@ -129,6 +129,9 @@ internal sealed class EnrichmentRun(
         {
             NoNotesReason = answer.NoNotesReason,
             HasUnansweredSource = answer.HasUnansweredSource,
+            HasReadGap = answer.HasReadGap,
+            UnreadNotesPage = answer.UnreadNotesPage,
+            Homepage = version?.Homepage ?? string.Empty,
         };
 
     /// <summary>A version recorded with its metadata and no notes, and no reason, since no source was asked.</summary>
@@ -239,6 +242,7 @@ internal sealed class EnrichmentRun(
         return new VersionAnswer(version, sources, PackageNotes.Of(notes, version), linkedChangelogs.MayHaveMissed(version))
         {
             HasReadGap = gaps.Any,
+            UnreadNotesPage = gaps.UnreadNotesPage,
         };
     }
 
