@@ -6,7 +6,6 @@ using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.Abstractions.Advisories;
 using Odyssey.Abstractions.Discovery;
 using Odyssey.Abstractions.Scanner;
-using Odyssey.Abstractions.Security.NetworkTrust;
 using Odyssey.Npm.Discovery;
 using Odyssey.NuGet.Discovery;
 using Odyssey.OpenCli.Commands.Scan;
@@ -93,9 +92,8 @@ internal sealed class ScanCommandHandlerFixture : IDisposable
             new MigrationGuideStore(connection),
             new MigrationGuideFinder(
                 new SingleClientHttpClientFactory(new HttpClient(new ThrowingHandler(new HttpRequestException("no network in scan tests")))),
-                NullLogger<MigrationGuideFinder>.Instance,
-                Tenancy.SingleTenant,
-                gitHubToken: null),
+                NullLogger<MigrationGuideFinder>.Instance),
+            new AmbientGitHubTokenReader(NullLogger.Instance, _ => null, _ => Task.FromResult<string?>(null)),
             TimeProvider.System));
         services.AddSingleton<IPrereleaseNotesReader>(new Reporting.FakePrereleaseNotesReader());
         services.AddSingleton<PrereleaseNotesLookup>();

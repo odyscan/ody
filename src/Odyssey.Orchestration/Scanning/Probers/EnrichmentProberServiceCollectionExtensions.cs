@@ -44,11 +44,7 @@ internal static class EnrichmentProberServiceCollectionExtensions
                 sp.ResolveTenancy(),
                 sp.GetService<AmbientGitHubTokenReader>()));
 
-            services.TryAddSingleton(sp => new MigrationGuideFinder(
-                sp.GetRequiredService<IHttpClientFactory>(),
-                sp.GetRequiredService<ILogger<MigrationGuideFinder>>(),
-                sp.ResolveTenancy(),
-                sp.GetService<AmbientGitHubTokenReader>()));
+            services.TryAddSingleton<MigrationGuideFinder>();
 
             return services;
         }

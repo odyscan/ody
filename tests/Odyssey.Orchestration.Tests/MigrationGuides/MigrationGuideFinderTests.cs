@@ -3,11 +3,10 @@ using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Scanner;
-using Odyssey.Abstractions.Security.NetworkTrust;
+using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.Orchestration.Scanning.MigrationGuides;
 using Odyssey.Tests.Common;
 using RichardSzalay.MockHttp;
-using static Odyssey.Orchestration.Scanning.Tests.Probers.EnrichmentSourceProberSetup;
 
 namespace Odyssey.Orchestration.Scanning.Tests.MigrationGuides;
 
@@ -20,8 +19,12 @@ public sealed class MigrationGuideFinderTests
     private static string TreeOf(IEnumerable<(string Path, string Type)> entries) =>
         """{"tree":[""" + string.Join(',', entries.Select(e => $$"""{"path":"{{e.Path}}","type":"{{e.Type}}","sha":"d0c5"}""")) + "]}";
 
-    private static MigrationGuideFinder Finder(MockHttpMessageHandler mock, Tenancy tenancy = Tenancy.SingleTenant, string? token = "tok") =>
-        new(new SingleClientHttpClientFactory(new HttpClient(mock)), NullLogger<MigrationGuideFinder>.Instance, tenancy, GitHubToken(token));
+    private static Task<MigrationGuideListing?> FindAsync(MockHttpMessageHandler mock, string token = "tok") =>
+        new MigrationGuideFinder(new SingleClientHttpClientFactory(new HttpClient(mock)), NullLogger<MigrationGuideFinder>.Instance)
+            .FindAsync(
+                new GitHubRepo("owner", "repo"),
+                token.Length == 0 ? AuthCredential.None : new AuthCredential(token, CredentialScheme.BearerToken),
+                CancellationToken.None);
 
     /// <summary>
     /// A repository holding <paramref name="files"/>, listed only with the token, and refused when
@@ -65,7 +68,7 @@ public sealed class MigrationGuideFinderTests
     {
         var (mock, sent) = Repository([], "README.md", "docs/upgrading/version-16.mdx", "UPGRADING.md");
 
-        var listing = await Finder(mock).FindAsync(new GitHubRepo("owner", "repo"), CancellationToken.None);
+        var listing = await FindAsync(mock);
 
         await Assert.That(listing!.Guides).IsEquivalentTo(
         [
@@ -85,7 +88,7 @@ public sealed class MigrationGuideFinderTests
     {
         var (mock, sent) = Repository([], doc, "packages/a", "packages/b");
 
-        var listing = await Finder(mock).FindAsync(new GitHubRepo("owner", "repo"), CancellationToken.None);
+        var listing = await FindAsync(mock);
 
         await Assert.That(listing!.PackageFolders).IsEquivalentTo(listed ? ["a", "b"] : Array.Empty<string>());
         await Assert.That(sent.Contains(PackagesTree)).IsEqualTo(listed)
@@ -93,13 +96,11 @@ public sealed class MigrationGuideFinderTests
     }
 
     [Test]
-    [Arguments(Tenancy.SingleTenant, null)]
-    [Arguments(Tenancy.MultiTenant, "tok")]
-    public async Task FindAsync_WithoutAListing_GuessesTheRootNames(Tenancy tenancy, string? token)
+    public async Task FindAsync_WithoutAToken_GuessesTheRootNames()
     {
         var (mock, sent) = Repository([], "docs/upgrading/version-16.mdx", "MIGRATION.md");
 
-        var listing = await Finder(mock, tenancy, token).FindAsync(new GitHubRepo("owner", "repo"), CancellationToken.None);
+        var listing = await FindAsync(mock, token: "");
 
         await Assert.That(listing!.Guides).IsEquivalentTo([new MigrationGuide(null, "https://github.com/owner/repo/blob/HEAD/MIGRATION.md")]);
         await Assert.That(sent).DoesNotContain(RootTree)
@@ -111,7 +112,7 @@ public sealed class MigrationGuideFinderTests
     {
         var (mock, sent) = Repository([], "README.md", "Upgrade Guide 16.md");
 
-        var listing = await Finder(mock).FindAsync(new GitHubRepo("owner", "repo"), CancellationToken.None);
+        var listing = await FindAsync(mock);
 
         await Assert.That(listing!.Guides).IsEquivalentTo([new MigrationGuide(16, "https://github.com/owner/repo/blob/HEAD/Upgrade%20Guide%2016.md")]);
         await Assert.That(sent).IsEquivalentTo([RootTree]);
@@ -124,7 +125,7 @@ public sealed class MigrationGuideFinderTests
     {
         var (mock, _) = Repository([refused], "docs/upgrading/version-16.mdx", "UPGRADING.md");
 
-        var listing = await Finder(mock).FindAsync(new GitHubRepo("owner", "repo"), CancellationToken.None);
+        var listing = await FindAsync(mock);
 
         await Assert.That(listing!.Guides).IsEquivalentTo([new MigrationGuide(null, "https://github.com/owner/repo/blob/HEAD/UPGRADING.md")]);
     }
@@ -134,7 +135,7 @@ public sealed class MigrationGuideFinderTests
     {
         var (mock, _) = Repository([PackagesTree], "docs/a/migrating-to-v5.md", "packages/a", "packages/b", "UPGRADING.md");
 
-        var listing = await Finder(mock).FindAsync(new GitHubRepo("owner", "repo"), CancellationToken.None);
+        var listing = await FindAsync(mock);
 
         await Assert.That(listing).IsNull().Because("the guide was found, so the next scan must look again");
     }
@@ -159,7 +160,7 @@ public sealed class MigrationGuideFinderTests
                 break;
         }
 
-        var listing = await Finder(mock, token: null).FindAsync(new GitHubRepo("owner", "repo"), CancellationToken.None);
+        var listing = await FindAsync(mock, token: "");
 
         await Assert.That(listing).IsNull().Because("a lookup that got no answer must not be kept as finding none");
     }

@@ -8,8 +8,7 @@ namespace Odyssey.OpenCli.Store;
 internal sealed class MigrationGuideStore(SqliteWorkspaceConnection connection)
 {
     /// <summary>The guides last found in <paramref name="repository"/>, or null when it was never listed.</summary>
-    public async Task<(DateTime ListedAt, MigrationGuideListing Listing)?> GetAsync(
-        GitHubRepo repository, CancellationToken cancellationToken)
+    public async Task<KeptMigrationGuides?> GetAsync(GitHubRepo repository, CancellationToken cancellationToken)
     {
         await using var db = await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
         await using var command = db.CreateCommand();
@@ -23,11 +22,10 @@ internal sealed class MigrationGuideStore(SqliteWorkspaceConnection connection)
         }
 
         var listing = JsonSerializer.Deserialize<MigrationGuideListing>(reader.GetString(1), StoreJson.Options)!;
-        return (SqliteTimestamp.Parse(reader.GetString(0)), listing);
+        return new KeptMigrationGuides(SqliteTimestamp.Parse(reader.GetString(0)), listing);
     }
 
-    public async Task SaveAsync(
-        GitHubRepo repository, MigrationGuideListing listing, DateTime listedAt, CancellationToken cancellationToken)
+    public async Task SaveAsync(GitHubRepo repository, KeptMigrationGuides guides, CancellationToken cancellationToken)
     {
         await using var db = await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
         await using var command = db.CreateCommand();
@@ -36,8 +34,8 @@ internal sealed class MigrationGuideStore(SqliteWorkspaceConnection connection)
             ON CONFLICT(repository) DO UPDATE SET listed_at = excluded.listed_at, listing = excluded.listing;
             """;
         command.Parameters.AddWithValue("$repository", Key(repository));
-        command.Parameters.AddWithValue("$listed_at", SqliteTimestamp.Format(listedAt));
-        command.Parameters.AddWithValue("$listing", JsonSerializer.Serialize(listing, StoreJson.Options));
+        command.Parameters.AddWithValue("$listed_at", SqliteTimestamp.Format(guides.ListedAt));
+        command.Parameters.AddWithValue("$listing", JsonSerializer.Serialize(guides.Listing, StoreJson.Options));
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 

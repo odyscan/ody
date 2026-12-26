@@ -4,33 +4,36 @@ using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Scanner;
 using Odyssey.Abstractions.Security.CredentialTrust;
-using Odyssey.Abstractions.Security.NetworkTrust;
-using Odyssey.Orchestration.Scanning.GitHubTokens;
 using Odyssey.Orchestration.Scanning.Probers;
 
 namespace Odyssey.Orchestration.Scanning.MigrationGuides;
 
 /// <summary>
-/// Finds a repository's migration guides. With a GitHub token on a developer's own scan, the root and its <c>docs</c>
-/// folder are listed, and <c>packages</c> when a guide's path could name a package: three requests at most. Otherwise
-/// only the root names are tried, which costs no API quota.
+/// Finds a repository's migration guides. With a GitHub token, the root and its <c>docs</c> folder are listed, and
+/// <c>packages</c> when a guide's path could name a package: three requests at most. Without one only the root names
+/// are tried, which costs no API quota.
 /// </summary>
 public sealed class MigrationGuideFinder(
     IHttpClientFactory httpClientFactory,
-    ILogger<MigrationGuideFinder> logger,
-    Tenancy tenancy,
-    AmbientGitHubTokenReader? gitHubToken)
+    ILogger<MigrationGuideFinder> logger)
 {
     private static readonly string[] RootNames = ["MIGRATION.md", "UPGRADING.md", "UPGRADE.md", "BREAKING_CHANGES.md"];
 
     /// <summary>The guides found, or null when GitHub gave no answer, so the next scan looks again.</summary>
-    public async Task<MigrationGuideListing?> FindAsync(GitHubRepo repository, CancellationToken cancellationToken)
+    /// <param name="repository">The repository to look in.</param>
+    /// <param name="credential">
+    /// The host's own token, or none. Never a customer's: findings may be shared, and theirs can list private files.
+    /// </param>
+    /// <param name="cancellationToken">Cancels the lookup.</param>
+    public async Task<MigrationGuideListing?> FindAsync(
+        GitHubRepo repository, AuthCredential credential, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(repository);
+        ArgumentNullException.ThrowIfNull(credential);
         var client = httpClientFactory.CreateClient(EnrichmentSourceProber.HttpClientName);
         try
         {
-            return await ListTreeAsync(client, repository, cancellationToken).ConfigureAwait(false)
+            return await ListTreeAsync(client, repository, credential, cancellationToken).ConfigureAwait(false)
                 ?? await GuessRootNamesAsync(client, repository, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException
@@ -54,20 +57,14 @@ public sealed class MigrationGuideFinder(
     /// the whole tree: a large monorepo's runs to megabytes, and guides sit at the root or under <c>docs</c>.
     /// </summary>
     private async Task<MigrationGuideListing?> ListTreeAsync(
-        HttpClient client, GitHubRepo repository, CancellationToken cancellationToken)
+        HttpClient client, GitHubRepo repository, AuthCredential credential, CancellationToken cancellationToken)
     {
-        if (gitHubToken is null || tenancy != Tenancy.SingleTenant)
-        {
-            return null;
-        }
-
-        var trees = $"https://api.github.com/repos/{repository.FullName}/git/trees";
-        var credential = (await gitHubToken.GetCredentialAsync().ConfigureAwait(false)).ForGitHubSource(trees);
         if (credential.IsAnonymous)
         {
             return null;
         }
 
+        var trees = $"https://api.github.com/repos/{repository.FullName}/git/trees";
         var root = await EntriesAsync(client, credential, $"{trees}/HEAD", cancellationToken).ConfigureAwait(false);
         if (root is null)
         {
