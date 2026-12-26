@@ -38,8 +38,8 @@ public static class NuGetScannerServiceCollectionExtensions
             services.AddPublicAddressGuard();
             services.AddFeedClient(NuGetFeed.HttpClientName, HostNamedBy.Tenant, MaxResponseBytes, o => o.RegistrationFetchTimeoutSeconds);
             services.AddFeedClient(NuGetFeed.PublicFetchHttpClientName, HostNamedBy.Feed, MaxResponseBytes, o => o.RegistrationFetchTimeoutSeconds);
-            services.AddFeedClient(NuGetFeed.PackageHttpClientName, HostNamedBy.Tenant, NuGetPublicApiComparer.MaxPackageBytes, o => o.PackageDownloadTimeoutSeconds);
-            services.AddFeedClient(NuGetFeed.PublicPackageHttpClientName, HostNamedBy.Feed, NuGetPublicApiComparer.MaxPackageBytes, o => o.PackageDownloadTimeoutSeconds);
+            services.AddFeedClient(NuGetFeed.PackageHttpClientName, HostNamedBy.Tenant, PackageFileException.MaxPackageBytes, o => o.PackageDownloadTimeoutSeconds);
+            services.AddFeedClient(NuGetFeed.PublicPackageHttpClientName, HostNamedBy.Feed, PackageFileException.MaxPackageBytes, o => o.PackageDownloadTimeoutSeconds);
 
             services.TryAddEnumerable(ServiceDescriptor.Singleton<IEnrichmentSourceDiscoverer, NuGetEnrichmentSourceDiscoverer>());
 

@@ -11,7 +11,7 @@ internal static class NpmHttpClientExtensions
     {
         /// <summary>
         /// Sends the request <paramref name="newRequest"/> builds, again up to <see cref="NpmScannerOptions.MaxRetryAttempts"/> times after a
-        /// retryable status, a failed connection or a timed-out attempt, waiting as <see cref="GetRetryDelay"/> says. The caller's own
+        /// retryable status, a failed connection or, unless told not to, a timed-out attempt, waiting as <see cref="GetRetryDelay"/> says. The caller's own
         /// cancellation is never retried. Returns the last response, which the caller checks; throws <see cref="HttpRequestException"/>
         /// if the last attempt still failed to connect. <see cref="HttpCompletionOption.ResponseHeadersRead"/> streams a large body.
         /// </summary>
@@ -20,7 +20,8 @@ internal static class NpmHttpClientExtensions
             HttpCompletionOption completion,
             NpmScannerOptions options,
             ILogger logger,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            bool retriesTimeouts = true)
         {
             for (var attempt = 0; ; attempt++)
             {
@@ -32,7 +33,7 @@ internal static class NpmHttpClientExtensions
                 {
                     response = await client.SendAsync(request, completion, cancellationToken);
                 }
-                catch (Exception ex) when (canRetry && (ex is HttpRequestException or OperationCanceledException)
+                catch (Exception ex) when (canRetry && (ex is HttpRequestException || (retriesTimeouts && ex is OperationCanceledException))
                                            && ex.IsFailureNotCancellation(cancellationToken))
                 {
                     var wait = GetRetryDelay(response: null, attempt, options.RetryDelayBaseMs, TimeProvider.System);

@@ -21,6 +21,9 @@ internal sealed class NpmScannerOptions
     /// </summary>
     public int RequestTimeoutSeconds { get; set; } = 30;
 
+    /// <summary>The timeout of one package file's download, long enough for the largest one on a slow connection.</summary>
+    public int PackageDownloadTimeoutSeconds { get; set; } = 300;
+
     /// <summary>
     /// Retries for a retryable status, a failed connection or a timed-out attempt. Once they run out, the request throws
     /// <see cref="HttpRequestException"/>, or the timeout's <see cref="TaskCanceledException"/>.

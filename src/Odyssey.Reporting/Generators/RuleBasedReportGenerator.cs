@@ -56,7 +56,7 @@ public sealed class RuleBasedReportGenerator(
             string[] deprecations = [.. classification.Deprecations, .. request.PublicApi.Obsoleted];
 
             var severity = Graded(request, breakingChanges.Length + removedApis.Length, classification.MigrationSteps.Length);
-            string[] apiPart = removedApis.Length == 0 ? [] : [$"API removed from {removedApis.Length} type(s)"];
+            string[] apiPart = removedApis.Length == 0 ? [] : [$"API removed from {Places(removedApis)}"];
             var summary = ChangeReportSummary.Format(request, severity, breakingChanges.Length, newFeatures.Length, apiPart);
 
             var metadata = new ChangeReportMetadata(
@@ -97,6 +97,11 @@ public sealed class RuleBasedReportGenerator(
             throw;
         }
     }
+
+    private static string Places(RemovedApi[] removed) => string.Join(" and ", removed
+        .GroupBy(api => api.IsImportPath)
+        .OrderByDescending(kind => kind.Key)
+        .Select(kind => $"{kind.Count()} {(kind.Key ? "import path(s)" : "type(s)")}"));
 
     private static void SetOutcomeTags(Activity? activity, ChangeReportMetadata metadata, Severity severity)
     {

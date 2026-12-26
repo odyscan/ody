@@ -88,7 +88,7 @@ internal sealed class HandoffEntry
             {
                 Advisories(),
                 BreakingChanges == 0 ? null : $"{Counted.Of(BreakingChanges, "breaking change")} ({NewestBreakingVersions()})",
-                RemovedApis == 0 ? null : $"API removed from {Counted.Of(RemovedApis, "type")}",
+                RemovedFrom(),
                 Counted.IfAny(Deprecations, "deprecation"),
                 Counted.IfAny(CompatibilityNotes, "compatibility note"),
                 Report.CarriesStanding ? $"registry: {Report.Content.Standing?.Word}" : null,
@@ -97,6 +97,13 @@ internal sealed class HandoffEntry
             }.OfType<string>(),
         ];
         return reasons.Length == 0 ? "no known breaking change" : string.Join(", ", reasons).EscapeMarkdownInline();
+    }
+
+    private string? RemovedFrom()
+    {
+        var paths = Report.Content.Report.Metadata.RemovedApis.Count(removed => removed.IsImportPath);
+        string[] places = [.. new[] { Counted.IfAny(paths, "import path"), Counted.IfAny(RemovedApis - paths, "type") }.OfType<string>()];
+        return places.Length == 0 ? null : $"API removed from {string.Join(" and ", places)}";
     }
 
     private string NewestBreakingVersions()

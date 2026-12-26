@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Reflection.Metadata.Ecma335;
+using Odyssey.Abstractions.Reporting;
 using static Odyssey.NuGet.PublicApi.Tests.TestPackage;
 
 namespace Odyssey.NuGet.PublicApi.Tests;
@@ -119,7 +120,7 @@ public sealed partial class NuGetPublicApiComparerTests
         const int nameLength = 2000;
         var before = Of(m => m.Class(
             "Test.Kept",
-            [.. Enumerable.Range(0, (NuGetPublicApiComparer.MaxResultLength / nameLength) + 1).Select(i => $"M{i}".PadRight(nameLength, 'a'))]));
+            [.. Enumerable.Range(0, (PublicApiComparison.MaxLength / nameLength) + 1).Select(i => $"M{i}".PadRight(nameLength, 'a'))]));
 
         await Assert.That((await CompareAsync(before, Of(m => m.Class("Test.Kept")))).NotCompared)
             .IsEqualTo("the list of removed names is too long");

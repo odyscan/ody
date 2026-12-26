@@ -184,6 +184,10 @@ internal sealed class NpmDistInfo
     /// <summary>In bytes.</summary>
     [JsonPropertyName("unpackedSize")]
     public long? UnpackedSize { get; set; }
+
+    /// <summary>The URL of the package file.</summary>
+    [JsonPropertyName("tarball"), JsonConverter(typeof(NpmStringConverter))]
+    public string? Tarball { get; set; }
 }
 
 [JsonConverter(typeof(NpmRepositoryConverter))]

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.Abstractions.Security.NetworkTrust;
+using Odyssey.Npm.PublicApi;
 using Odyssey.Tests.Common;
 
 namespace Odyssey.Npm.Scanner.Tests;
@@ -12,6 +13,8 @@ public sealed class NpmScannerRedirectSafetyTests
     [Test]
     [Arguments(NpmScannerServiceCollectionExtensions.RegistryClientName)]
     [Arguments(NpmScannerServiceCollectionExtensions.SearchClientName)]
+    [Arguments(NpmPackageDownloader.ClientName)]
+    [Arguments(NpmPackageDownloader.PublicClientName)]
     public async Task AddNpmScanner_CredentialedClient_DisablesAutoRedirectOnPrimaryHandler(string clientName)
     {
         using var provider = BuildProvider();
@@ -25,6 +28,8 @@ public sealed class NpmScannerRedirectSafetyTests
     [Test]
     [Arguments(NpmScannerServiceCollectionExtensions.RegistryClientName)]
     [Arguments(NpmScannerServiceCollectionExtensions.SearchClientName)]
+    [Arguments(NpmPackageDownloader.ClientName)]
+    [Arguments(NpmPackageDownloader.PublicClientName)]
     public async Task AddNpmScanner_CredentialedClient_InstallsCredentialRedirectHandler(string clientName)
     {
         using var provider = BuildProvider();
@@ -46,6 +51,10 @@ public sealed class NpmScannerRedirectSafetyTests
     [Arguments(NpmScannerServiceCollectionExtensions.RegistryClientName, Tenancy.MultiTenant, true)]
     [Arguments(NpmScannerServiceCollectionExtensions.RegistryClientName, Tenancy.SingleTenant, false)]
     [Arguments(NpmScannerServiceCollectionExtensions.SearchClientName, Tenancy.MultiTenant, true)]
+    [Arguments(NpmPackageDownloader.ClientName, Tenancy.MultiTenant, true)]
+    [Arguments(NpmPackageDownloader.ClientName, Tenancy.SingleTenant, false)]
+    [Arguments(NpmPackageDownloader.PublicClientName, Tenancy.MultiTenant, true)]
+    [Arguments(NpmPackageDownloader.PublicClientName, Tenancy.SingleTenant, true)]
     [Arguments(NpmScannerServiceCollectionExtensions.SearchClientName, Tenancy.SingleTenant, false)]
     public async Task AddNpmScanner_CredentialedClient_IsScreenedAsUntrustedInput(
         string clientName, Tenancy tenancy, bool expectScreenedAboveTheFloor)
