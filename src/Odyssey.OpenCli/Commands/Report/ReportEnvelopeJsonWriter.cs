@@ -114,11 +114,12 @@ internal static class ReportEnvelopeJsonWriter
         })]),
     };
 
-    /// <summary>Every type that lost public names, where the text shows only the first ones. No members means the whole type.</summary>
+    /// <summary>Every type or import path that lost names, where the text shows only the first. No members means all of it.</summary>
     private static JsonArray RemovedApis(ChangeReportRecord report) =>
         new([.. report.Content.Report.Metadata.RemovedApis.Select(removed => (JsonNode)new JsonObject
         {
             ["type"] = removed.Type,
+            ["isImportPath"] = removed.IsImportPath,
             ["members"] = new JsonArray([.. removed.Members.Select(member => (JsonNode)member)]),
             ["file"] = removed.File,
         })]);

@@ -101,8 +101,16 @@ public sealed class HandoffDocumentTests
     }
 
     [Test]
-    public async Task Build_OnlyRemovedApis_CountsThemAndKeepsTheEntryOverTheLimit()
+    [Arguments(1, 0, "1 type")]
+    [Arguments(2, 1, "1 import path and 2 types")]
+    [Arguments(0, 2, "2 import paths")]
+    public async Task Build_OnlyRemovedApis_CountsThemAndKeepsTheEntryOverTheLimit(int types, int paths, string expected)
     {
+        RemovedApi[] removed =
+        [
+            .. Enumerable.Repeat(new RemovedApi("test/path", [], "path.d.ts") { IsImportPath = true }, paths),
+            .. Enumerable.Repeat(new RemovedApi("NUnit.Framework.List", [], "lib/net8.0/nunit.framework.dll"), types),
+        ];
         var report = Report("nuget", "NUnit", Severity.Critical);
         report = report with
         {
@@ -110,14 +118,14 @@ public sealed class HandoffDocumentTests
             {
                 Report = report.Content.Report with
                 {
-                    Metadata = new ChangeReportMetadata([], [], [], []) { RemovedApis = [new RemovedApi("NUnit.Framework.List", [], "lib/net8.0/nunit.framework.dll")] },
+                    Metadata = new ChangeReportMetadata([], [], [], []) { RemovedApis = removed },
                 },
             },
         };
 
         var document = Build([.. Enumerable.Range(0, 300).Select(i => Report("npm", $"upgrade-{i:D3}")), report]);
 
-        await Assert.That(document.Text).Contains("\n## nuget NUnit 1.0.0 → 2.0.0 · Critical\nAPI removed from 1 type\n");
+        await Assert.That(document.Text).Contains($"\n## nuget NUnit 1.0.0 → 2.0.0 · Critical\nAPI removed from {expected}\n");
     }
 
     [Test]

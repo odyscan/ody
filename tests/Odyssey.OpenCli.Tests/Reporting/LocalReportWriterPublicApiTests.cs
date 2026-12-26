@@ -48,6 +48,33 @@ public sealed class LocalReportWriterPublicApiTests : IDisposable
     }
 
     [Test]
+    public async Task WriteReportsAsync_ImportPathsLoseNames_SaysSoInTheReportAndTheJson()
+    {
+        var entry = await SeedAsync();
+        _fixture.PublicApis.Found = new PublicApiComparison(
+            [
+                new RemovedApi("test/gone", [], "gone.d.ts") { IsImportPath = true },
+                new RemovedApi("test", ["useGone"], "index.d.ts") { IsImportPath = true },
+                new RemovedApi("Options", ["lost"], "index.d.ts"),
+            ],
+            []);
+
+        await WriteAsync(First(entry, "2.0.0"));
+
+        var row = await RowAsync(entry);
+        await Assert.That(row.ToMarkdown()).Contains(
+            """
+            - `test/gone`, the whole import path (gone.d.ts)
+            - `test`: `useGone` (index.d.ts)
+            - `Options`: `lost` (index.d.ts)
+            """);
+        await Assert.That(row.Content.Report.Summary).EndsWith("API removed from 2 import path(s) and 1 type(s)");
+        var json = ReportEnvelopeJsonWriter.Build("report show", "/repo", [row], ReportBody.Digest, includeSummary: false);
+        await Assert.That(json["reports"]![0]!["removedApis"]!.AsArray().Select(removed => (bool)removed!["isImportPath"]!))
+            .IsEquivalentTo([true, true, false]);
+    }
+
+    [Test]
     [Arguments("nuget", "1.1.0")]
     [Arguments("npm", "2.0.0")]
     public async Task WriteReportsAsync_SmallerUpgradeOrOtherEcosystem_DownloadsNothing(string ecosystem, string to)

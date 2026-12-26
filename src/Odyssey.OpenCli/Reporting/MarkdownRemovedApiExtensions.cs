@@ -26,13 +26,13 @@ internal static class MarkdownRemovedApiExtensions
             sb.Append(MarkdownReportFormatter.Heading(level)).AppendLine("Removed from the public API");
             foreach (var type in removed.Take(MaxTypes))
             {
-                sb.Append("- ").Append(type.Type.ToMarkdownCodeSpan()).Append(type.IsWholeType ? ", the whole type" : $": {Members(type)}")
+                sb.Append("- ").Append(type.Type.ToMarkdownCodeSpan()).Append(type.IsWholeType ? $", the whole {(type.IsImportPath ? "import path" : "type")}" : $": {Members(type)}")
                   .Append(" (").Append(type.File.EscapeMarkdownInline()).AppendLine(")");
             }
 
             if (removed.Count > MaxTypes)
             {
-                sb.Append("- and ").Append(Counted.Of(removed.Count - MaxTypes, "more type")).AppendLine(", all in --json");
+                sb.Append("- and ").Append(Counted.Of(removed.Count - MaxTypes, removed.Any(type => type.IsImportPath) ? "more item" : "more type")).AppendLine(", all in --json");
             }
         }
     }

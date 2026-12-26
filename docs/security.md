@@ -12,8 +12,9 @@ To report a vulnerability, see [SECURITY.md](https://github.com/odyscan/ody/blob
 - **Reads files** in the repository you point it at: manifests, lockfiles, and ecosystem
   configuration (`.npmrc`, `nuget.config`).
 - **Makes outbound HTTPS requests** to package registries, to release-note and changelog sources,
-  and to the OSV advisory database. For a major upgrade of a NuGet package it downloads both versions, at most
-  100 MB each, and reads their assemblies as data. It never loads or runs them, and never writes them to disk.
+  and to the OSV advisory database. For a major upgrade it downloads both versions of the package, at most
+  100 MB each, and reads the assemblies (NuGet) or type definitions (npm) as data. It never loads or runs them, and
+  never writes them to disk.
 - **Writes** to `.ody/` inside that repository, to `.agents/skills/` when you run `ody skills install`,
   to `~/.ody/trusted-hosts` when you run `ody trust`, and run logs to `~/.ody/logs/` outside a repository.
 

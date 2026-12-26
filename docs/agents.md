@@ -90,10 +90,13 @@ each major the upgrade crosses (`major` is null for a guide that names none), an
 deprecations and compatibility notes with the `version` that brought each. The `more…` counts say what was
 left out; `report show --full --json` gives the whole report as `markdown`.
 
-`removedApis` lists every public type of a NuGet package that lost names in a major upgrade: its `type`, the `members`
-that are gone (empty when the whole type is) and the `file` that had it. Search the code for these names first.
-`publicApiNotCompared` says why there is no list. It is empty when the two versions were compared, and for npm packages
-and smaller upgrades, which are never compared. In `handoff --json`, `removedApis` is only the number of types.
+`removedApis` lists every public type that lost names in a major upgrade: its `type`, the `members` that are gone (empty
+when the whole type is) and the `file` that had it. For an npm package, `isImportPath` is true when `type` is an import
+path, such as `next/headers`, and `members` are its exports; a name lost from several
+paths is listed under the shortest one. Search the code for these names first.
+`publicApiNotCompared` says why there is no list. It is empty when the two versions were compared, for smaller upgrades,
+which never are, and for npm packages without type definitions. In `handoff --json`, `removedApis` is only the number of
+entries.
 
 `compareUrl` is the GitHub page that compares the two versions, for when the notes don't say enough. It is empty when
 no link was found; a later scan may add it.

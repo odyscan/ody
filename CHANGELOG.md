@@ -28,6 +28,15 @@ below, so add each change under Unreleased as it lands.
   - A removal makes the report Critical. The report shows the first 20 types; `report show --json` has all of them in
     `removedApis`, and `publicApiNotCompared` says why a package was not compared, such as a file over 100 MB.
   - Open reports from an earlier ody get this at the next scan.
+- A major upgrade of an npm package gets the same list, read from the `.d.ts` files it ships: import paths that are gone,
+  exports an import path no longer has, and members lost from classes, interfaces, enums, namespaces and plain object
+  types. `NextConfig` losing `eslint` in `next` 16 is one. New `@deprecated` marks go under Deprecations.
+  - Without an `exports` map, only the main file and those in the package's top folder count as public.
+  - What ody can't follow is left out, never listed as removed: exports passed on from another package, and members of a
+    type that is built from other types or extends one from outside the package. A package without type definitions,
+    such as `express`, is not compared.
+  - A name lost from several import paths is listed once, under the shortest.
+  - Names marked `@internal` or starting with `_` or `ɵ` are left out.
 - The deprecation note of a NuGet package names the package its registry suggests instead.
 
 ### Changed
