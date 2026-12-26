@@ -121,23 +121,48 @@ public sealed class MigrationGuideFinderTests
     [Test]
     [Arguments(RootTree)]
     [Arguments(DocsTree)]
-    public async Task FindAsync_ListingRefused_GuessesTheRootNames(string refused)
+    [Arguments(PackagesTree)]
+    public async Task FindAsync_ListingRefused_IsNull(string refused)
     {
-        var (mock, _) = Repository([refused], "docs/upgrading/version-16.mdx", "UPGRADING.md");
+        var (mock, _) = Repository([refused], "docs/a/migrating-to-v5.md", "packages/a", "packages/b", "UPGRADING.md");
 
         var listing = await FindAsync(mock);
 
-        await Assert.That(listing!.Guides).IsEquivalentTo([new MigrationGuide(null, "https://github.com/owner/repo/blob/HEAD/UPGRADING.md")]);
+        await Assert.That(listing).IsNull().Because("a guide for the major may be in the part that was refused");
     }
 
     [Test]
-    public async Task FindAsync_PackagesListingRefused_IsNull()
+    [Arguments(HttpStatusCode.Unauthorized)]
+    [Arguments(HttpStatusCode.Forbidden)]
+    public async Task FindAsync_TokenRejected_ListsWithoutIt(HttpStatusCode rejection)
     {
-        var (mock, _) = Repository([PackagesTree], "docs/a/migrating-to-v5.md", "packages/a", "packages/b", "UPGRADING.md");
+        using var mock = new MockHttpMessageHandler();
+        mock.Fallback.Respond(request => request.Headers.Authorization is null
+            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(TreeOf([("UPGRADING-16.md", "blob")])) }
+            : new HttpResponseMessage(rejection));
 
         var listing = await FindAsync(mock);
 
-        await Assert.That(listing).IsNull().Because("the guide was found, so the next scan must look again");
+        await Assert.That(listing!.Guides).IsEquivalentTo([new MigrationGuide(16, "https://github.com/owner/repo/blob/HEAD/UPGRADING-16.md")]);
+    }
+
+    [Test]
+    public async Task FindAsync_RateLimited_IsNullAndSendsNothingWithoutTheToken()
+    {
+        var sent = 0;
+        using var mock = new MockHttpMessageHandler();
+        mock.Fallback.Respond(_ =>
+        {
+            sent++;
+            var response = new HttpResponseMessage(HttpStatusCode.Forbidden);
+            response.Headers.Add("X-RateLimit-Remaining", "0");
+            return response;
+        });
+
+        var listing = await FindAsync(mock);
+
+        await Assert.That(listing).IsNull();
+        await Assert.That(sent).IsEqualTo(1);
     }
 
     [Test]
