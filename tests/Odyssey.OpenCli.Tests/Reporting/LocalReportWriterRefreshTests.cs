@@ -125,7 +125,7 @@ public sealed class LocalReportWriterRefreshTests : IDisposable
         await WriteAsync(First(entry, Version("2.0.0", Release(Added))) with { CheckAdvisories = false });
         var guide = new MigrationGuide(2, "https://github.com/test/repo/blob/main/docs/v2.md");
         await new MigrationGuideStore(_fixture.Connection).SaveAsync(
-            GitHubRepo.Parse("https://github.com/test/repo")!, new MigrationGuideListing([guide], []), DateTime.UtcNow, CancellationToken.None);
+            GitHubRepo.Parse("https://github.com/test/repo")!, new KeptMigrationGuides(DateTime.UtcNow, new MigrationGuideListing([guide], [])), CancellationToken.None);
 
         var result = await WriteAsync(Rescan(entry, Version("2.0.0", Release(Added))));
 

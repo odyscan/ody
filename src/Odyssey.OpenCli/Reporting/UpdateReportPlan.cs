@@ -5,6 +5,7 @@ using Odyssey.Abstractions.Reporting;
 using Odyssey.Abstractions.Scanner;
 using Odyssey.OpenCli.Store;
 using Odyssey.Orchestration.Scanning;
+using Odyssey.Orchestration.Scanning.MigrationGuides;
 using Odyssey.Orchestration.Scanning.Models;
 using Odyssey.Reporting.Models;
 

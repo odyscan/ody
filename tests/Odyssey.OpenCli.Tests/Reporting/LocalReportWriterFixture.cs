@@ -2,9 +2,9 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.Abstractions.Advisories;
-using Odyssey.Abstractions.Security.NetworkTrust;
 using Odyssey.OpenCli.Reporting;
 using Odyssey.OpenCli.Store;
+using Odyssey.Orchestration.Scanning.GitHubTokens;
 using Odyssey.Orchestration.Scanning.MigrationGuides;
 using Odyssey.Orchestration.Scanning.Models;
 using Odyssey.Tests.Common;
@@ -111,8 +111,10 @@ internal sealed class LocalReportWriterFixture : IDisposable
     {
         var github = new SingleClientHttpClientFactory(
             new HttpClient(new ThrowingHandler(new InvalidOperationException("a report test sent a guide lookup"))));
-        var finder = new MigrationGuideFinder(github, NullLogger<MigrationGuideFinder>.Instance, Tenancy.SingleTenant, gitHubToken: null);
-        return new MigrationGuideLookup(LocalStore, new MigrationGuideStore(Connection), finder, TimeProvider.System);
+        var finder = new MigrationGuideFinder(github, NullLogger<MigrationGuideFinder>.Instance);
+        return new MigrationGuideLookup(
+            LocalStore, new MigrationGuideStore(Connection), finder, new AmbientGitHubTokenReader(NullLogger.Instance, _ => null, _ => Task.FromResult<string?>(null)),
+            TimeProvider.System);
     }
 
     /// <summary>Stores <paramref name="version"/> with an npm bag stating whether the registry deprecated it.</summary>

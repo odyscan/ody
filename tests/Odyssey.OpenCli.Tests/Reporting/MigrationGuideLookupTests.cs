@@ -1,7 +1,6 @@
 using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.Abstractions.Scanner;
-using Odyssey.Abstractions.Security.NetworkTrust;
 using Odyssey.OpenCli.Reporting;
 using Odyssey.OpenCli.Store;
 using Odyssey.Orchestration.Scanning.GitHubTokens;
@@ -59,9 +58,8 @@ public sealed class MigrationGuideLookupTests : IDisposable
         var token = new AmbientGitHubTokenReader(
             NullLogger.Instance, name => name == "GITHUB_TOKEN" ? "tok" : null, _ => Task.FromResult<string?>(null));
         var finder = new MigrationGuideFinder(
-            new SingleClientHttpClientFactory(new HttpClient(_github)), NullLogger<MigrationGuideFinder>.Instance,
-            Tenancy.SingleTenant, token);
-        return new MigrationGuideLookup(_fixture.LocalStore, new MigrationGuideStore(_fixture.Connection), finder, _clock);
+            new SingleClientHttpClientFactory(new HttpClient(_github)), NullLogger<MigrationGuideFinder>.Instance);
+        return new MigrationGuideLookup(_fixture.LocalStore, new MigrationGuideStore(_fixture.Connection), finder, token, _clock);
     }
 
     private Task<InventoryEntry> PackageAsync(string? releasesUrl = "https://api.github.com/repos/owner/repo/releases") =>

@@ -74,7 +74,7 @@ public sealed class LocalReportWriterTests : IDisposable
         if (guide is not null)
         {
             await new MigrationGuideStore(_fixture.Connection).SaveAsync(
-                new GitHubRepo("AutoMapper", "AutoMapper"), new MigrationGuideListing([guide], []), DateTime.UtcNow, CancellationToken.None);
+                new GitHubRepo("AutoMapper", "AutoMapper"), new KeptMigrationGuides(DateTime.UtcNow, new MigrationGuideListing([guide], [])), CancellationToken.None);
         }
 
         var delta = new VersionDelta(

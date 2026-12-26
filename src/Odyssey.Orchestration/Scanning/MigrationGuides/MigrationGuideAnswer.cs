@@ -1,12 +1,12 @@
 using Odyssey.Abstractions.Scanner;
 
-namespace Odyssey.OpenCli.Reporting;
+namespace Odyssey.Orchestration.Scanning.MigrationGuides;
 
 /// <summary>
 /// The guides found for an update, lowest major first. <paramref name="CouldNotLook"/> is true when the package's
 /// repository gave no listing recent enough, as offline or when rate-limited, so a missing guide may still exist.
 /// </summary>
-internal sealed record MigrationGuideAnswer(IReadOnlyList<MigrationGuide> Guides, bool CouldNotLook)
+public sealed record MigrationGuideAnswer(IReadOnlyList<MigrationGuide> Guides, bool CouldNotLook)
 {
     public static readonly MigrationGuideAnswer None = new([], CouldNotLook: false);
 
