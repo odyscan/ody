@@ -30,7 +30,7 @@ internal sealed class CurrentVersionReportWriter(
         var facts = read.FactsOn(version, context.ConcludedStanding(version), deprecation);
         var verdict = FreezeSuppressionPolicy.GradeCurrentVersion(facts);
 
-        var (inputs, freezeRegraded) = await RegradeUpdateRowsAsync(read, version, ct).ConfigureAwait(false);
+        var (inputs, freezeRegraded) = await RegradeUpdateRowsAsync(read, version, verdict, ct).ConfigureAwait(false);
         activity?.SetTag("report.freeze_regraded", freezeRegraded);
 
         return verdict.WritesRow
@@ -41,10 +41,10 @@ internal sealed class CurrentVersionReportWriter(
     /// <summary>Re-grades the freeze on each update row from <paramref name="gradedVersion"/>, the version the workspace runs.</summary>
     /// <returns>The inputs with the re-graded rows in place, and how many moved (not counted as written).</returns>
     private async Task<(ReportInputs Inputs, int Regraded)> RegradeUpdateRowsAsync(
-        ReportInputs inputs, string gradedVersion, CancellationToken ct)
+        ReportInputs inputs, string gradedVersion, CurrentVersionVerdict verdict, CancellationToken ct)
     {
         var regraded = CurrentVersionRowChanges.Regraded(
-            inputs.Existing, gradedVersion, inputs.Frozen, inputs.AdvisoryUnavailable);
+            inputs.Existing, gradedVersion, inputs.Frozen, verdict.SurfaceAdvisories, inputs.AdvisoryUnavailable);
         if (regraded.Count == 0)
         {
             return (inputs, 0);

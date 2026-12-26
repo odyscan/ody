@@ -12,12 +12,17 @@ internal static class CurrentVersionRowChanges
     /// <param name="existing">The open rows.</param>
     /// <param name="gradedVersion">The version the workspace runs.</param>
     /// <param name="frozenState">The integration's freeze now.</param>
+    /// <param name="noticeHasAdvisory">Whether this run's current-version notice states an advisory.</param>
     /// <param name="advisoryUnavailable">Whether this run's advisory check could not run, for the freeze note.</param>
     public static List<ChangeReportRecord> Regraded(
-        IReadOnlyList<ChangeReportRecord> existing, string gradedVersion, FrozenState frozenState, bool advisoryUnavailable) =>
+        IReadOnlyList<ChangeReportRecord> existing,
+        string gradedVersion,
+        FrozenState frozenState,
+        bool noticeHasAdvisory,
+        bool advisoryUnavailable) =>
         [.. existing
             .Where(r => r.IsUpdateFrom(gradedVersion))
-            .Select(r => r.RegradedFor(frozenState, advisoryUnavailable))
+            .Select(r => r.RegradedFor(frozenState, noticeHasAdvisory, advisoryUnavailable))
             .OfType<ChangeReportRecord>()];
 
     /// <summary>
@@ -67,11 +72,15 @@ internal static class CurrentVersionRowChanges
             .Where(r => r.IsCurrentVersionReport)
             .Where(r => r.IsFindingClearedBy(context.ConcludedStanding(r.FromVersion), gradedVersion, verdict))];
 
-    /// <summary>The rows <paramref name="notice"/> retires.</summary>
-    /// <param name="existing">The open rows.</param>
+    /// <summary>
+    /// The older notices, and under an advisory the updates <see cref="Regraded"/> left suppressed, on other versions.
+    /// </summary>
+    /// <param name="existing">The open rows, re-graded.</param>
     /// <param name="notice">The current-version row this run writes.</param>
     /// <param name="verdict">The verdict the notice was written from.</param>
     public static List<ChangeReportRecord> SupersededByNotice(
         IReadOnlyList<ChangeReportRecord> existing, ChangeReportRecord notice, CurrentVersionVerdict verdict) =>
-        [.. existing.Where(r => !r.HasSameKey(notice) && r.IsSupersededByNotice(verdict))];
+        [.. existing
+            .Where(r => !r.HasSameKey(notice))
+            .Where(r => r.IsCurrentVersionReport || (verdict.SurfaceAdvisories && r.IsSuppressed))];
 }

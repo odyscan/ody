@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions.Advisories;
-using Odyssey.Abstractions.Discovery;
 using Odyssey.Abstractions.Versioning;
 using Odyssey.OpenCli.Store;
 using Odyssey.Orchestration.Scanning;
@@ -17,7 +16,6 @@ namespace Odyssey.OpenCli.Reporting;
 /// reaches an open update's versions again changes it only as <see cref="ReportRefresh"/> allows.
 /// </summary>
 internal sealed class LocalReportWriter(
-    ILocalStore localStore,
     ChangeReportStore reports,
     UpdateReportWriter updates,
     ReportInputsReader reader,
@@ -86,7 +84,7 @@ internal sealed class LocalReportWriter(
 
         if (open is null)
         {
-            return targetOffered && !await IsWhollyFrozenAsync(context, ct).ConfigureAwait(false) ? deltas : [];
+            return targetOffered ? deltas : [];
         }
 
         var openTargetWithdrawn = RegistryStandingGrade.IsFinding(context.ConcludedStanding(open.ToVersion));
@@ -104,15 +102,6 @@ internal sealed class LocalReportWriter(
 
         return deltas;
     }
-
-    /// <summary>
-    /// Whether every occurrence is frozen. Only then can an override notice retire the update, and writing the
-    /// update back on a rescan would make the two replace each other on every scan.
-    /// </summary>
-    private async Task<bool> IsWhollyFrozenAsync(ReportWriteContext context, CancellationToken ct) =>
-        (await localStore.ListOccurrencesAsync(context.IntegrationId, ct).ConfigureAwait(false))
-            .Select(o => o.IsFrozen)
-            .ToFrozenState() == FrozenState.Frozen;
 
     /// <summary>
     /// The versions an update report covers, oldest first: up to the newest stable one the registry still offers.

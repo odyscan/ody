@@ -115,18 +115,31 @@ public sealed class LocalReportWriterRegradeTests : IDisposable
     }
 
     [Test]
-    public async Task WriteReportsAsync_AdvisoryFoundOverASuppressedUpdate_TheOverrideReplacesIt()
+    public async Task WriteReportsAsync_AdvisoryFoundOverASuppressedUpdate_RevealsItBesideTheNotice()
     {
         await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
         var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/App.csproj", isFrozen: true);
         await _fixture.SeedRowAsync(entry, "8.4.0", "8.5.0", suppressed: true);
-        var advisory = new SecurityAdvisory("GHSA-new", "HIGH", null, "fresh", "", "");
-        var writer = _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Found([advisory])));
 
-        await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+        await RescanAsync(entry.Id, AdvisoryLookup.Found([Advisory]));
 
-        var row = (await _fixture.RowsAsync(entry.Id)).Single();
-        await Assert.That((row.ToVersion, row.IsSuppressed, row.CarriesAdvisory)).IsEqualTo(("8.4.0", false, true));
+        await Assert.That(await PlacedRowsAsync(entry.Id)).IsEquivalentTo([("8.4.0", false), ("8.5.0", false)]);
+    }
+
+    /// <summary>An unavailable lookup is no evidence the advisory is gone; a clean one is.</summary>
+    [Test]
+    public async Task WriteReportsAsync_AdvisoryWithdrawnOverARevealedUpdate_SuppressesItAgain()
+    {
+        await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
+        var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/App.csproj", isFrozen: true);
+        await _fixture.SeedRowAsync(entry, "8.4.0", "8.5.0", suppressed: true);
+        await RescanAsync(entry.Id, AdvisoryLookup.Found([Advisory]));
+
+        await RescanAsync(entry.Id, AdvisoryLookup.Unavailable);
+        await Assert.That(await PlacedRowsAsync(entry.Id)).IsEquivalentTo([("8.4.0", false), ("8.5.0", false)]);
+
+        await RescanAsync(entry.Id, AdvisoryLookup.Clean);
+        await Assert.That(await PlacedRowsAsync(entry.Id)).IsEquivalentTo([("8.5.0", true)]);
     }
 
     [Test]
@@ -183,4 +196,13 @@ public sealed class LocalReportWriterRegradeTests : IDisposable
 
         await Assert.That((await _fixture.RowsAsync(entry.Id)).Single().FreezeNote).IsEqualTo(notChecked);
     }
+
+    private static SecurityAdvisory Advisory => new("GHSA-new", "HIGH", null, "fresh", "", "");
+
+    private async Task RescanAsync(Guid integrationId, AdvisoryLookup lookup) =>
+        await _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(lookup))
+            .WriteReportsAsync(ReportWriteContext.WithoutTransitions(integrationId, "8.4.0"), CancellationToken.None);
+
+    private async Task<List<(string ToVersion, bool IsSuppressed)>> PlacedRowsAsync(Guid integrationId) =>
+        [.. (await _fixture.RowsAsync(integrationId)).Select(r => (r.ToVersion, r.IsSuppressed))];
 }

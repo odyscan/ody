@@ -70,6 +70,10 @@ below, so add each change under Unreleased as it lands.
 - When GitHub refuses to list a repository, such as at a rate limit, a report keeps the migration guide it had, and a
   major upgrade without one stays High. Before, the guide could disappear and the upgrade drop to Medium for a day.
   When GitHub rejects the token itself, such as an expired one, ody asks again without it.
+- A package pinned to an exact version with a security advisory keeps its upgrade report. Before, the second `ody scan`
+  removed it and left only the notice about the version in use. An advisory that is published later now also brings a
+  hidden upgrade report into the list. A lost report comes back at the next scan that confirms the registry still offers
+  the version.
 
 ## [0.3.0] - 2026-12-24
 
