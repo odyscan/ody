@@ -88,7 +88,7 @@ First, `scan` looks up the release-note and changelog sources of each integratio
 at once, and prints `ody scan: finding changelog sources [23/144]` as each lookup ends. A first scan of a large project
 spends most of its time here. A lookup that fails is retried on the next scan. One that finds nothing is tried
 again a week later, or sooner once `discover` sees a new version. For some packages ody has its own
-[list of repositories](../CONTRIBUTING.md#add-a-known-repository), and a scan looks again when a new ody lists
+[list of repositories](https://github.com/odyscan/ody/blob/main/CONTRIBUTING.md#add-a-known-repository), and a scan looks again when a new ody lists
 another one. When a host answers 429, `scan` sends it no more lookups in that run and names it; the packages it
 held back are looked up on the next scan.
 
