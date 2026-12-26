@@ -44,12 +44,13 @@ Not in a release yet:
   (odyscan/ody#57).
 - **Your coding agent picks up where ody stops**: reports list what ody could not find, with the links it came
   across (odyscan/ody#58).
+- **A list of repositories** for packages that name none or the wrong one, open to pull requests (odyscan/ody#55).
 
 ## Being built: more and better release notes
 
 The epic is odyscan/ody#60. What is left:
 
-- **A curated list** of changelogs and guides that no lookup finds, open to pull requests (odyscan/ody#55).
+- **Changelog web pages** in the list of known sources, for packages with no notes on GitHub (odyscan/ody#55).
 
 `ody` stays deterministic: it calls no AI model, and works fully without one.
 

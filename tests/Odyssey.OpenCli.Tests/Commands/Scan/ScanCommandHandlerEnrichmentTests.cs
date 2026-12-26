@@ -402,6 +402,41 @@ public sealed class ScanCommandHandlerEnrichmentTests : IDisposable
     }
 
     [Test]
+    [Arguments("someone/else", "jquery/jquery")]
+    [Arguments(null, "jquery/jquery")]
+    public async Task Run_ListedPackageWithOtherSavedSources_ReadsTheListedRepository(string? saved, string read)
+    {
+        await _localStore.InitializeAsync(CancellationToken.None);
+        var entry = await SeedAsync("nuget", "jQuery", "3.4.1");
+        _scanner.WithVersions(entry.Id, NewDelta("3.7.1", new DateTime(2023, 8, 28, 0, 0, 0, DateTimeKind.Utc)));
+        await _localStore.SaveEnrichmentSourcesAsync(
+            entry.Id, saved is null ? [] : [Releases(saved)], DateTime.UtcNow.AddDays(-1), CancellationToken.None);
+        _enrichmentProber.Result = [Releases(read)];
+
+        await InvokeAsync(OutputFormat.Text);
+
+        await Assert.That(_scanner.Calls.Single().Sources.Where(s => s.Type == ScanSourceType.GitHubReleases).Select(s => s.Url))
+            .IsEquivalentTo([Releases(read).Url]);
+    }
+
+    [Test]
+    public async Task Run_ListedPackageReadFromItsRepository_IsNotLookedUpAgain()
+    {
+        await _localStore.InitializeAsync(CancellationToken.None);
+        var entry = await SeedAsync("nuget", "jQuery", "3.4.1");
+        var stamp = new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc);
+        await _localStore.SaveEnrichmentSourcesAsync(entry.Id, [Releases("jquery/jquery")], stamp, CancellationToken.None);
+
+        await InvokeAsync(OutputFormat.Text);
+
+        await Assert.That((await _localStore.FindIntegrationByIdAsync(entry.Id, CancellationToken.None))!.EnrichmentSourcesDiscoveredAt)
+            .IsEqualTo(stamp);
+    }
+
+    private static ScannerSource Releases(string repository) =>
+        new(ScanSourceType.GitHubReleases, $"https://api.github.com/repos/{repository}/releases", "GitHub Releases", "", false);
+
+    [Test]
     public async Task Run_IntegrationWithNoFeedUrl_IsNotLookedUp()
     {
         await _localStore.InitializeAsync(CancellationToken.None);

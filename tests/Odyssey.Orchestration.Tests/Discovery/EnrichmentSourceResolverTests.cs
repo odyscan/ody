@@ -83,6 +83,23 @@ public sealed class EnrichmentSourceResolverTests
     }
 
     [Test]
+    public async Task ResolveAsync_ListedPackage_ProbesOnlyTheListedRepository()
+    {
+        var discoverer = new FakeDiscoverer { Hint = HintFor("https://github.com/someone/else") };
+        var prober = new FakeProber
+        {
+            Result = [new ScannerSource(ScanSourceType.GitHubReleases, "https://api.github.com/repos/jquery/jquery/releases", "GitHub Releases", "", false)],
+        };
+        var resolver = Create(new FakeKnownProvider(), prober, discoverer);
+
+        var result = await resolver.ResolveAsync(Ecosystem, "jQuery", RegistryUrl, AuthCredential.None, CancellationToken.None);
+
+        await Assert.That(prober.LastHint!.Candidates).IsEquivalentTo([new UrlCandidate("https://github.com/jquery/jquery", UrlKind.Repository)]);
+        await Assert.That(discoverer.Calls).IsEqualTo(0);
+        await Assert.That(result).Count().IsEqualTo(1);
+    }
+
+    [Test]
     public async Task ResolveAsync_KnownProviderEmpty_FallsThroughToDiscoveryAndProbe()
     {
         var discoverer = new FakeDiscoverer { Hint = HintFor("https://github.com/owner/repo") };

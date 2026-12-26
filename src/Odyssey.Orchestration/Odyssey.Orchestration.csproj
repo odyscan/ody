@@ -8,6 +8,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Discovery\KnownSources\known-sources.json" LogicalName="known-sources.json" />
     <EmbeddedResource Include="Scanning\MigrationGuides\known-migration-guides.json" LogicalName="known-migration-guides.json" />
   </ItemGroup>
 

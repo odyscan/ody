@@ -43,6 +43,10 @@ below, so add each change under Unreleased as it lands.
   page and the homepage. `report show --json` has it all in `unresolved`; `handoff --json` has the same with only the
   number of versions, and an entry in `handoff` says how many versions have no notes. The `ody-apply` skill tells agents
   to open these links first; run `ody skills install --force` to update it.
+- Release notes for packages that name no repository, or the wrong one, from a list in this repository that anyone can add
+  to: `jQuery`, `jQuery.Validation`, `knockoutjs`, `Modernizr` and `Microsoft.jQuery.Unobtrusive.Validation` on NuGet,
+  `handsontable` and the older versions of `pdfjs-dist` on npm. Workspaces scanned before get them at
+  the next scans, 20 versions per package at a time.
 - The deprecation note of a NuGet package names the package its registry suggests instead.
 
 ### Changed
