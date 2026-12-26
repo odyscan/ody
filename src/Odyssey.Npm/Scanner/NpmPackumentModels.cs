@@ -106,6 +106,9 @@ internal sealed class NpmVersionDocument
     [JsonPropertyName("deprecated")]
     public string? Deprecated { get; set; }
 
+    [JsonPropertyName("homepage"), JsonConverter(typeof(NpmStringConverter))]
+    public string? Homepage { get; set; }
+
     /// <summary>The commit the version was published from, when npm ran in a git checkout.</summary>
     [JsonPropertyName("gitHead"), JsonConverter(typeof(NpmStringConverter))]
     public string? GitHead { get; set; }

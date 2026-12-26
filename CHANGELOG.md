@@ -37,6 +37,12 @@ below, so add each change under Unreleased as it lands.
     such as `express`, is not compared.
   - A name lost from several import paths is listed once, under the shortest.
   - Names marked `@internal` or starting with `_` or `ɵ` are left out.
+- Reports list what ody could not find, with the links it came across, so a coding agent can pick up from there.
+  `report show` has a "Not found" section with the number of versions without release notes, the major versions without a
+  migration guide, and up to five links: the page a NuGet package names for its release notes, the changelog, the releases
+  page and the homepage. `report show --json` has it all in `unresolved`; `handoff --json` has the same with only the
+  number of versions, and an entry in `handoff` says how many versions have no notes. The `ody-apply` skill tells agents
+  to open these links first; run `ody skills install --force` to update it.
 - The deprecation note of a NuGet package names the package its registry suggests instead.
 
 ### Changed

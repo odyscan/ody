@@ -45,6 +45,18 @@ public sealed class NpmVersionDetectorIncrementalTests
     }
 
     [Test]
+    public async Task DetectVersionsAsync_Incremental_PassesOnTheHomepage()
+    {
+        var handler = new FakeNpmHttpHandler()
+            .AddResponse("lodash", MakeAbbreviatedPackumentJson(latest: "2.0.0", versions: ["2.0.0"]), acceptContains: "vnd.npm.install-v1+json")
+            .AddResponse("lodash/2.0.0", """{"name":"lodash","version":"2.0.0","homepage":"https://lodash.test/"}""");
+
+        var result = (await CreateDetector(handler).DetectVersionsAsync(MakeSource(), MakeContext("1.0.0"), CancellationToken.None)).Versions;
+
+        await Assert.That(result.Single().Homepage).IsEqualTo("https://lodash.test/");
+    }
+
+    [Test]
     public async Task DetectVersionsAsync_Incremental_FetchesPerVersionMetadataForEachNewVersion()
     {
         var abbrJson = MakeAbbreviatedPackumentJson(

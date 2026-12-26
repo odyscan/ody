@@ -51,6 +51,12 @@ public sealed class MigrationGuideSearch
 
     public static bool CrossesAMajor(string from, string to) => CrossedMajors(from, to).Count > 0;
 
+    /// <summary>
+    /// The majors crossed that none of <paramref name="guides"/> is about. One that names no major may be about any.
+    /// </summary>
+    public static IReadOnlyList<int> MajorsWithoutGuide(string from, string to, IReadOnlyList<MigrationGuide> guides) =>
+        guides.Any(g => g.Major is null) ? [] : Missing(CrossedMajors(from, to), guides);
+
     /// <summary>The search for <paramref name="package"/>'s update through <paramref name="versions"/>, oldest first.</summary>
     public static MigrationGuideSearch For(
         string package, GitHubRepo? repository, string fromVersion, IReadOnlyList<VersionDelta> versions)

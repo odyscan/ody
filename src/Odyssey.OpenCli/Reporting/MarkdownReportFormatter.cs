@@ -61,6 +61,7 @@ internal static class MarkdownReportFormatter
         AppendBulletSection(sb, sectionLevel, "Compatibility notes", report.Metadata.CompatibilityNotes);
         AppendBulletSection(sb, sectionLevel, "New features", report.Metadata.NewFeatures);
         AppendBulletSection(sb, sectionLevel, "Migration steps", report.Metadata.MigrationSteps);
+        sb.AppendUnresolved(sectionLevel, row);
 
         return sb.ToString();
     }
@@ -254,7 +255,7 @@ internal static class MarkdownReportFormatter
 
     private static void AppendNoNotesReason(StringBuilder sb, ChangeReportContent.IntermediateVersion version)
     {
-        if (version.NoNotesReason.Length > 0 && version.ChangelogExcerpts.All(string.IsNullOrWhiteSpace))
+        if (version.NoNotesReason.Length > 0 && !version.HasNotes)
         {
             sb.Append("No release notes. ").Append(version.NoNotesReason.EscapeMarkdownInline()).AppendLine(".");
         }

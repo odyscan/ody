@@ -56,6 +56,18 @@ public sealed class NuGetVersionDetectorMetadataShapeTests
     }
 
     [Test]
+    public async Task DetectVersionsAsync_Homepage_IsPassedOnOutsideTheBag()
+    {
+        const string homepage = "https://example.test/docs";
+        var detector = CreateDetector(new FakeServiceIndex(new FakeRegistrationClient([MakeVersion("1.0.0") with { Homepage = homepage }])));
+
+        var version = (await detector.DetectVersionsAsync(MakeSource(), MakeContext(), CancellationToken.None)).Versions.Single();
+
+        await Assert.That(version.Homepage).IsEqualTo(homepage);
+        await Assert.That(version.Metadata!).DoesNotContain(homepage).Because("a new key would restate every stored version");
+    }
+
+    [Test]
     public async Task DetectVersionsAsync_AnOverlongDeprecationMessage_IsClamped()
     {
         var meta = MakeVersion("1.0.0") with

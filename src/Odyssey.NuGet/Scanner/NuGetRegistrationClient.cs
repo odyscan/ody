@@ -171,7 +171,10 @@ internal sealed class NuGetRegistrationClient(NuGetFeed feed, string registratio
             AlternatePackageId: entry.Deprecation?.AlternatePackage?.Id ?? string.Empty,
             LicenseExpression: string.IsNullOrWhiteSpace(entry.LicenseExpression) ? null : entry.LicenseExpression,
             TargetFrameworks: tfms,
-            DependencyGroups: deps);
+            DependencyGroups: deps)
+        {
+            Homepage = entry.ProjectUrl ?? string.Empty,
+        };
     }
 
     /// <summary>A range as NuGet normalizes it: <c>13.0.1</c> reads <c>[13.0.1, )</c>; absent is any version.</summary>

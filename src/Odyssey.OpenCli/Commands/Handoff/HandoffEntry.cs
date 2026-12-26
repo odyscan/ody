@@ -26,10 +26,14 @@ internal sealed class HandoffEntry
         ArgumentNullException.ThrowIfNull(report);
         Report = report;
         _digest = report.Digest();
+        Unresolved = UnresolvedUpgrade.Of(report);
         _command = command;
     }
 
     public ChangeReportRecord Report { get; }
+
+    /// <summary>What ody could not find for the upgrade, or null when nothing is missing.</summary>
+    public UnresolvedUpgrade? Unresolved { get; }
 
     /// <summary>The command that shows the digest, or null when the package's name or the workspace's path is not safe to type.</summary>
     public string? ShowCommand => Report.TypedPackage is { } package ? _command($"report show {package}") : null;
@@ -96,8 +100,19 @@ internal sealed class HandoffEntry
                 Report.IsTransitive ? "transitive" : null,
             }.OfType<string>(),
         ];
-        return reasons.Length == 0 ? "no known breaking change" : string.Join(", ", reasons).EscapeMarkdownInline();
+        var versions = Report.Content.IntermediateVersions.Count;
+        var withoutNotes = Unresolved?.VersionsWithoutNotes.Count ?? 0;
+        var nothingWasRead = withoutNotes > 0 && withoutNotes == versions;
+        string[] known = reasons.Length == 0 && !nothingWasRead ? ["no known breaking change"] : reasons;
+        return string.Join(", ", [.. known, .. WithoutNotes(withoutNotes, versions)]).EscapeMarkdownInline();
     }
+
+    private static string[] WithoutNotes(int count, int versions) => (count, versions) switch
+    {
+        (0, _) => [],
+        (_, 1) => ["no release notes"],
+        _ => [$"no notes for {count} of {versions} versions"],
+    };
 
     private string? RemovedFrom()
     {

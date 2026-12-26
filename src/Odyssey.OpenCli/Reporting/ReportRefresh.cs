@@ -19,7 +19,8 @@ internal sealed record ReportRefresh(ChangeReportContent Open, ChangeReportConte
     /// </summary>
     public static bool MayImprove(
         ChangeReportContent open, IReadOnlyList<ChangeReportContent.IntermediateVersion> versions) =>
-        (open.HasUnreadNotes || open.HasUnreadCompareLink || !open.HasReadPublicApi || GainsNotes(open, versions) || ListsNewVersion(open, versions))
+        (open.HasUnreadNotes || open.HasUnreadCompareLink || !open.HasReadPublicApi || open.UnreadNotesPages is null
+            || GainsNotes(open, versions) || ListsNewVersion(open, versions))
         && !LosesNotes(open, versions);
 
     public bool Improves => Gains && !Loses;
@@ -42,6 +43,7 @@ internal sealed record ReportRefresh(ChangeReportContent Open, ChangeReportConte
         || (Open.CompareUrl.Length == 0 && Fresh.CompareUrl.Length > 0)
         || (Open.HasUnreadCompareLink && !Fresh.HasUnreadCompareLink)
         || (!Open.HasReadPublicApi && Fresh.HasReadPublicApi)
+        || (Open.UnreadNotesPages is null && Fresh.UnreadNotesPages is not null)
         || (Open.HasUnreadNotes && !Fresh.HasUnreadNotes);
 
     /// <summary>A finding may go only when everything was read, since then it is no longer there to find.</summary>
@@ -88,7 +90,5 @@ internal sealed record ReportRefresh(ChangeReportContent Open, ChangeReportConte
     /// <summary>Notes beat none, and a higher kind beats a lower one when both kinds are known.</summary>
     private static bool IsBetter(
         ChangeReportContent.IntermediateVersion version, ChangeReportContent.IntermediateVersion? than) =>
-        HasNotes(version) && (than is null || !HasNotes(than) || version.NotesKind > than.NotesKind);
-
-    private static bool HasNotes(ChangeReportContent.IntermediateVersion version) => version.ChangelogExcerpts.Count > 0;
+        version.HasNotes && (than is null || !than.HasNotes || version.NotesKind > than.NotesKind);
 }

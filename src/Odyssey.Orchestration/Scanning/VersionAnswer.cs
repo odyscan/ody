@@ -15,6 +15,9 @@ internal sealed record VersionAnswer(
     /// <summary>Whether a source answered without all it could have read, so the answer is not saved.</summary>
     public bool HasReadGap { get; init; }
 
+    /// <summary>The page the version's notes could not be read from; empty when none.</summary>
+    public string UnreadNotesPage { get; init; } = string.Empty;
+
     /// <summary>Why the version has no notes, per source; empty when it has some.</summary>
     public string NoNotesReason
     {
@@ -24,5 +27,9 @@ internal sealed record VersionAnswer(
 
     /// <summary>What an earlier scan found, with no source asked.</summary>
     public static VersionAnswer From(SavedAnswer saved) =>
-        new(saved.Version, [], [.. saved.Notes], MayHaveMissedNotes: false) { NoNotesReason = saved.NoNotesReason };
+        new(saved.Version, [], [.. saved.Notes], MayHaveMissedNotes: false)
+        {
+            NoNotesReason = saved.NoNotesReason,
+            UnreadNotesPage = saved.UnreadNotesPage,
+        };
 }

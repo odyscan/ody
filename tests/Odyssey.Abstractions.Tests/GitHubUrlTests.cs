@@ -127,6 +127,17 @@ public sealed class GitHubUrlTests
     }
 
     [Test]
+    [Arguments("https://api.github.com/repos/o/r/releases", "https://github.com/o/r/releases")]
+    [Arguments("https://raw.githubusercontent.com/o/r/HEAD/docs/CHANGELOG.md", "https://github.com/o/r/blob/HEAD/docs/CHANGELOG.md")]
+    [Arguments("https://github.com/o/r/blob/HEAD/api/CHANGELOG.md", "https://github.com/o/r/blob/HEAD/api/CHANGELOG.md")]
+    [Arguments("https://example.test/changelog", "https://example.test/changelog")]
+    [Arguments("not a link", "not a link")]
+    public async Task SourcePage_IsThePageAPersonOpens(string url, string expected)
+    {
+        await Assert.That(GitHubUrl.SourcePage(url)).IsEqualTo(expected);
+    }
+
+    [Test]
     public async Task FindLinkedChangelog_IgnoresALinkPastTheUrlLengthCap()
     {
         var notes = $"https://github.com/o/r/blob/main/{new string('a', 2100)}/CHANGELOG.md";

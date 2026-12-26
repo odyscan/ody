@@ -56,12 +56,24 @@ internal sealed record ChangeReportContent(
     /// </summary>
     public bool HasUnreadNotes { get; init; }
 
+    /// <summary>
+    /// The pages the registry names for the notes of versions left without any, newest first, a few at most. Null on
+    /// rows from before it and when the registry failed to answer, so a later scan adds them.
+    /// </summary>
+    public IReadOnlyList<string>? UnreadNotesPages { get; init; }
+
+    /// <summary>The package's homepage; empty when none is known.</summary>
+    public string Homepage { get; init; } = string.Empty;
+
     /// <summary>One version the scan found between <c>from</c> and <c>to</c>, the to-version included.</summary>
     public sealed record IntermediateVersion(
         string VersionString,
         DateTime ReleasedAt,
         IReadOnlyList<string> ChangelogExcerpts)
     {
+        [JsonIgnore]
+        public bool HasNotes => ChangelogExcerpts.Any(excerpt => !string.IsNullOrWhiteSpace(excerpt));
+
         /// <summary>Why the version has no excerpts, from the scan that wrote the report.</summary>
         public string NoNotesReason { get; init; } = string.Empty;
 

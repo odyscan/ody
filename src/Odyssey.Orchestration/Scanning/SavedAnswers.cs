@@ -80,7 +80,7 @@ internal sealed class SavedAnswers
         [
             .. asked
                 .Where(a => IsSettled(a.Version, a.Answer))
-                .Select(a => new SavedAnswer(a.Version.Version, ListingOf(a.Version), a.Answer.Notes, a.Answer.NoNotesReason)),
+                .Select(a => new SavedAnswer(a.Version.Version, ListingOf(a.Version), a.Answer.Notes, a.Answer.NoNotesReason) { UnreadNotesPage = a.Answer.UnreadNotesPage }),
         ];
         if (settled.Count == 0)
             return;

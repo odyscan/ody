@@ -10,11 +10,16 @@ public sealed class ReadGaps
 
     private volatile bool _any;
 
+    private volatile string _unreadNotesPage = string.Empty;
+
     private ReadGaps()
     {
     }
 
     public bool Any => _any;
+
+    /// <summary>The page the version's notes are said to be on, when they could not be read from it; empty when none.</summary>
+    public string UnreadNotesPage => _unreadNotesPage;
 
     /// <summary>Collects the gaps reported by what the calling async method awaits from here on.</summary>
     public static ReadGaps Track() => Current.Value = new ReadGaps();
@@ -27,5 +32,15 @@ public sealed class ReadGaps
     {
         if (Current.Value is { } gaps)
             gaps._any = true;
+    }
+
+    /// <summary>
+    /// Names the page the notes could not be read from; the first one named stays. Not a gap: the page may never be
+    /// readable.
+    /// </summary>
+    public static void ReportUnreadNotesPage(string url)
+    {
+        if (Current.Value is { UnreadNotesPage.Length: 0 } gaps)
+            gaps._unreadNotesPage = url;
     }
 }

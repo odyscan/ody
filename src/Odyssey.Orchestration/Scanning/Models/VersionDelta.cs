@@ -41,6 +41,15 @@ public sealed record VersionDelta(
     /// </summary>
     public bool HasUnansweredSource { get; init; }
 
+    /// <summary>Whether a source answered without all it could have read, so a later scan may find more.</summary>
+    public bool HasReadGap { get; init; }
+
+    /// <summary>The page the registry says holds this version's notes, when they could not be read from it; else empty.</summary>
+    public string UnreadNotesPage { get; init; } = string.Empty;
+
+    /// <summary>The package's homepage as the registry states it for this version; empty when it names none.</summary>
+    public string Homepage { get; init; } = string.Empty;
+
     /// <summary>
     /// A new transition to this delta, breaking when its directive forces it, with the directive's metadata
     /// or else the delta's.

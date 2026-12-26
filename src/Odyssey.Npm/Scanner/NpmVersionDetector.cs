@@ -104,7 +104,7 @@ internal sealed partial class NpmVersionDetector(
 
             var publishedAt = ParseTimestamp(packument.Time, version);
             var meta = NpmVersionMetadata.From(doc);
-            results.Add(new VersionInfo(version, publishedAt, SerializeMetadata(meta)));
+            results.Add(new VersionInfo(version, publishedAt, SerializeMetadata(meta)) { Homepage = doc.Homepage ?? string.Empty });
         }
 
         logger.LogInformation(
