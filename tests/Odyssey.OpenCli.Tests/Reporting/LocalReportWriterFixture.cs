@@ -103,7 +103,7 @@ internal sealed class LocalReportWriterFixture : IDisposable
         var publicApi = new PublicApiLookup([PublicApis], new PublicApiStore(Connection), NullLogger<PublicApiLookup>.Instance);
         var planner = new UpdateReportPlanner(OfflineMigrationGuides(), CompareLinks, publicApi);
         var updates = new UpdateReportWriter(reader, Reports, generator ?? Generator, planner, new PrereleaseNotesLookup(PrereleaseNotes), logger);
-        return new LocalReportWriter(LocalStore, Reports, updates, reader, logger);
+        return new LocalReportWriter(Reports, updates, reader, logger);
     }
 
     /// <summary>Guides from the store alone: a seeded package has no GitHub source, so no lookup is sent.</summary>

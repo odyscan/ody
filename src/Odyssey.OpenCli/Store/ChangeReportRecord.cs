@@ -126,25 +126,17 @@ internal sealed partial record ChangeReportRecord
         FreezeNote == FreezeNoteUnavailable ? WithFreeze(IsSuppressed, advisoryUnavailable: false) : null;
 
     /// <summary>
-    /// This update row re-graded for the integration's freeze now, or null when its suppression stands. A row is
-    /// graded by the advisories it states.
+    /// This update row re-graded for the freeze now, or null when its suppression stands. An advisory reveals it.
     /// </summary>
     /// <param name="frozenState">The integration's freeze now.</param>
+    /// <param name="noticeHasAdvisory">Whether this run's current-version notice states an advisory.</param>
     /// <param name="advisoryUnavailable">Whether this run's advisory check could not run, for the freeze note.</param>
-    public ChangeReportRecord? RegradedFor(FrozenState frozenState, bool advisoryUnavailable)
+    public ChangeReportRecord? RegradedFor(FrozenState frozenState, bool noticeHasAdvisory, bool advisoryUnavailable)
     {
-        var update = FreezeSuppressionPolicy.GradeUpdate(frozenState, hasAdvisory: CarriesAdvisory, advisoryUnavailable: false);
+        var update = FreezeSuppressionPolicy.GradeUpdate(
+            frozenState, hasAdvisory: CarriesAdvisory || noticeHasAdvisory, advisoryUnavailable: false);
         return update.IsSuppressed == IsSuppressed ? null : WithFreeze(update.IsSuppressed, advisoryUnavailable);
     }
-
-    /// <summary>
-    /// Whether a current-version notice graded by <paramref name="verdict"/> retires this row. A frozen
-    /// integration's override is its only report. A floating package's notice leaves a live update alone, since
-    /// that is the upgrade to act on.
-    /// </summary>
-    public bool IsSupersededByNotice(CurrentVersionVerdict verdict) =>
-        IsCurrentVersionReport
-        || (verdict.SurfaceAdvisories && (verdict.Disposition == ReportDisposition.Override || IsSuppressed));
 
     /// <summary>
     /// Whether this run contradicted every standing and deprecation finding this current-version row stands on.

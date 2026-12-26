@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Advisories;
+using Odyssey.Abstractions.Discovery;
 using Odyssey.Abstractions.Reporting;
 using Odyssey.Abstractions.Scanner;
 using Odyssey.OpenCli.Store;
@@ -60,8 +61,12 @@ internal sealed record UpdateReportPlan
         var fromVersion = BaselineOf(latestKnownVersion);
 
         var carried = inputs.AdvisoryUnavailable ? inputs.CarriedAdvisories(fromVersion) : [];
+        var onlyNoticeKeepsAdvisory = inputs.AdvisoryUnavailable
+            && carried.Count == 0
+            && inputs.StatedCurrentVersionAdvisories(fromVersion).Count > 0;
         var update = FreezeSuppressionPolicy.GradeUpdate(
-            inputs.Frozen, hasAdvisory: inputs.HasAdvisory, advisoryUnavailable: inputs.AdvisoryUnavailable,
+            onlyNoticeKeepsAdvisory ? FrozenState.None : inputs.Frozen,
+            hasAdvisory: inputs.HasAdvisory, advisoryUnavailable: inputs.AdvisoryUnavailable,
             hasStatedAdvisory: carried.Count > 0);
 
         return new UpdateReportPlan

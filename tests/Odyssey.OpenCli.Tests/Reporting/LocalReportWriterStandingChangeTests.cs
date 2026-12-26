@@ -1,4 +1,5 @@
 using Odyssey.Abstractions;
+using Odyssey.Abstractions.Advisories;
 using Odyssey.OpenCli.Reporting;
 using Odyssey.OpenCli.Store;
 using Odyssey.Orchestration.Scanning;
@@ -151,19 +152,69 @@ public sealed class LocalReportWriterStandingChangeTests : IDisposable
         await Assert.That(row.ToMarkdown()).Contains("### 8.5.0");
     }
 
-    /// <summary>
-    /// A frozen integration's override notice retires its update. Writing the update back on the next rescan would
-    /// make the two replace each other on every scan.
-    /// </summary>
     [Test]
-    public async Task WriteReportsAsync_OfferedAgainOnAFrozenIntegration_WritesNoUpdate()
+    public async Task WriteReportsAsync_OfferedAgainOnAFrozenIntegration_WritesTheUpdateSuppressed()
     {
         var (entry, writer) = await SeedAsync(isFrozen: true);
 
         await writer.WriteReportsAsync(
             Rescan(entry.Id, ["8.5.0"], ("8.5.0", RegistryStanding.Offered)), CancellationToken.None);
 
-        await Assert.That(await _fixture.RowsAsync(entry.Id)).IsEmpty();
+        var row = (await _fixture.RowsAsync(entry.Id)).Single();
+        await Assert.That((row.ToVersion, row.IsSuppressed)).IsEqualTo(("8.5.0", true));
+    }
+
+    [Test]
+    public async Task WriteReportsAsync_RescansOfAFrozenVulnerableIntegration_KeepTheUpdateBesideTheNotice()
+    {
+        var (entry, _) = await SeedAsync(isFrozen: true);
+        var advisory = new SecurityAdvisory("GHSA-new", "HIGH", null, "fresh", "8.4.1", "");
+        var writer = _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Found([advisory])));
+        await writer.WriteReportsAsync(Scan(entry.Id, ["8.5.0"]), CancellationToken.None);
+
+        for (var rescan = 0; rescan < 2; rescan++)
+        {
+            await writer.WriteReportsAsync(
+                Rescan(entry.Id, ["8.5.0"], ("8.5.0", RegistryStanding.Offered)), CancellationToken.None);
+
+            var rows = await _fixture.RowsAsync(entry.Id);
+            await Assert.That(rows.Select(r => (r.ToVersion, r.IsSuppressed)))
+                .IsEquivalentTo([("8.4.0", false), ("8.5.0", false)]);
+        }
+    }
+
+    /// <summary>The first case writes back a lost update; the second moves a revealed one to a newer version.</summary>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task WriteReportsAsync_UncheckedUpdateBesideANoticeStatingAnAdvisory_IsNotSuppressed(bool newVersion)
+    {
+        var (entry, _) = await SeedAsync(isFrozen: true);
+        await _fixture.SeedRowAsync(entry, "8.4.0", "8.4.0", advisory: true);
+        var writer = _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Unavailable));
+        var context = newVersion
+            ? Scan(entry.Id, ["8.5.0"])
+            : Rescan(entry.Id, ["8.5.0"], ("8.5.0", RegistryStanding.Offered));
+
+        var result = await writer.WriteReportsAsync(context, CancellationToken.None);
+
+        var rows = await _fixture.RowsAsync(entry.Id);
+        await Assert.That(rows.Select(r => (r.ToVersion, r.IsSuppressed)))
+            .IsEquivalentTo([("8.4.0", false), ("8.5.0", false)]);
+        await Assert.That((result.Suppressed, result.Overrides, result.Vulnerable)).IsEqualTo((0, 1, 1));
+    }
+
+    [Test]
+    public async Task WriteReportsAsync_UncheckedUpdateCarryingTheNoticesAdvisory_CountsAsOneOverride()
+    {
+        var (entry, _) = await SeedAsync(isFrozen: true);
+        await _fixture.SeedRowAsync(entry, "8.4.0", "8.4.0", advisory: true);
+        await _fixture.SeedRowAsync(entry, "8.4.0", "8.5.0", advisory: true);
+        var writer = _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Unavailable));
+
+        var result = await writer.WriteReportsAsync(Scan(entry.Id, ["8.6.0"]), CancellationToken.None);
+
+        await Assert.That((result.Suppressed, result.Overrides, result.Vulnerable)).IsEqualTo((0, 1, 1));
     }
 
     /// <summary>A floating project can take the update, so a pinned one beside it does not hold it back.</summary>

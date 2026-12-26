@@ -200,26 +200,6 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
     }
 
     [Test]
-    public async Task WriteReportsAsync_FrozenWithAdvisory_RemovesStaleSuppressedCopy()
-    {
-        await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
-        var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/App.csproj", isFrozen: true);
-
-        await _fixture.SeedRowAsync(entry, "8.4.0", "8.5.0", suppressed: true);
-
-        var advisory = new SecurityAdvisory("CVE-2026-1", "HIGH", null, "RCE.", "8.4.1", "https://osv.dev/vulnerability/CVE-2026-1");
-        var writer = _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Found([advisory])));
-
-        var result = await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
-
-        await Assert.That(result.Written).IsEqualTo(1);
-        var rows = await _fixture.RowsAsync(entry.Id);
-        await Assert.That(rows).HasSingleItem()
-            .Because("otherwise `report list --all` would show the integration twice, with different advisory status");
-        await Assert.That(rows.Single().IsCurrentVersionReport).IsTrue();
-    }
-
-    [Test]
     public async Task WriteReportsAsync_FrozenPrivateFeed_ReportsNotCheckedWithoutQuerying()
     {
         await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
@@ -252,7 +232,7 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
     }
 
     [Test]
-    public async Task WriteReportsAsync_Override_DoesNotDeleteSiblingPackageSuppressedReport()
+    public async Task WriteReportsAsync_Override_LeavesASiblingPackagesUpdateSuppressed()
     {
         await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
         var entry = await _fixture.SeedAsync("nuget", "Foo", "1.0.0", "src/App.csproj", isFrozen: true);
@@ -265,7 +245,7 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
 
         await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "1.0.0"), CancellationToken.None);
 
-        await Assert.That((await _fixture.RowsAsync(entry.Id)).Single().IsCurrentVersionReport).IsTrue();
+        await Assert.That((await _fixture.RowsAsync(entry.Id)).Select(r => r.IsSuppressed)).IsEquivalentTo([false, false]);
         await Assert.That((await _fixture.RowsAsync(sibling.Id)).Single().IsSuppressed).IsTrue();
     }
 
@@ -309,14 +289,10 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
         await Assert.That(row.IsCurrentVersionReport).IsTrue();
     }
 
-    /// <summary>
-    /// The seeded update is from an earlier scan, when 8.5.0 was still available. One carrying an advisory stays
-    /// visible under the freeze, so only the override retires it.
-    /// </summary>
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public async Task WriteReportsAsync_Override_RemovesSupersededUpdateReport(bool updateCarriesAdvisory)
+    public async Task WriteReportsAsync_Override_KeepsTheUpdateReport(bool updateCarriesAdvisory)
     {
         await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
         var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/App.csproj", isFrozen: true);
@@ -329,8 +305,8 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
         var result = await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
 
         await Assert.That(result.Written).IsEqualTo(1);
-        var row = (await _fixture.RowsAsync(entry.Id)).Single();
-        await Assert.That(row.IsCurrentVersionReport).IsTrue();
+        await Assert.That((await _fixture.RowsAsync(entry.Id)).Select(r => (r.ToVersion, r.IsSuppressed)))
+            .IsEquivalentTo([("8.4.0", false), ("8.5.0", false)]);
     }
 
     [Test]
