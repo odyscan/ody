@@ -3,16 +3,17 @@ using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Scanner;
 using Odyssey.Abstractions.Security.CredentialTrust;
+using Odyssey.Orchestration.Discovery.KnownSources;
 using IEnrichmentSourceDiscoverer = Odyssey.Abstractions.Discovery.IEnrichmentSourceDiscoverer;
 using IKnownEnrichmentSourceProvider = Odyssey.Abstractions.Discovery.IKnownEnrichmentSourceProvider;
 
 namespace Odyssey.Orchestration.Discovery.Services;
 
-/// <summary>Finds a package's enrichment sources: the known ones, else the probed hints from its metadata.</summary>
-/// <remarks>
-/// Stores nothing; the caller decides what to keep. A failed metadata read or probe throws instead of
-/// returning empty, so a caller never records a failure as "found nothing".
-/// </remarks>
+/// <summary>
+/// Finds a package's enrichment sources: the known ones, else those probed from its listed repository
+/// (<see cref="KnownRepositories"/>), else from the hints in its metadata. Stores nothing. A failed metadata read or
+/// probe throws instead of returning empty, so a caller never records a failure as "found nothing".
+/// </summary>
 public sealed class EnrichmentSourceResolver(
     IEnumerable<IEnrichmentSourceDiscoverer> discoverers,
     IEnrichmentSourceProber prober,
@@ -44,7 +45,9 @@ public sealed class EnrichmentSourceResolver(
             return known;
         }
 
-        var hint = await DiscoverHintAsync(ecosystem, integrationName, registrySourceUrl, credential, activity, cancellationToken);
+        var hint = KnownRepositories.Of(ecosystem, integrationName) is { } listed
+            ? EnrichmentHint.From((listed.Url, UrlKind.Repository))
+            : await DiscoverHintAsync(ecosystem, integrationName, registrySourceUrl, credential, activity, cancellationToken);
         if (hint is null)
         {
             return [];

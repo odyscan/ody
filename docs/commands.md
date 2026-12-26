@@ -87,8 +87,10 @@ Scanning again is cheap: ody skips versions it has already seen.
 First, `scan` looks up the release-note and changelog sources of each integration not looked up yet, several
 at once, and prints `ody scan: finding changelog sources [23/144]` as each lookup ends. A first scan of a large project
 spends most of its time here. A lookup that fails is retried on the next scan. One that finds nothing is tried
-again a week later, or sooner once `discover` sees a new version. When a host answers 429, `scan` sends it no
-more lookups in that run and names it; the packages it held back are looked up on the next scan.
+again a week later, or sooner once `discover` sees a new version. For some packages ody has its own
+[list of repositories](../CONTRIBUTING.md#add-a-known-repository), and a scan looks again when a new ody lists
+another one. When a host answers 429, `scan` sends it no more lookups in that run and names it; the packages it
+held back are looked up on the next scan.
 
 The summary table lists the integrations that need action, worst first: a failed scan, a security
 advisory, a known breaking change, or a version its registry removed. The rest are counted: the other

@@ -7,6 +7,7 @@ using Odyssey.Npm;
 using Odyssey.NuGet;
 using Odyssey.OpenCli.Output;
 using Odyssey.OpenCli.Store;
+using Odyssey.Orchestration.Discovery.KnownSources;
 using Odyssey.Orchestration.Discovery.Services;
 
 namespace Odyssey.OpenCli.Commands.Scan;
@@ -14,7 +15,8 @@ namespace Odyssey.OpenCli.Commands.Scan;
 /// <summary>
 /// Finds and saves the enrichment sources (GitHub Releases, changelog, RSS) of the integrations that have none
 /// yet, several at once, before <c>scan</c> polls. A failed lookup is retried on the next scan; one that found
-/// nothing waits a week, or until <c>discover</c> sees a new version.
+/// nothing waits a week, or until <c>discover</c> sees a new version. A package whose saved sources are not those
+/// of the repository listed for it is looked up again, so an entry added in a new ody reaches workspaces that exist already.
 /// </summary>
 internal sealed class EnrichmentSourceBackfill(
     ILogger<EnrichmentSourceBackfill> logger,
@@ -38,7 +40,15 @@ internal sealed class EnrichmentSourceBackfill(
     {
         ArgumentNullException.ThrowIfNull(candidates);
 
-        var pending = candidates.Where(entry => NeedsResolution(entry, stamp)).ToList();
+        List<InventoryEntry> pending = [];
+        foreach (var entry in candidates.Where(CanBeLookedUp))
+        {
+            if (IsStale(entry, stamp) || await MissesListedRepositoryAsync(entry, cancellationToken).ConfigureAwait(false))
+            {
+                pending.Add(entry);
+            }
+        }
+
         if (pending.Count == 0)
         {
             return;
@@ -169,10 +179,13 @@ internal sealed class EnrichmentSourceBackfill(
         _ => RateLimitedBy(failure.InnerException),
     };
 
-    private static bool NeedsResolution(InventoryEntry entry, DateTime now) =>
-        IsStale(entry, now)
-        && HasEnrichmentDiscoverer(entry.Ecosystem)
-        && !string.IsNullOrEmpty(entry.ResolvedFeedUrl);
+    private static bool CanBeLookedUp(InventoryEntry entry) =>
+        HasEnrichmentDiscoverer(entry.Ecosystem) && !string.IsNullOrEmpty(entry.ResolvedFeedUrl);
+
+    private async Task<bool> MissesListedRepositoryAsync(InventoryEntry entry, CancellationToken cancellationToken) =>
+        KnownRepositories.Of(entry.Ecosystem, entry.Identifier) is { } listed
+        && KnownRepositories.IsMissingFrom(
+            await store.ListEnrichmentSourcesAsync(entry.Id, cancellationToken).ConfigureAwait(false), listed);
 
     private static bool IsStale(InventoryEntry entry, DateTime now) =>
         entry.EnrichmentSourcesDiscoveredAt is not { } lookedUp

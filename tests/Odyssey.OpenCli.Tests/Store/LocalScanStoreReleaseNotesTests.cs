@@ -86,6 +86,50 @@ public sealed class LocalScanStoreReleaseNotesTests : IDisposable
     }
 
     [Test]
+    [Arguments(1, true, true)]
+    [Arguments(30, true, true)]
+    [Arguments(100, true, false)]
+    [Arguments(1, false, false)]
+    public async Task ClaimVersionsAwaitingNotesAsync_RowStored90DaysAgo_IsRetriedWhenSourcesWereFoundSince(
+        int daysAgo, bool found, bool retried)
+    {
+        var entry = await PersistVersionsAsync(("1.0.0", ""));
+        await SetCreatedAtAsync(entry.Id, "1.0.0", DateTime.UtcNow.AddDays(-90));
+        await _fixture.LocalStore.SaveEnrichmentSourcesAsync(
+            entry.Id,
+            found ? [new DiscoveredEnrichmentSource(ScanSourceType.GitHubReleases, "https://api.github.com/repos/some/repo/releases", "", "", false)] : [],
+            DateTime.UtcNow.AddDays(-daysAgo),
+            CancellationToken.None);
+
+        var awaiting = await _fixture.ScanStore.ClaimVersionsAwaitingNotesAsync(
+            entry.Id, DateTime.UtcNow.AddDays(-7), KindBelow, includePrerelease: true, 20, CancellationToken.None);
+
+        await Assert.That(awaiting.Count).IsEqualTo(retried ? 1 : 0);
+    }
+
+    [Test]
+    public async Task ClaimVersionsAwaitingNotesAsync_OldRowsAfterNewSources_AreEachRetriedOnce()
+    {
+        var entry = await PersistVersionsAsync(("1.0.0", ""), ("1.1.0", ""));
+        await SetCreatedAtAsync(entry.Id, "1.0.0", DateTime.UtcNow.AddDays(-90));
+        await SetCreatedAtAsync(entry.Id, "1.1.0", DateTime.UtcNow.AddDays(-80));
+        await _fixture.LocalStore.SaveEnrichmentSourcesAsync(
+            entry.Id,
+            [new DiscoveredEnrichmentSource(ScanSourceType.GitHubReleases, "https://api.github.com/repos/some/repo/releases", "", "", false)],
+            DateTime.UtcNow.AddDays(-1),
+            CancellationToken.None);
+
+        List<string> claimed = [];
+        for (var scan = 0; scan < 3; scan++)
+        {
+            claimed.AddRange((await _fixture.ScanStore.ClaimVersionsAwaitingNotesAsync(
+                entry.Id, DateTime.UtcNow.AddDays(-7), KindBelow, includePrerelease: true, 1, CancellationToken.None)).Keys);
+        }
+
+        await Assert.That(claimed).IsEquivalentTo(["1.0.0", "1.1.0"]);
+    }
+
+    [Test]
     public async Task ApplyRestatementsAsync_RecoveredNotes_FillOnlyNotesStillEmpty()
     {
         var entry = await PersistVersionsAsync(("1.0.0", ""), ("1.1.0", "notes we already had"));

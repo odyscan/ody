@@ -15,12 +15,13 @@ written is in [`CODING_STANDARDS.md`](CODING_STANDARDS.md).
 
 - **Bug fixes and tests in `Odyssey.OpenCli`, and docs**: welcome. Open the PR directly.
 - **Migration guides**: welcome. See [Add a migration guide](#add-a-migration-guide).
+- **Repositories of packages ody finds no notes for**: welcome. See [Add a known repository](#add-a-known-repository).
 - **New features, new commands or options, and new ecosystems**: open an issue first and wait until a
   maintainer agrees to it. A PR without one may be closed with a link back here.
 - **Any change to the shared projects**: `Odyssey.Abstractions`, `Odyssey.ConsoleUi`, `Odyssey.NuGet`,
   `Odyssey.Npm`, `Odyssey.Orchestration`, `Odyssey.Reporting` and the `Odyssey.Tests.Common*` projects.
-  Issue first, bug fixes included; the migration guide list is the one exception. Code outside this repo
-  builds on these projects, so a change there needs more care than it looks.
+  Issue first, bug fixes included; the migration guide list and the known repository list are the exceptions.
+  Code outside this repo builds on these projects, so a change there needs more care than it looks.
 
 Keep each PR to one change. A small PR gets reviewed sooner.
 
@@ -53,6 +54,32 @@ The file is one array. Add an object like this inside it, and keep the objects s
 
 No other code changes are needed: run the tests and open the PR. If you would rather not, open an issue with the
 package, the major and the link, and we add it.
+
+## Add a known repository
+
+`ody` finds release notes through the repository a package names. Some packages name none, or the wrong one. For those,
+[`known-sources.json`](src/Odyssey.Orchestration/Discovery/KnownSources/known-sources.json) lists the GitHub repository,
+by ecosystem and package id, in alphabetical order:
+
+```json
+{
+  "nuget": {
+    "jQuery": "jquery/jquery"
+  }
+}
+```
+
+- `ody` reads the listed repository instead of the one the package names, for every version. So it must have the
+  releases or the changelog of all of them.
+- A workspace scanned before gets the missing notes at its next scans, 20 versions at a time. Notes it already has stay,
+  even when they came from the wrong repository. To replace them, delete `.ody/ody.db`, then run `ody discover` and
+  `ody scan`.
+- Link only the maintainers' own repository, under its current name.
+- Add a package only when `ody` misses its notes. In the PR, show the "Not found" section of `ody report show <package>`
+  without your entry.
+
+No other code changes are needed: run the tests and open the PR. If you would rather not, open an issue with the
+package and the repository, and we add it.
 
 ## Build and test
 

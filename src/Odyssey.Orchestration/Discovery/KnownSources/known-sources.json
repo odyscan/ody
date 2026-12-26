@@ -1,0 +1,13 @@
+{
+  "npm": {
+    "handsontable": "handsontable/handsontable",
+    "pdfjs-dist": "mozilla/pdf.js"
+  },
+  "nuget": {
+    "jQuery": "jquery/jquery",
+    "jQuery.Validation": "jquery-validation/jquery-validation",
+    "knockoutjs": "knockout/knockout",
+    "Microsoft.jQuery.Unobtrusive.Validation": "aspnet/jquery-validation-unobtrusive",
+    "Modernizr": "Modernizr/Modernizr"
+  }
+}

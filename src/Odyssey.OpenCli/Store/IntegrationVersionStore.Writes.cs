@@ -123,8 +123,8 @@ internal sealed partial class IntegrationVersionStore
 
     /// <inheritdoc cref="IScanStore.ClaimVersionsAwaitingNotesAsync"/>
     /// <remarks>
-    /// One statement, so two processes cannot claim the same rows. Prereleases are told apart by
-    /// <see cref="VersionNormalizer.IsPrerelease"/>, registered as a SQL function, so the scan's rule applies.
+    /// One statement, so two processes cannot claim the same rows. <see cref="VersionNormalizer.IsPrerelease"/> is
+    /// registered as a SQL function, so the scan's rule applies. Sources found later may have an older version's notes.
     /// </remarks>
     public async Task<IReadOnlyDictionary<string, NotesAwaitingRetry>> ClaimVersionsAwaitingNotesAsync(
         Guid integrationId, DateTime storedSince, EnrichmentKind kindBelow, bool includePrerelease, int limit,
@@ -148,7 +148,11 @@ internal sealed partial class IntegrationVersionStore
                 FROM integration_versions
                 WHERE integration_id = $integration_id
                   AND (release_notes = '' OR release_notes_kind < $kind_below)
-                  AND created_at > $stored_since
+                  AND (created_at > $stored_since
+                       OR max(created_at, coalesce(notes_claimed_at, created_at)) < (
+                           SELECT enrichment_sources_discovered_at FROM integrations
+                           WHERE id = $integration_id
+                             AND EXISTS (SELECT 1 FROM enrichment_sources WHERE integration_id = $integration_id)))
                   AND ($include_prerelease OR NOT is_prerelease(version))
                 ORDER BY notes_claimed_at NULLS FIRST, created_at
                 LIMIT $limit)
