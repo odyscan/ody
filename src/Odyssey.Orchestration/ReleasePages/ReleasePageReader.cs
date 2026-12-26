@@ -24,11 +24,16 @@ internal sealed class ReleasePageReader(
     private readonly ExpiringCache<string, ReleasePageAnswer> _cache =
         new("release page", TimeSpan.FromMinutes(10), maxEntries: 20, logger, timeProvider);
 
-    public Task<ReleasePageAnswer> ReadAsync(Uri url, CancellationToken cancellationToken) =>
-        _cache.GetOrAddAsync(
+    public async Task<ReleasePageAnswer> ReadAsync(Uri url, CancellationToken cancellationToken)
+    {
+        var answer = await _cache.GetOrAddAsync(
             url.GetLeftPart(UriPartial.Query),
             async token => (await FetchAsync(url, token), true),
             cancellationToken);
+        if (answer.MayAnswerLater)
+            ReadGaps.Report();
+        return answer;
+    }
 
     private async Task<ReleasePageAnswer> FetchAsync(Uri url, CancellationToken cancellationToken)
     {

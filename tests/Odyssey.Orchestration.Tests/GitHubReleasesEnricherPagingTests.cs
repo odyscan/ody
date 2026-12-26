@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Odyssey.Abstractions.Scanner;
 using static Odyssey.Orchestration.Enrichers.Tests.GitHubReleasesEnricherSetup;
 
 namespace Odyssey.Orchestration.Enrichers.Tests;
@@ -130,10 +131,11 @@ public sealed class GitHubReleasesEnricherPagingTests
     }
 
     [Test]
-    [Arguments(HttpStatusCode.NotFound)]
-    [Arguments(HttpStatusCode.ServiceUnavailable)]
-    public async Task EnrichVersionAsync_SecondPageFails_LooksTheTagUp(HttpStatusCode status)
+    [Arguments(HttpStatusCode.NotFound, false)]
+    [Arguments(HttpStatusCode.ServiceUnavailable, true)]
+    public async Task EnrichVersionAsync_SecondPageFails_LooksTheTagUp(HttpStatusCode status, bool mayAnswerLater)
     {
+        var gaps = ReadGaps.Track();
         var (enricher, handler) = CreateEnricher();
         handler.AddResponse(ListUrl, NewestFullPage());
         handler.AddResponse(PageTwoUrl, status, "");
@@ -142,6 +144,7 @@ public sealed class GitHubReleasesEnricherPagingTests
         var result = await enricher.EnrichVersionAsync(MakeSource(), "1.3.1", OldRelease, CancellationToken.None);
 
         await Assert.That(result?.Text).IsEqualTo("From the tag");
+        await Assert.That(gaps.Any).IsEqualTo(mayAnswerLater);
     }
 
     [Test]

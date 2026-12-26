@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions.Scanner;
 using Odyssey.Abstractions.Security.CredentialTrust;
@@ -153,7 +154,10 @@ internal sealed class NuGetReleaseNotesProvider(
     {
         try
         {
-            return await feed.SendAsync(url, ct, maxResponseBytes);
+            var response = await feed.SendAsync(url, ct, maxResponseBytes);
+            if (response.StatusCode is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests or >= HttpStatusCode.InternalServerError)
+                ReadGaps.Report();
+            return response;
         }
         catch (ResponseTooLargeException ex)
         {

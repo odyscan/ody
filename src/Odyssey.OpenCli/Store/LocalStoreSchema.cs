@@ -154,6 +154,17 @@ internal static class LocalStoreSchema
             comparison     TEXT NOT NULL
         );
 
+        -- What the enrichment sources answered about a version, so a repeat scan need not ask again. asked_of is
+        -- a hash of the sources and the ody version. answer is a JSON SavedAnswer; another ody version never reads it.
+        CREATE TABLE IF NOT EXISTS saved_answers (
+            integration_id TEXT NOT NULL REFERENCES integrations(id) ON DELETE CASCADE,
+            version        TEXT NOT NULL,
+            asked_of       TEXT NOT NULL,
+            saved_at       TEXT NOT NULL,
+            answer         TEXT NOT NULL,
+            PRIMARY KEY (integration_id, version)
+        );
+
         INSERT INTO schema_version(id, version) VALUES (1, $v)
         ON CONFLICT(id) DO UPDATE SET version = excluded.version;
         """;
@@ -219,6 +230,7 @@ internal static class LocalStoreSchema
             DROP TABLE IF EXISTS locked_ecosystems;
             DROP TABLE IF EXISTS repository_guides;
             DROP TABLE IF EXISTS public_api_comparisons;
+            DROP TABLE IF EXISTS saved_answers;
             DROP TABLE IF EXISTS integrations;
             """, transaction, cancellationToken).ConfigureAwait(false);
 

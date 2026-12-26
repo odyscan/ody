@@ -9,6 +9,8 @@ namespace Odyssey.OpenCli.Store;
 /// </remarks>
 internal sealed class SqliteWorkspaceConnection(OdysseyWorkspace workspace)
 {
+    private static readonly TimeSpan LockWait = TimeSpan.FromSeconds(30);
+
     private readonly OdysseyWorkspace _workspace = workspace;
     private readonly string _connectionString = BuildConnectionString(workspace);
     private readonly SemaphoreSlim _schemaGate = new(1, 1);
@@ -76,6 +78,7 @@ internal sealed class SqliteWorkspaceConnection(OdysseyWorkspace workspace)
         try
         {
             await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+            await WaitForLocksAsync(connection, cancellationToken).ConfigureAwait(false);
             return connection;
         }
         catch
@@ -83,5 +86,16 @@ internal sealed class SqliteWorkspaceConnection(OdysseyWorkspace workspace)
             await connection.DisposeAsync().ConfigureAwait(false);
             throw;
         }
+    }
+
+    /// <summary>
+    /// Makes SQLite itself wait for a lock another connection holds. The library's own retry covers only the start of a
+    /// statement, not the commit at the end of one that returns rows.
+    /// </summary>
+    private static async Task WaitForLocksAsync(SqliteConnection connection, CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = $"PRAGMA busy_timeout = {(int)LockWait.TotalMilliseconds};";
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 }

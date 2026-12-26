@@ -124,6 +124,7 @@ public sealed class NuGetMetadataEnricherReleaseNotesTests
     [Test]
     public async Task EnrichVersionAsync_ProviderThrows_LogsWarningAndFallsThrough()
     {
+        var gaps = ReadGaps.Track();
         var client = new FakeRegistrationClient([
             MakeVersion("1.0.0", isDeprecated: true, deprecationMessage: "Use v2")
         ]);
@@ -137,6 +138,7 @@ public sealed class NuGetMetadataEnricherReleaseNotesTests
         await Assert.That(result!.Text).Contains("Deprecated");
         await Assert.That(logger.Entries.Single(e => e.Level == LogLevel.Warning).Exception)
             .IsTypeOf<HttpRequestException>();
+        await Assert.That(gaps.Any).IsTrue();
     }
 
     private sealed class ThrowingReleaseNotesProvider : INuGetReleaseNotesProvider

@@ -22,7 +22,7 @@ internal sealed class PrereleaseNotesReader(
         CancellationToken cancellationToken)
     {
         var (detectorSources, enricherSources) = sourceFactory.SeparateSources(sources);
-        var run = EnrichmentRun.For(sourceFactory, enricherSources, detectorSources, clock, logger);
+        var run = EnrichmentRun.For(sourceFactory, enricherSources, detectorSources, SavedAnswers.None(logger), clock, logger);
 
         var read = new List<VersionDelta>();
         foreach (var line in lines)

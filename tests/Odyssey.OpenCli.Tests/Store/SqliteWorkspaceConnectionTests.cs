@@ -93,10 +93,49 @@ public sealed class SqliteWorkspaceConnectionTests : IDisposable
     }
 
     [Test]
+    public async Task OpenAsync_WriteThatReturnsRowsWhileAnotherConnectionReads_WaitsForTheReader()
+    {
+        var connection = new SqliteWorkspaceConnection(_temp.Workspace);
+        await using var reading = await connection.OpenAsync(CancellationToken.None);
+        await using var writing = await connection.OpenAsync(CancellationToken.None);
+        await using var select = reading.CreateCommand();
+        select.CommandText = "SELECT version FROM schema_version;";
+        var openReader = await select.ExecuteReaderAsync();
+        await openReader.ReadAsync();
+
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var write = Task.Run(() =>
+        {
+            started.SetResult();
+            return ReadAllReturned(writing);
+        });
+        await started.Task;
+        await Task.Delay(TimeSpan.FromMilliseconds(200));
+        await openReader.DisposeAsync();
+
+        await Assert.That(await write.WaitAsync(TimeSpan.FromSeconds(10))).IsEqualTo(1)
+            .Because("packages are scanned at once, so one's commit often meets another's read");
+    }
+
+    [Test]
     public async Task BuildConnectionString_NullWorkspace_Throws()
     {
         await Assert.That(() => SqliteWorkspaceConnection.BuildConnectionString(null!))
             .Throws<ArgumentNullException>();
+    }
+
+    private static int ReadAllReturned(SqliteConnection connection)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE schema_version SET version = version RETURNING version;";
+        using var reader = command.ExecuteReader();
+        var rows = 0;
+        while (reader.Read())
+        {
+            rows++;
+        }
+
+        return rows;
     }
 
     private static async Task<long> CountIntegrationsAsync(SqliteConnection connection)

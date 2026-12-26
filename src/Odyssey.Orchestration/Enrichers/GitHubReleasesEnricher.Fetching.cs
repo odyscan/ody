@@ -126,6 +126,7 @@ internal sealed partial class GitHubReleasesEnricher
         catch (TransientHttpRequestException ex)
         {
             logger.LogDebug(ex, "GitHub release page {Page} of {Owner}/{Repo} failed; looking the tag up instead", page, repo.Owner, repo.Name);
+            ReadGaps.Report();
             return null;
         }
     }

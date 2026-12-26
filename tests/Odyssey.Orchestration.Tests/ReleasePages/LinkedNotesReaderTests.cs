@@ -136,11 +136,16 @@ public sealed class LinkedNotesReaderTests
     }
 
     [Test]
-    public async Task ReadAsync_HostThatIsDown_GivesNothing()
+    public async Task ReadAsync_HostThatIsDown_GivesNothingAndReportsTheGapEachTime()
     {
         var (reader, handler) = CreateReader();
         handler.AddResponse("example.com/history", HttpStatusCode.BadGateway, "");
 
-        await Assert.That(await reader.ReadAsync("https://example.com/history", "2.4.0", CancellationToken.None)).IsNull();
+        foreach (var version in (string[])["2.4.0", "2.3.7"])
+        {
+            var gaps = ReadGaps.Track();
+            await Assert.That(await reader.ReadAsync("https://example.com/history", version, CancellationToken.None)).IsNull();
+            await Assert.That(gaps.Any).IsTrue().Because("the second answer comes from the cache, and is just as incomplete");
+        }
     }
 }

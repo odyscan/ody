@@ -40,6 +40,11 @@ below, so add each change under Unreleased as it lands.
   failure line may now come after the line of a package that started later. Each host gets at most 16 requests at once,
   and GitHub's API at most 800 a minute. When GitHub's limit is reached, as it soon is without a token, or a source fails
   partway through a scan, which versions get notes can differ between scans.
+- A repeat `ody scan` reuses the release notes the last one found, so the same 15 packages take about 13 seconds. It
+  still checks every package for new versions, deprecations, unlistings and advisories. Notes are looked up again
+  after a week, for versions released in the last week, when a source could not be reached, and when the package's
+  sources or ody itself changed. To look them all up again now, delete `.ody/ody.db`, then run `ody discover` and
+  `ody scan`.
 
 ## [0.3.0] - 2026-12-24
 

@@ -54,8 +54,14 @@ internal sealed class PackageChangelogReader(
 
     private async Task<VersionAnswer> AddSectionAsync(VersionAnswer version, CancellationToken cancellationToken)
     {
+        var gaps = ReadGaps.Track();
         var notes = await ReadSectionAsync(version.Notes, version.Version, cancellationToken);
-        return version with { Notes = notes, MayHaveMissedNotes = version.MayHaveMissedNotes || _failures.MayHaveMissed(version.Version) };
+        return version with
+        {
+            Notes = notes,
+            MayHaveMissedNotes = version.MayHaveMissedNotes || _failures.MayHaveMissed(version.Version),
+            HasReadGap = version.HasReadGap || gaps.Any,
+        };
     }
 
     private async Task<List<VersionEnrichment>> ReadSectionAsync(

@@ -32,6 +32,7 @@ internal static class StoreServiceCollectionExtensions
             services.AddSingleton<IntegrationVersionStore>();
             services.AddSingleton<MigrationGuideStore>();
             services.AddSingleton<PublicApiStore>();
+            services.AddSingleton<ISavedAnswerStore, SavedAnswerStore>();
             services.AddSingleton<FeedCredentialResolver>();
             services.AddSingleton(provider => new AmbientGitHubTokenReader(
                 provider.GetRequiredService<ILogger<AmbientGitHubTokenReader>>(),
