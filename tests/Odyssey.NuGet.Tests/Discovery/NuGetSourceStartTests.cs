@@ -32,6 +32,79 @@ public sealed class NuGetSourceStartTests
     }
 
     [Test]
+    public async Task DiscoverAsync_TheOldestVersionsNameAThirdRepository_ThePreviousOneHasAStartToo()
+    {
+        var (discoverer, handler) = Create();
+        handler.AddResponse("package/index.json", Index(
+            ("1.0.0", "https://github.com/first/lib"), ("1.1.0", "https://github.com/first/lib"), ("2.0.0", GrpcUrl), ("2.1.0", GrpcUrl), ("3.0.0", GrpcDotnetUrl)));
+        handler.AddResponse(LeafPrefix, Leaf(GrpcDotnetUrl, GrpcDotnetUrl));
+
+        var hint = await DiscoverAsync(discoverer);
+
+        var start = new SourceStart("3.0.0", GrpcUrl) { PreviousStart = new SourceStart("2.0.0", "https://github.com/first/lib") };
+        await Assert.That(hint!.Candidates.All(c => c.Start == start)).IsTrue();
+    }
+
+    [Test]
+    [Arguments(GrpcDotnetUrl)]
+    [Arguments("https://github.com/a/typo")]
+    public async Task DiscoverAsync_OneOlderVersionNamesAnotherRepositoryThanThePrevious_ThePreviousOneKeepsNoStart(string oddUrl)
+    {
+        var (discoverer, handler) = Create();
+        handler.AddResponse("package/index.json", Index(
+            ("1.0.0", GrpcUrl), ("2.0.0", oddUrl), ("2.1.0", GrpcUrl), ("3.0.0", GrpcDotnetUrl)));
+        handler.AddResponse(LeafPrefix, Leaf(GrpcDotnetUrl, GrpcDotnetUrl));
+
+        var hint = await DiscoverAsync(discoverer);
+
+        await Assert.That(hint!.Candidates.All(c => c.Start == new SourceStart("3.0.0", GrpcUrl))).IsTrue()
+            .Because("one odd version is a mistake, and the versions below it still belong to the previous repository");
+    }
+
+    [Test]
+    public async Task DiscoverAsync_ThePreviousProjectSiteIsOnGitHubToo_TheStartNamesTheRepository()
+    {
+        var (discoverer, handler) = Create();
+        handler.AddResponse("package/index.json", Index(
+            ("1.0.0", "https://github.com/old/site"), ("1.1.0", "https://github.com/old/site"), ("2.0.0", GrpcDotnetUrl)));
+        handler.AddResponse($"{LeafPrefix}2.0.0.json", Leaf(GrpcDotnetUrl, GrpcDotnetUrl));
+        handler.AddResponse(LeafPrefix, Leaf("https://github.com/old/lib", "https://github.com/old/site"));
+
+        var hint = await DiscoverAsync(discoverer);
+
+        await Assert.That(hint!.Candidates.All(c => c.Start == new SourceStart("2.0.0", "https://github.com/old/lib"))).IsTrue();
+    }
+
+    [Test]
+    public async Task DiscoverAsync_ThePreviousRepositoryHoldsNoPackageNotes_TheWalkStopsThere()
+    {
+        var (discoverer, handler) = Create();
+        handler.AddResponse("package/index.json", PagedIndex(2));
+        handler.ThrowFor($"{PagePrefix}1.json", new HttpRequestException("connection reset"));
+        handler.AddResponse($"{PagePrefix}2.json", Page(("4.5.0", "https://github.com/dotnet/corefx"), ("5.0.0", GrpcDotnetUrl)));
+        handler.AddResponse(LeafPrefix, Leaf(GrpcDotnetUrl, GrpcDotnetUrl));
+
+        var hint = await DiscoverAsync(discoverer);
+
+        await Assert.That(hint!.Candidates.All(c => c.Start == new SourceStart("5.0.0", string.Empty))).IsTrue();
+    }
+
+    [Test]
+    [Arguments("https://github.com/dotnet/corefx")]
+    [Arguments("https://github.com/dotnet/coreclr")]
+    public async Task DiscoverAsync_ThePreviousRepositoryHoldsNoPackageNotes_TheStartNamesNone(string previousUrl)
+    {
+        var (discoverer, handler) = Create();
+        handler.AddResponse("package/index.json", Index(("4.5.0", previousUrl), ("5.0.0", "https://github.com/new/lib")));
+        handler.AddResponse(LeafPrefix, Leaf("https://github.com/new/lib", SiteUrl));
+
+        var hint = await DiscoverAsync(discoverer);
+
+        await Assert.That(hint!.Candidates.Single(c => c.Kind == UrlKind.Repository).Start)
+            .IsEqualTo(new SourceStart("5.0.0", string.Empty)).Because("its releases are of .NET Core, under the platform's version numbers");
+    }
+
+    [Test]
     public async Task DiscoverAsync_AVersionNamesNoRepository_TheWalkGoesOnPastIt()
     {
         var (discoverer, handler) = Create();

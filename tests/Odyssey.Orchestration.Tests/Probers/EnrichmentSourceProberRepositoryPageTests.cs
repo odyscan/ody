@@ -47,7 +47,8 @@ public sealed class EnrichmentSourceProberRepositoryPageTests
         var results = await prober.ProbeAsync(
             Hint(Repo(GitHubProjectUrl) with { Start = new SourceStart("2.47.0-pre1", previous) }), CancellationToken.None);
 
-        await Assert.That(results.Select(s => s.FirstVersion)).IsEquivalentTo(new string?[] { "2.47.0-pre1", "2.47.0-pre1" })
+        await Assert.That(results.Where(s => s.Url.Contains("owner/repo/")).Select(s => s.FirstVersion))
+            .IsEquivalentTo(new string?[] { "2.47.0-pre1", "2.47.0-pre1" })
             .Because("Grpc.Core.Api, for one, moved from grpc/grpc to grpc/grpc-dotnet at 2.47.0-pre1");
     }
 

@@ -172,6 +172,7 @@ internal sealed partial class EnrichmentSourceProber
             IsVerified: true)
         {
             FirstVersion = target.FirstVersion,
+            EndVersion = target.EndVersion,
         };
     }
 

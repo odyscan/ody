@@ -26,6 +26,7 @@ internal sealed partial class NuGetEnrichmentSourceDiscoverer
         private readonly Dictionary<int, IReadOnlyList<NuGetRegistrationLeaf>> _loadedPages = [];
 
         private int _catalogLeafFetches;
+        private int _startWalkPageFetches;
         private Exception? _walkFailure;
         private VmrFallback? _vmr;
         private EnrichmentHint? _projectOnly;
@@ -166,39 +167,90 @@ internal sealed partial class NuGetEnrichmentSourceDiscoverer
             }
         }
 
+        /// <summary>
+        /// The hint with the start of its repository, and the start of the one before it, as far as the caps let the
+        /// walk see. Only the move before that needs two versions in a row, since one alone can be a mistake.
+        /// </summary>
         private async Task<EnrichmentHint> WithStartAsync(EnrichmentHint hint, string? sourceVersion)
         {
-            if (sourceVersion is null || !NuGetVersion.TryParse(sourceVersion, out var source))
-                return hint;
-
             var sourceRepos = hint.Candidates
                 .Select(c => GitHubRepo.Parse(c.Url)?.FullName).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var newer = sourceVersion;
+            if (sourceVersion is null || await FindMoveAsync(sourceVersion, sourceRepos, versionsNeeded: 1) is not { } move)
+                return hint;
 
-            await foreach (var (summary, versionString) in OlderVersionsNewestFirstAsync(source))
+            var previous = await PreferRepositoryAsync(move, sourceRepos);
+            var start = StartAt(move, previous.Url);
+            if (start.PreviousRepositoryUrl.Length == 0)
+                return hint.WithStart(start, sourceRepos);
+
+            var previousRepos = new HashSet<string>([move.Previous.Name, previous.Name], StringComparer.OrdinalIgnoreCase);
+            var earlier = await FindMoveAsync(move.PreviousVersion, previousRepos, versionsNeeded: 2);
+            return hint.WithStart(
+                start with { PreviousStart = earlier is null ? null : StartAt(earlier, earlier.Previous.Url) }, sourceRepos);
+        }
+
+        private static SourceStart StartAt(Move move, string previousUrl) =>
+            new(move.FirstVersion, IsDotnetPlatformOnlyRepo(previousUrl) ? string.Empty : previousUrl);
+
+        /// <summary>
+        /// The newest move to <paramref name="repos"/> below <paramref name="newest"/>, or null when there is none or
+        /// the caps hide it. <paramref name="versionsNeeded"/> in a row must name the previous repository.
+        /// </summary>
+        private async Task<Move?> FindMoveAsync(string newest, HashSet<string> repos, int versionsNeeded)
+        {
+            if (!NuGetVersion.TryParse(newest, out var source))
+                return null;
+
+            var newer = newest;
+            Move? move = null;
+            var versionsNaming = 0;
+            await foreach (var (summary, version) in OlderVersionsNewestFirstAsync(source))
             {
                 var named = GitHubRepository(summary.ProjectUrl);
                 if (named is null && !MayReadLeaf(summary))
-                    return hint;
+                    return null;
+
                 named ??= await LeafRepositoryAsync(summary);
+                if (named is { } other)
+                {
+                    if (repos.Contains(other.Name))
+                        (move, versionsNaming) = (null, 0);
+                    else if (other.Name.Equals(move?.Previous.Name, StringComparison.OrdinalIgnoreCase))
+                        versionsNaming++;
+                    else
+                        (move, versionsNaming) = (new Move(newer, version, summary, other), 1);
+                }
 
-                if (named is { } previous && !sourceRepos.Contains(previous.Name))
-                    return hint.WithStart(new SourceStart(newer, previous.Url), sourceRepos);
+                if (versionsNaming == versionsNeeded)
+                    return move;
 
-                newer = versionString;
+                newer = version;
             }
 
-            return hint;
+            return null;
+        }
+
+        /// <summary>
+        /// The repository the move's previous version names as its own. Its project site may be another one on GitHub,
+        /// without the notes.
+        /// </summary>
+        private async Task<(string Url, string Name)> PreferRepositoryAsync(Move move, HashSet<string> sourceRepos)
+        {
+            var siteDecided = GitHubRepository(move.Summary.ProjectUrl) is not null;
+            if (!siteDecided || IsDotnetPlatformOnlyRepo(move.Previous.Url) || !MayReadLeaf(move.Summary))
+                return move.Previous;
+
+            return await LeafRepositoryAsync(move.Summary) is { } repository && !sourceRepos.Contains(repository.Name)
+                ? repository
+                : move.Previous;
         }
 
         private async IAsyncEnumerable<(NuGetCatalogEntry Summary, string Version)> OlderVersionsNewestFirstAsync(
             NuGetVersion source)
         {
-            var pageFetches = 0;
-
             for (var p = pages.Count - 1; p >= 0; p--)
             {
-                if (!IsInlined(pages[p]) && !_loadedPages.ContainsKey(p) && ++pageFetches > MaxStartWalkPageFetches)
+                if (!IsInlined(pages[p]) && !_loadedPages.ContainsKey(p) && ++_startWalkPageFetches > MaxStartWalkPageFetches)
                     yield break;
 
                 foreach (var summary in await PageNewestFirstAsync(p))
