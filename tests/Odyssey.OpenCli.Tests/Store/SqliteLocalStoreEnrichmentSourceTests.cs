@@ -38,6 +38,7 @@ public sealed class SqliteLocalStoreEnrichmentSourceTests : IDisposable
         var source = new EnrichmentSource(ScanSourceType.Rss, "https://example.com/feed.xml", "Release Feed", "Atom feed for releases", true)
         {
             FirstVersion = "2.0.0",
+            EndVersion = "3.0.0",
         };
         await store.SaveEnrichmentSourcesAsync(integration.Id, [source], DateTime.UtcNow, CancellationToken.None);
 
@@ -48,6 +49,7 @@ public sealed class SqliteLocalStoreEnrichmentSourceTests : IDisposable
         await Assert.That(stored.Description).IsEqualTo("Atom feed for releases");
         await Assert.That(stored.IsVerified).IsTrue();
         await Assert.That(stored.FirstVersion).IsEqualTo("2.0.0");
+        await Assert.That(stored.EndVersion).IsEqualTo("3.0.0");
     }
 
     [Test]

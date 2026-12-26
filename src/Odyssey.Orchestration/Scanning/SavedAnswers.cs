@@ -116,7 +116,7 @@ internal sealed class SavedAnswers
         HashOf(new
         {
             odyVersion,
-            sources = sources.Select(s => new { s.Type, s.SafeUrl, s.PackageId, s.FirstVersion, s.Credential.IsAnonymous }),
+            sources = sources.Select(s => new { s.Type, s.SafeUrl, s.PackageId, s.FirstVersion, s.EndVersion, s.Credential.IsAnonymous }),
         });
 
     /// <summary>

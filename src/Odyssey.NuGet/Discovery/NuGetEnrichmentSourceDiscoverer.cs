@@ -97,12 +97,12 @@ internal sealed partial class NuGetEnrichmentSourceDiscoverer(
         && GitHubRepo.Parse(candidate.Url)?.FullName is { } repo
         && DotnetProductRepos.Contains(repo);
 
-    private static bool IsDotnetPlatformOnlyRepo(UrlCandidate candidate) =>
-        GitHubRepo.Parse(candidate.Url)?.FullName is { } repo && DotnetPlatformOnlyRepos.Contains(repo);
+    private static bool IsDotnetPlatformOnlyRepo(string url) =>
+        GitHubRepo.Parse(url)?.FullName is { } repo && DotnetPlatformOnlyRepos.Contains(repo);
 
     private static EnrichmentHint? WithoutDotnetPlatformRepos(EnrichmentHint hint)
     {
-        var candidates = hint.Candidates.Where(c => !IsDotnetPlatformOnlyRepo(c)).ToList();
+        var candidates = hint.Candidates.Where(c => !IsDotnetPlatformOnlyRepo(c.Url)).ToList();
         return candidates.Count == 0 ? null : new EnrichmentHint(candidates);
     }
 
@@ -121,6 +121,13 @@ internal sealed partial class NuGetEnrichmentSourceDiscoverer(
     private static bool IsInlined(NuGetRegistrationPage page) => page.Items is { Count: > 0 };
 
     private sealed record VmrFallback(EnrichmentHint Hint, int Major);
+
+    /// <summary>
+    /// A move to another repository at <paramref name="FirstVersion"/>. <paramref name="PreviousVersion"/>, the one
+    /// below it, still names <paramref name="Previous"/>; <paramref name="Summary"/> is its entry.
+    /// </summary>
+    private sealed record Move(
+        string FirstVersion, string PreviousVersion, NuGetCatalogEntry Summary, (string Url, string Name) Previous);
 
     private sealed record NuGetRegistrationIndex(
         [property: JsonPropertyName("items")] List<NuGetRegistrationPage>? Items);

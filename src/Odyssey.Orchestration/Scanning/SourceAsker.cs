@@ -34,10 +34,10 @@ internal sealed class SourceAsker(IReadOnlyList<EnricherBinding> enrichers, Sour
 
     private Task<SourceAnswer> AskInTurnAsync(
         EnricherBinding binding, string versionString, DateTime? releasedAt, CancellationToken cancellationToken) =>
-        binding.Source.AppliesTo(versionString)
-            ? budget.StartOf(binding.Source).RunAsync(
-                () => AskAsync(binding, versionString, releasedAt, cancellationToken), cancellationToken)
-            : Task.FromResult(SourceAnswer.Ended(binding.Source, EnrichmentEnding.BeforeFirstVersion));
+        binding.Source.OutOfRange(versionString) is { } ending
+            ? Task.FromResult(SourceAnswer.Ended(binding.Source, ending))
+            : budget.StartOf(binding.Source).RunAsync(
+                () => AskAsync(binding, versionString, releasedAt, cancellationToken), cancellationToken);
 
     /// <summary>
     /// Asks one enricher about one version, retrying once on a transient failure when the budget allows.

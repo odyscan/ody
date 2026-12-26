@@ -113,6 +113,23 @@ public sealed class MigrationGuideLookupTests : IDisposable
     }
 
     [Test]
+    public async Task ForAsync_PackageMoved_ListsItsCurrentRepository()
+    {
+        var package = await _fixture.SeedAsync("npm", "next", "15.0.0", "package.json");
+        await _fixture.LocalStore.SaveEnrichmentSourcesAsync(
+            package.Id,
+            [
+                new(ScanSourceType.GitHubReleases, "https://api.github.com/repos/before/repo/releases", "GitHub Releases", "", false) { EndVersion = "16.0.0" },
+                new(ScanSourceType.GitHubReleases, "https://api.github.com/repos/owner/repo/releases", "GitHub Releases", "", false) { FirstVersion = "16.0.0" },
+            ],
+            _clock.GetUtcNow().UtcDateTime, CancellationToken.None);
+
+        var (guides, _) = await Lookup().ForAsync(package, "15.0.0", To("16.0.0"), online: true, CancellationToken.None);
+
+        await Assert.That(guides.Select(g => g.Major)).IsEquivalentTo([(int?)16]);
+    }
+
+    [Test]
     public async Task ForAsync_NoGuideNamesACrossedMajor_ShowsTheOneThatNamesNone()
     {
         var package = await PackageAsync();

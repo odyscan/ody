@@ -276,6 +276,7 @@ internal sealed partial class LocalScanStore : IScanStore
                 Url = source.Url,
                 Credential = ambientGitHubToken.ForGitHubSource(source.Url),
                 FirstVersion = source.FirstVersion,
+                EndVersion = source.EndVersion,
             });
         }
 

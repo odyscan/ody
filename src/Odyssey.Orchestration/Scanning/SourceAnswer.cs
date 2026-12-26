@@ -18,9 +18,18 @@ internal sealed record SourceAnswer(ConfiguredSource Source, VersionEnrichment? 
 
     public static SourceAnswer Ended(ConfiguredSource source, EnrichmentEnding ending) => new(source, null, ending);
 
-    /// <summary>Why a version with no notes has none, per source, from what each source gave it.</summary>
-    public static string NoNotesReason(IReadOnlyList<SourceAnswer> answers) =>
-        answers.Count == 0
-            ? NoSourceConfigured
-            : string.Join("; ", answers.Select(a => $"{a.Source.Type.Word}: {a.Ending?.ReportText}"));
+    /// <summary>
+    /// Why a version with no notes has none, per source, from what each source gave it. A source that is for other
+    /// versions is named only when no source is for this one.
+    /// </summary>
+    public static string NoNotesReason(IReadOnlyList<SourceAnswer> answers)
+    {
+        if (answers.Count == 0)
+            return NoSourceConfigured;
+
+        var asked = answers.Where(a => !a.IsForOtherVersions).ToList();
+        return string.Join("; ", (asked.Count > 0 ? asked : answers).Select(a => $"{a.Source.Type.Word}: {a.Ending?.ReportText}"));
+    }
+
+    private bool IsForOtherVersions => Ending == EnrichmentEnding.BeforeFirstVersion || Ending == EnrichmentEnding.AfterLastVersion;
 }
