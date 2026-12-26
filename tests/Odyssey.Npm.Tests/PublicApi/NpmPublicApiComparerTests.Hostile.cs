@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Odyssey.Abstractions.Reporting;
 using static Odyssey.Npm.PublicApi.Tests.TestTarball;
 
 namespace Odyssey.Npm.PublicApi.Tests;
@@ -87,6 +88,43 @@ public sealed partial class NpmPublicApiComparerTests
             .Because("a small file would otherwise ask for millions of names");
     }
 
+    [Test]
+    public async Task CompareAsync_ManyNamesForAListOfHiddenOnes_SaysTheyCouldNotBeRead()
+    {
+        var hidden = Repeated(6_000, i => $"const _{i}:1;");
+        var aliases = Repeated(3_000, i => $"a as b{i},");
+
+        var found = await CompareAsync(
+            Types($"declare namespace a {{ {hidden} }} export {{ {aliases} }};"),
+            Types(Repeated(3_000, i => $"export declare namespace b{i} {{ const a: 1; }}")));
+
+        await Assert.That(found.NotCompared).IsEqualTo(Unreadable).Because("the whole list is walked again for each name");
+    }
+
+    [Test]
+    public async Task CompareAsync_ManyTypesExtendALongUnknownName_SaysTheyCouldNotBeRead()
+    {
+        var name = $"import('other'){string.Concat(Enumerable.Repeat(".a", 20_000))}";
+        var types = Types($"export type Base = {name}; {Repeated(6_000, i => $"export interface T{i} extends Base {{}}")}");
+
+        await Assert.That((await CompareAsync(types, types)).NotCompared).IsEqualTo(Unreadable)
+            .Because("the name is written again for each type");
+    }
+
+    [Test]
+    public async Task CompareAsync_ManyDeprecatedMembersOfALongTypeName_SaysTheListIsTooLong()
+    {
+        var type = new string('a', TypeScriptLexer.MaxNameLength);
+        var count = (PublicApiComparison.MaxLength / type.Length) + 1;
+
+        var found = await CompareAsync(
+            Types($"export interface {type} {{ {Repeated(count, i => $"m{i}:1;")} }}"),
+            Types($"export interface {type} {{ {Repeated(count, i => $"/** @deprecated {i} */ m{i}:1;")} }}"));
+
+        await Assert.That(found.NotCompared).IsEqualTo("the list of removed names is too long")
+            .Because("each message has its own line, which repeats the type's name");
+    }
+
     /// <summary>Each took from 10 seconds to a minute when the time grew with the square of the count.</summary>
     [Test]
     [Arguments("namespace blocks")]
@@ -139,6 +177,34 @@ public sealed partial class NpmPublicApiComparerTests
         var package = Of(("package.json", "{}"), ("index.d.ts", new string(' ', (int)PackageFiles.MaxKeptBytes + 1)));
 
         await Assert.That((await CompareAsync(Types(One), package)).NotCompared).IsEqualTo(Unreadable);
+    }
+
+    [Test]
+    public async Task CompareAsync_PackageJsonTooBig_SaysItCouldNotBeRead()
+    {
+        var manifest = $"{{\"a\":\"{new string('a', PackageFiles.MaxManifestBytes)}\"}}";
+
+        await Assert.That((await CompareAsync(Types(One), Of(("package.json", manifest), ("index.d.ts", One)))).NotCompared).IsEqualTo(Unreadable);
+    }
+
+    [Test]
+    public async Task CompareAsync_FileMetadataTooBig_SaysItCouldNotBeRead()
+    {
+        var package = WithMetadata(new string('a', PackageFiles.MaxHeaderBytes), ("index.d.ts", One));
+
+        await Assert.That((await CompareAsync(Types(One), package)).NotCompared).IsEqualTo(Unreadable)
+            .Because("it is read into memory whole before the file it is about");
+    }
+
+    [Test]
+    public async Task CompareAsync_BigFileBetweenTheTypes_IsSkipped()
+    {
+        var big = ("bundle.js", new string('a', PackageFiles.MaxHeaderBytes * 2));
+
+        var found = await CompareAsync(
+            Of(("package.json", "{}"), big, ("index.d.ts", One)), Of(("package.json", "{}"), big, ("index.d.ts", Two)));
+
+        await Assert.That(Lines(found)).IsEquivalentTo(["test: gone (index.d.ts)"]);
     }
 
     [Test]

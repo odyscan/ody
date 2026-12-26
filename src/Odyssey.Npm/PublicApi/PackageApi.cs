@@ -223,7 +223,11 @@ internal sealed class PackageApi
         return Unknown(name);
     }
 
-    private static ApiSymbol Unknown(string name) => new(name, null, []);
+    private ApiSymbol Unknown(string name)
+    {
+        Spend(name.Length / 8);
+        return new ApiSymbol(name, null, []);
+    }
 
     private ApiSymbol WholeModule(ApiScope module) =>
         _moduleSymbols.TryGetValue(module, out var known) ? known : _moduleSymbols[module] = new ApiSymbol(module.File, module, []);

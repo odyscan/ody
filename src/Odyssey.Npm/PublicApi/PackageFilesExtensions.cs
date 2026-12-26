@@ -33,10 +33,12 @@ internal static class PackageFilesExtensions
             {
                 foreach (var entry in exports.EnumerateObject().Where(entry => !entry.Name.Contains('*')))
                 {
-                    if ((files.Target(entry.Value) ?? (entry.Name == Main ? files.MainTypes() : null)) is { } file)
+                    if (files.Target(entry.Value) is { } file)
                         found[entry.Name] = file;
                 }
 
+                if (exports.TryGetProperty(Main, out _) && !found.ContainsKey(Main) && files.MainTypes() is { } types)
+                    found[Main] = types;
                 return found;
             }
 

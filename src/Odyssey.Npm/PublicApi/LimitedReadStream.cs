@@ -5,6 +5,9 @@ internal sealed class LimitedReadStream(Stream inner, long limit) : Stream
 {
     private long _read;
 
+    /// <summary>How many bytes may be read in all. It may change on the way, for a part with a limit of its own.</summary>
+    public long Limit { get; set; } = limit;
+
     public override bool CanRead => true;
 
     public override bool CanSeek => false;
@@ -27,7 +30,7 @@ internal sealed class LimitedReadStream(Stream inner, long limit) : Stream
     {
         var read = inner.Read(buffer);
         _read += read;
-        return _read > limit ? throw new InvalidDataException($"The package unpacks to more than {limit} bytes.") : read;
+        return _read > Limit ? throw new InvalidDataException($"The package unpacks to more than {Limit} bytes.") : read;
     }
 
     public override void Flush()

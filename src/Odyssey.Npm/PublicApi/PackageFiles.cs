@@ -20,10 +20,17 @@ internal sealed class PackageFiles
     /// <summary>Far above any real path.</summary>
     internal const int MaxPathLength = 1024;
 
+    /// <summary>Far above any real <c>package.json</c>.</summary>
+    internal const int MaxManifestBytes = 2 * 1024 * 1024;
+
+    /// <summary>The limit on what comes before each file's content, such as its name, which is read into memory whole.</summary>
+    internal const int MaxHeaderBytes = 1024 * 1024;
+
     private const string Manifest = "package.json";
 
     private static readonly string[] TypeEndings = [".d.ts", ".d.mts", ".d.cts"];
 
+    private long _kept;
     private readonly HashSet<string> _names = new(StringComparer.Ordinal);
     private readonly HashSet<string> _folders = new(StringComparer.Ordinal);
     private readonly Dictionary<string, byte[]?> _types = new(StringComparer.Ordinal);
@@ -46,27 +53,25 @@ internal sealed class PackageFiles
         var files = new PackageFiles();
         using var unpacked = new LimitedReadStream(new GZipStream(new MemoryStream(package), CompressionMode.Decompress), MaxUnpackedBytes);
         using var tar = new TarReader(unpacked);
-        var kept = 0L;
-        while (tar.GetNextEntry() is { } entry)
+        while (NextEntry(tar, unpacked) is { } entry)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (entry.EntryType is not (TarEntryType.RegularFile or TarEntryType.V7RegularFile) || entry.Name.IndexOf('/') is not (>= 0 and var slash))
-                continue;
+            if (entry.EntryType is TarEntryType.RegularFile or TarEntryType.V7RegularFile && entry.Name.IndexOf('/') is >= 0 and var slash)
+                files.Add(entry.Name[(slash + 1)..], entry);
 
-            var path = entry.Name[(slash + 1)..];
-            var isKept = path == Manifest || IsTypeFile(path);
-            files.AddName(path);
-            kept += path.Length + (isKept ? entry.Length : 0);
-            if (kept > MaxKeptBytes)
-                throw new InvalidDataException("The package has too many type definitions.");
-
-            if (!isKept)
-                continue;
-
-            files.Keep(path, entry.DataStream);
+            entry.DataStream?.CopyTo(Stream.Null);
         }
 
         return files;
+    }
+
+    /// <summary>The next file, with the content of the last one already behind.</summary>
+    private static TarEntry? NextEntry(TarReader tar, LimitedReadStream unpacked)
+    {
+        unpacked.Limit = Math.Min(MaxUnpackedBytes, unpacked.Position + MaxHeaderBytes);
+        var entry = tar.GetNextEntry();
+        unpacked.Limit = MaxUnpackedBytes;
+        return entry;
     }
 
     public static bool IsTypeFile(string path) => TypeEndings.Any(ending => path.EndsWith(ending, StringComparison.Ordinal));
@@ -86,6 +91,9 @@ internal sealed class PackageFiles
     /// <summary>The type definition file a module path means, or null when the package has none for it.</summary>
     public string? FindTypes(string path)
     {
+        if (path.Length > MaxPathLength)
+            return null;
+
         string[] places =
         [
             path,
@@ -102,6 +110,21 @@ internal sealed class PackageFiles
     public bool HasCode(string path) =>
         _folders.Contains(path) || _names.Contains(path)
         || _names.Contains($"{path}.js") || _names.Contains($"{path}.cjs") || _names.Contains($"{path}.mjs") || _names.Contains($"{path}.json");
+
+    private void Add(string path, TarEntry entry)
+    {
+        var isKept = path == Manifest || IsTypeFile(path);
+        AddName(path);
+        _kept += path.Length + (isKept ? entry.Length : 0);
+        if (_kept > MaxKeptBytes)
+            throw new InvalidDataException("The package has too many type definitions.");
+
+        if (path == Manifest && entry.Length > MaxManifestBytes)
+            throw new InvalidDataException("The package.json is too big.");
+
+        if (isKept)
+            Keep(path, entry.DataStream);
+    }
 
     private void AddName(string path)
     {
