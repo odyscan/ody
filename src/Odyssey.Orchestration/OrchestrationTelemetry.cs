@@ -26,6 +26,7 @@ internal static class OrchestrationTelemetry
 
     public const string OutcomeReuse = "reuse";
     public const string OutcomeProbe = "probe";
+    public const string OutcomeListed = "listed";
     public const string OutcomeEmpty = "empty";
     public const string OutcomeNoDiscoverer = "no-discoverer";
     public const string OutcomeFailed = "failed";

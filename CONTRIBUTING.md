@@ -15,12 +15,13 @@ written is in [`CODING_STANDARDS.md`](CODING_STANDARDS.md).
 
 - **Bug fixes and tests in `Odyssey.OpenCli`, and docs**: welcome. Open the PR directly.
 - **Migration guides**: welcome. See [Add a migration guide](#add-a-migration-guide).
-- **Repositories of packages ody finds no notes for**: welcome. See [Add a known repository](#add-a-known-repository).
+- **Sources of release notes ody does not find**: welcome. See
+  [Add a known source of release notes](#add-a-known-source-of-release-notes).
 - **New features, new commands or options, and new ecosystems**: open an issue first and wait until a
   maintainer agrees to it. A PR without one may be closed with a link back here.
 - **Any change to the shared projects**: `Odyssey.Abstractions`, `Odyssey.ConsoleUi`, `Odyssey.NuGet`,
   `Odyssey.Npm`, `Odyssey.Orchestration`, `Odyssey.Reporting` and the `Odyssey.Tests.Common*` projects.
-  Issue first, bug fixes included; the migration guide list and the known repository list are the exceptions.
+  Issue first, bug fixes included; the migration guide list and the known sources list are the exceptions.
   Code outside this repo builds on these projects, so a change there needs more care than it looks.
 
 Keep each PR to one change. A small PR gets reviewed sooner.
@@ -55,31 +56,38 @@ The file is one array. Add an object like this inside it, and keep the objects s
 No other code changes are needed: run the tests and open the PR. If you would rather not, open an issue with the
 package, the major and the link, and we add it.
 
-## Add a known repository
+## Add a known source of release notes
 
-`ody` finds release notes through the repository a package names. Some packages name none, or the wrong one. For those,
-[`known-sources.json`](src/Odyssey.Orchestration/Discovery/KnownSources/known-sources.json) lists the GitHub repository,
-by ecosystem and package id, in alphabetical order:
+`ody` finds release notes through the repository a package names. Some packages name none, or one without the notes. For those,
+[`known-sources.json`](src/Odyssey.Orchestration/Discovery/KnownSources/known-sources.json) lists the GitHub repository
+or the changelog web page, by ecosystem and package id, in alphabetical order:
 
 ```json
 {
+  "npm": {
+    "highcharts": "https://changelog.highcharts.com/"
+  },
   "nuget": {
     "jQuery": "jquery/jquery"
   }
 }
 ```
 
+- Prefer the repository. List a web page only when no repository has the notes.
 - `ody` reads the listed repository instead of the one the package names, for every version. So it must have the
   releases or the changelog of all of them.
+- `ody` reads a listed web page in addition to the repository the package names. The page must be `https`, list every
+  version under a heading of its own, such as "Highcharts v13.1.1", and hold them in its HTML, up to 4 MB. A page that
+  only links to one page per version, or that fills itself with JavaScript, gives nothing.
 - A workspace scanned before gets the missing notes at its next scans, 20 versions at a time. Notes it already has stay,
   even when they came from the wrong repository. To replace them, delete `.ody/ody.db`, then run `ody discover` and
   `ody scan`.
-- Link only the maintainers' own repository, under its current name.
+- Link only the maintainers' own repository, under its current name, or their own page, at the address it redirects to.
 - Add a package only when `ody` misses its notes. In the PR, show the "Not found" section of `ody report show <package>`
   without your entry.
 
 No other code changes are needed: run the tests and open the PR. If you would rather not, open an issue with the
-package and the repository, and we add it.
+package and the repository or page, and we add it.
 
 ## Build and test
 

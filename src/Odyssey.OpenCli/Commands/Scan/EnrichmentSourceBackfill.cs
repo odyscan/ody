@@ -15,8 +15,8 @@ namespace Odyssey.OpenCli.Commands.Scan;
 /// <summary>
 /// Finds and saves the enrichment sources (GitHub Releases, changelog, RSS) of the integrations that have none
 /// yet, several at once, before <c>scan</c> polls. A failed lookup is retried on the next scan; one that found
-/// nothing waits a week, or until <c>discover</c> sees a new version. A package whose saved sources are not those
-/// of the repository listed for it is looked up again, so an entry added in a new ody reaches workspaces that exist already.
+/// nothing waits a week, or until <c>discover</c> sees a new version. A package whose saved sources lack the
+/// one listed for it is looked up again, so an entry added in a new ody reaches workspaces that exist already.
 /// </summary>
 internal sealed class EnrichmentSourceBackfill(
     ILogger<EnrichmentSourceBackfill> logger,
@@ -43,7 +43,7 @@ internal sealed class EnrichmentSourceBackfill(
         List<InventoryEntry> pending = [];
         foreach (var entry in candidates.Where(CanBeLookedUp))
         {
-            if (IsStale(entry, stamp) || await MissesListedRepositoryAsync(entry, cancellationToken).ConfigureAwait(false))
+            if (IsStale(entry, stamp) || await MissesListedSourceAsync(entry, cancellationToken).ConfigureAwait(false))
             {
                 pending.Add(entry);
             }
@@ -182,10 +182,9 @@ internal sealed class EnrichmentSourceBackfill(
     private static bool CanBeLookedUp(InventoryEntry entry) =>
         HasEnrichmentDiscoverer(entry.Ecosystem) && !string.IsNullOrEmpty(entry.ResolvedFeedUrl);
 
-    private async Task<bool> MissesListedRepositoryAsync(InventoryEntry entry, CancellationToken cancellationToken) =>
-        KnownRepositories.Of(entry.Ecosystem, entry.Identifier) is { } listed
-        && KnownRepositories.IsMissingFrom(
-            await store.ListEnrichmentSourcesAsync(entry.Id, cancellationToken).ConfigureAwait(false), listed);
+    private async Task<bool> MissesListedSourceAsync(InventoryEntry entry, CancellationToken cancellationToken) =>
+        KnownSourceList.Of(entry.Ecosystem, entry.Identifier) is { } listed
+        && listed.IsMissingFrom(await store.ListEnrichmentSourcesAsync(entry.Id, cancellationToken).ConfigureAwait(false));
 
     private static bool IsStale(InventoryEntry entry, DateTime now) =>
         entry.EnrichmentSourcesDiscoveredAt is not { } lookedUp

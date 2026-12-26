@@ -76,6 +76,8 @@ public sealed class ReleasePageTests
     [Arguments("<h2>Support for F#</h2>", "## Support for F#")]
     [Arguments("<h2>5.8.0<a href='#x'>#</a></h2>", "## 5.8.0")]
     [Arguments("<a href='/v5'><h2>5.0.0</h2><p>Notes</p></a>", "## 5.0.0\n\nNotes")]
+    [Arguments("<details><summary> <span>Upgrade notes</span> </summary><ul><li>Use b</li></ul></details>", "###### Upgrade notes\n\n- Use b")]
+    [Arguments("<details><summary><h2>5.8.0</h2></summary><h3>Fixes</h3><p>Fast</p></details>", "## 5.8.0\n\n### Fixes\n\nFast")]
     [Arguments("<p>Use <code>a`b</code></p>", "Use ``a`b``")]
     [Arguments("<ul><li>Done. <p>Next</p></li></ul>", "- Done.\nNext")]
     public async Task Parse_AwkwardMarkup_KeepsItReadable(string body, string expected) =>

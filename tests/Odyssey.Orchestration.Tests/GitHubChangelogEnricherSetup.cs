@@ -2,6 +2,7 @@
 using Odyssey.Abstractions.Scanner;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Odyssey.Orchestration.ReleasePages;
 using Odyssey.Tests.Common;
 
 namespace Odyssey.Orchestration.Enrichers.Tests;
@@ -21,9 +22,14 @@ internal static class GitHubChangelogEnricherSetup
         HttpMessageHandler handler,
         ILogger<GitHubChangelogEnricher>? logger = null,
         TimeProvider? timeProvider = null) =>
-        new(new SingleClientHttpClientFactory(new HttpClient(handler)),
+        CreateEnricherWith(new SingleClientHttpClientFactory(new HttpClient(handler)), logger, timeProvider ?? TimeProvider.System);
+
+    private static GitHubChangelogEnricher CreateEnricherWith(
+        IHttpClientFactory clients, ILogger<GitHubChangelogEnricher>? logger, TimeProvider timeProvider) =>
+        new(clients,
+            new ReleasePageReader(clients, NullLogger<ReleasePageReader>.Instance, timeProvider),
             logger ?? NullLogger<GitHubChangelogEnricher>.Instance,
-            timeProvider ?? TimeProvider.System);
+            timeProvider);
 
     internal static (GitHubChangelogEnricher Enricher, FakeHttpMessageHandler Handler) CreateEnricher(
         TimeProvider? timeProvider = null)

@@ -1,6 +1,7 @@
 {
   "npm": {
     "handsontable": "handsontable/handsontable",
+    "highcharts": "https://changelog.highcharts.com/",
     "pdfjs-dist": "mozilla/pdf.js"
   },
   "nuget": {

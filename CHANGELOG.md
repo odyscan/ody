@@ -47,6 +47,10 @@ below, so add each change under Unreleased as it lands.
   to: `jQuery`, `jQuery.Validation`, `knockoutjs`, `Modernizr` and `Microsoft.jQuery.Unobtrusive.Validation` on NuGet,
   `handsontable` and the older versions of `pdfjs-dist` on npm. Workspaces scanned before get them at
   the next scans, 20 versions per package at a time.
+- Release notes for `highcharts`, read from the vendor's changelog page. The same list can now name a web page that has
+  every version, for packages whose repository has no notes.
+- A collapsible section on a release notes page, such as "Upgrade notes", counts as a section, so its items are listed as
+  migration steps.
 - The deprecation note of a NuGet package names the package its registry suggests instead.
 
 ### Changed
