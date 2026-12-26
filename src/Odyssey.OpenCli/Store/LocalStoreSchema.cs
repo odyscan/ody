@@ -12,7 +12,7 @@ internal static class LocalStoreSchema
     /// Bumped whenever any table's shape changes. Any other version, older or newer, has every data table
     /// dropped and rebuilt, so a bump costs a re-discover and a re-scan rather than a migration.
     /// </summary>
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
 
     private const string Tables = """
         CREATE TABLE IF NOT EXISTS integrations (
@@ -52,6 +52,8 @@ internal static class LocalStoreSchema
             is_verified     INTEGER NOT NULL DEFAULT 0,
             -- The oldest version the source applies to; NULL for every version.
             first_version   TEXT NULL,
+            -- The version from which another repository applies instead; NULL when the source still does.
+            end_version     TEXT NULL,
             PRIMARY KEY (integration_id, url)
         );
 

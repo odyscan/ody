@@ -12,6 +12,7 @@ public sealed class EnrichmentEndingTests
         yield return () => (EnrichmentEnding.Unreachable, "unreachable", "unreachable", true);
         yield return () => (EnrichmentEnding.ReturnedNothing, "returned nothing", "", false);
         yield return () => (EnrichmentEnding.BeforeFirstVersion, "before first version", "", false);
+        yield return () => (EnrichmentEnding.AfterLastVersion, "after last version", "", false);
         yield return () => (EnrichmentEnding.RateLimited, "rate-limited", "", true);
         yield return () => (EnrichmentEnding.Failing, "failing", "", true);
     }

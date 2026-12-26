@@ -166,6 +166,52 @@ public sealed class IntegrationScannerServiceEnrichmentEndingTests
     }
 
     [Test]
+    public async Task ScanAsync_VersionFromTheSourcesEndVersionOn_IsAfterItAndIsNotAsked()
+    {
+        var enricher = Substitute.For<IVersionEnricher>();
+        enricher.EnrichVersionAsync(Arg.Any<SourceDescriptor>(), Arg.Any<string>(), Arg.Any<DateTime?>(), Arg.Any<CancellationToken>())
+            .Returns(new VersionEnrichment(ScanSourceType.Changelog, "notes"));
+        _registrations.AddEnricher(ScanSourceType.Changelog, enricher);
+
+        var result = await Scan(
+            [
+                new ConfiguredSource(ScanSourceType.Changelog, "https://github.com/test/repo", null)
+                {
+                    Credential = AuthCredential.None, EndVersion = "1.3.0",
+                },
+            ],
+            "1.2.0", "1.3.0", "1.4.0");
+
+        await Assert.That(result.Versions.Select(v => v.NoNotesReason))
+            .IsEquivalentTo(["", "changelog: after last version", "changelog: after last version"])
+            .Because("the package had moved to another repository by then");
+        await enricher.Received(1).EnrichVersionAsync(
+            Arg.Any<SourceDescriptor>(), Arg.Any<string>(), Arg.Any<DateTime?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task ScanAsync_PackageMoved_TheReasonNamesOnlyTheRepositoryOfTheVersion()
+    {
+        _registrations.AddEnricher(ScanSourceType.Changelog, Substitute.For<IVersionEnricher>());
+
+        var result = await Scan(
+            [
+                new ConfiguredSource(ScanSourceType.Changelog, "https://github.com/test/before", null)
+                {
+                    Credential = AuthCredential.None, EndVersion = "1.3.0",
+                },
+                new ConfiguredSource(ScanSourceType.Changelog, "https://github.com/test/repo", null)
+                {
+                    Credential = AuthCredential.None, FirstVersion = "1.3.0",
+                },
+            ],
+            "1.2.0", "1.3.0");
+
+        await Assert.That(result.Versions.Select(v => v.NoNotesReason))
+            .IsEquivalentTo(["changelog: returned nothing", "changelog: returned nothing"]);
+    }
+
+    [Test]
     public async Task ScanAsync_SourceWithNoFirstVersion_EnrichesEveryVersion()
     {
         var enricher = Substitute.For<IVersionEnricher>();

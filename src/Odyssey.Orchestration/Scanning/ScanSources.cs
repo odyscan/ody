@@ -79,6 +79,7 @@ internal static class ScanSources
             Baseline = source.Baseline,
             DetectorState = source.DetectorState,
             FirstVersion = source.FirstVersion,
+            EndVersion = source.EndVersion,
         };
 
     private static bool DescribesSourceBehaviour(Exception failure) =>

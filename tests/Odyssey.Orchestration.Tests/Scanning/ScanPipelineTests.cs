@@ -400,7 +400,7 @@ public sealed class ScanPipelineTests
     }
 
     [Test]
-    public async Task ExecuteScan_HandsEachSourceItsStoredFirstVersion()
+    public async Task ExecuteScan_HandsEachSourceItsStoredVersionRange()
     {
         var source = new ScanSourceState
         {
@@ -409,6 +409,7 @@ public sealed class ScanPipelineTests
             Ecosystem = string.Empty,
             Url = "https://github.com/grpc/grpc-dotnet",
             FirstVersion = "2.47.0-pre1",
+            EndVersion = "3.0.0",
         };
         var store = new InMemoryScanStore { Target = Target([source]) };
         var scanner = FakeIntegrationScanner.Returning();
@@ -416,6 +417,7 @@ public sealed class ScanPipelineTests
         await CreatePipeline(store, scanner).ExecuteScanAsync(store.Target.Id);
 
         await Assert.That(scanner.LastRequest!.Sources.Single().FirstVersion).IsEqualTo("2.47.0-pre1");
+        await Assert.That(scanner.LastRequest!.Sources.Single().EndVersion).IsEqualTo("3.0.0");
     }
 
     [Test]

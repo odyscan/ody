@@ -97,12 +97,12 @@ internal sealed partial class NuGetEnrichmentSourceDiscoverer(
         && GitHubRepo.Parse(candidate.Url)?.FullName is { } repo
         && DotnetProductRepos.Contains(repo);
 
-    private static bool IsDotnetPlatformOnlyRepo(UrlCandidate candidate) =>
-        GitHubRepo.Parse(candidate.Url)?.FullName is { } repo && DotnetPlatformOnlyRepos.Contains(repo);
+    private static bool IsDotnetPlatformOnlyRepo(string url) =>
+        GitHubRepo.Parse(url)?.FullName is { } repo && DotnetPlatformOnlyRepos.Contains(repo);
 
     private static EnrichmentHint? WithoutDotnetPlatformRepos(EnrichmentHint hint)
     {
-        var candidates = hint.Candidates.Where(c => !IsDotnetPlatformOnlyRepo(c)).ToList();
+        var candidates = hint.Candidates.Where(c => !IsDotnetPlatformOnlyRepo(c.Url)).ToList();
         return candidates.Count == 0 ? null : new EnrichmentHint(candidates);
     }
 

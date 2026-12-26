@@ -57,6 +57,11 @@ public sealed class ScanSourceState
     public string? FirstVersion { get; init; }
 
     /// <summary>
+    /// The version from which another repository applies instead; <see langword="null"/> when this source still does.
+    /// </summary>
+    public string? EndVersion { get; init; }
+
+    /// <summary>
     /// What this source's detector remembers between scans (<see cref="ScanContext.DetectorState"/>).
     /// The pipeline replaces it only after the scan's versions commit.
     /// </summary>

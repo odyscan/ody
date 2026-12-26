@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Odyssey.Abstractions.Security.CredentialTrust;
@@ -51,7 +52,7 @@ internal sealed partial class EnrichmentSourceProber(
             throw new TransientHttpRequestException("Repository names could not be resolved.", ex);
         }
 
-        gitHubRepos = OnePerRepository(resolved);
+        gitHubRepos = WithPreviousRepositories(resolved);
 
         List<Task<ProbeOutcome>> probeTasks =
         [
@@ -147,6 +148,7 @@ internal sealed partial class EnrichmentSourceProber(
             IsVerified: false)
         {
             FirstVersion = target.FirstVersion,
+            EndVersion = target.EndVersion,
         };
 
     private static readonly ScanSourceType[] SourceTypeOrder =
@@ -155,15 +157,35 @@ internal sealed partial class EnrichmentSourceProber(
     private static int SourceTypeRank(ScanSourceType type) =>
         Array.IndexOf(SourceTypeOrder, type) is >= 0 and var rank ? rank : SourceTypeOrder.Length;
 
-    /// <summary>The target by its current name, without a start whose previous repository is this one renamed.</summary>
+    /// <summary>
+    /// The targets, each repository once, with the ones they moved from. A repository that a package moved from ends at
+    /// the move, even when a homepage still names it.
+    /// </summary>
+    private static List<RepoTarget> WithPreviousRepositories(RepoTarget[] resolved)
+    {
+        var previous = OnePerRepository(resolved.Select(t => t.Previous).OfType<RepoTarget>());
+        return
+        [
+            .. OnePerRepository(resolved).Where(t => !previous.Any(t.IsSameRepositoryAs)),
+            .. previous.Where(t => !t.IsGone),
+        ];
+    }
+
+    /// <summary>
+    /// The target by its current name, with the repository it moved from. When that one is this repository under an
+    /// older name, the target takes over its start.
+    /// </summary>
     private async Task<RepoTarget> ResolveAsync(RepoTarget target, CancellationToken ct)
     {
         var resolved = await ResolveRenameAsync(target, ct);
         if (resolved.Start?.PreviousRepositoryUrl is not { } previousUrl || GitHubRepo.Parse(previousUrl) is not (var owner, var repo))
             return resolved;
 
-        var previous = await ResolveRenameAsync(new RepoTarget(owner, repo, string.Empty, null), ct);
-        return previous.IsSameRepositoryAs(resolved) ? resolved with { Start = null } : resolved;
+        var previous = await ResolveAsync(
+            new RepoTarget(owner, repo, GitHubUrl.TreeFolder(previousUrl), resolved.Start.PreviousStart), ct);
+        return previous.IsSameRepositoryAs(resolved)
+            ? resolved with { Start = previous.Start, Previous = previous.Previous }
+            : resolved with { Previous = previous with { EndVersion = resolved.FirstVersion } };
     }
 
     /// <summary>
@@ -196,7 +218,7 @@ internal sealed partial class EnrichmentSourceProber(
             if (MayHideRename(response.StatusCode))
                 throw new HttpRequestException($"Repository page '{url}' answered {(int)response.StatusCode}", null, response.StatusCode);
 
-            return target;
+            return target with { IsGone = response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone };
         }
         catch (Exception ex) when (ex.IsPublicAddressRefusal())
         {
@@ -213,6 +235,15 @@ internal sealed partial class EnrichmentSourceProber(
     private sealed record RepoTarget(string Owner, string Repo, string Folder, SourceStart? Start)
     {
         public string? FirstVersion => Start?.FirstVersion;
+
+        /// <summary>The version from which the package names another repository, or null when it still names this one.</summary>
+        public string? EndVersion { get; init; }
+
+        /// <summary>The repository the package moved from, or null when it names none.</summary>
+        public RepoTarget? Previous { get; init; }
+
+        /// <summary>Whether GitHub says there is no such repository, or none the public can see.</summary>
+        public bool IsGone { get; init; }
 
         public bool IsSameRepositoryAs(RepoTarget other) => FullName.Equals(other.FullName, StringComparison.OrdinalIgnoreCase);
 

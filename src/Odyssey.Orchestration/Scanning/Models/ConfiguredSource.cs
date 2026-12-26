@@ -42,6 +42,11 @@ public sealed record ConfiguredSource(
     /// <summary>The oldest version this enrichment source applies to; <see langword="null"/> for every version.</summary>
     public string? FirstVersion { get; init; }
 
+    /// <summary>
+    /// The version from which another repository applies instead; <see langword="null"/> when this source still does.
+    /// </summary>
+    public string? EndVersion { get; init; }
+
     /// <summary>Whether this source is polled for versions, as opposed to read for change text.</summary>
     public bool IsRegistrySource => Ecosystem.Length > 0;
 
@@ -53,9 +58,17 @@ public sealed record ConfiguredSource(
     }
 
     /// <summary>
-    /// Whether this source's notes cover <paramref name="version"/>. Versions older than
-    /// <see cref="FirstVersion"/> name another repository.
+    /// Whether this source's notes cover <paramref name="version"/>. Versions older than <see cref="FirstVersion"/>,
+    /// and those from <see cref="EndVersion"/> on, name another repository.
     /// </summary>
-    internal bool AppliesTo(string version) =>
-        FirstVersion is null || !VersionNormalizer.IsNewerThan(FirstVersion, version);
+    internal bool AppliesTo(string version) => OutOfRange(version) is null;
+
+    /// <summary>Why <paramref name="version"/> is not this source's to answer, or null when it is.</summary>
+    internal EnrichmentEnding? OutOfRange(string version)
+    {
+        if (FirstVersion is not null && VersionNormalizer.IsNewerThan(FirstVersion, version))
+            return EnrichmentEnding.BeforeFirstVersion;
+
+        return EndVersion is null || VersionNormalizer.IsNewerThan(EndVersion, version) ? null : EnrichmentEnding.AfterLastVersion;
+    }
 }

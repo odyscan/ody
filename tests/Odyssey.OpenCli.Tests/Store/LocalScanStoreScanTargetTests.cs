@@ -291,7 +291,7 @@ public sealed class LocalScanStoreScanTargetTests : IDisposable
     }
 
     [Test]
-    public async Task LoadScanTargetAsync_EnrichmentSourceWithAFirstVersion_CarriesIt()
+    public async Task LoadScanTargetAsync_EnrichmentSourceWithAVersionRange_CarriesIt()
     {
         await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
         var entry = await _fixture.SaveAsync(NewEntry(ecosystem: "nuget", name: "Grpc.Core.Api", version: "2.46.6"));
@@ -302,6 +302,7 @@ public sealed class LocalScanStoreScanTargetTests : IDisposable
                     "https://api.github.com/repos/grpc/grpc-dotnet/releases", "GitHub Releases", "", false)
                 {
                     FirstVersion = "2.47.0-pre1",
+                    EndVersion = "3.0.0",
                 },
             ],
             DateTime.UtcNow,
@@ -309,8 +310,9 @@ public sealed class LocalScanStoreScanTargetTests : IDisposable
 
         var target = await _fixture.ScanStore.LoadScanTargetAsync(entry.Id, CancellationToken.None);
 
-        await Assert.That(target!.Sources.Single(s => s.Type == ScanSourceType.GitHubReleases).FirstVersion)
-            .IsEqualTo("2.47.0-pre1");
+        var releases = target!.Sources.Single(s => s.Type == ScanSourceType.GitHubReleases);
+        await Assert.That(releases.FirstVersion).IsEqualTo("2.47.0-pre1");
+        await Assert.That(releases.EndVersion).IsEqualTo("3.0.0");
     }
 
     [Test]

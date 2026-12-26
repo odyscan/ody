@@ -15,4 +15,9 @@ public sealed record DiscoveredEnrichmentSource(
 {
     /// <summary>The oldest version the source applies to, or <see langword="null"/> for every version.</summary>
     public string? FirstVersion { get; init; }
+
+    /// <summary>
+    /// The version from which another repository applies instead, or <see langword="null"/> when the source still does.
+    /// </summary>
+    public string? EndVersion { get; init; }
 }
