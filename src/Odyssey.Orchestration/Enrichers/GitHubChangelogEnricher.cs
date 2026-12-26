@@ -3,17 +3,20 @@ using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Scanner;
+using Odyssey.Orchestration.Discovery.KnownSources;
 using Odyssey.Orchestration.ReleasePages;
 using Odyssey.Orchestration.Scanning.Models;
 
 namespace Odyssey.Orchestration.Enrichers;
 
 /// <summary>
-/// Reads a version's section from a GitHub repository's changelog file, or from the changelog file a published npm
-/// package ships, on <c>cdn.jsdelivr.net</c>. Any other source is ignored.
+/// Reads a version's section from a GitHub repository's changelog file, from the changelog file a published npm
+/// package ships, on <c>cdn.jsdelivr.net</c>, or from a web page of <see cref="KnownSourceList"/>. Any other source is
+/// ignored.
 /// </summary>
 internal sealed partial class GitHubChangelogEnricher(
     IHttpClientFactory httpClientFactory,
+    ReleasePageReader releasePages,
     ILogger<GitHubChangelogEnricher> logger,
     TimeProvider timeProvider) : IVersionEnricher
 {
@@ -68,7 +71,8 @@ internal sealed partial class GitHubChangelogEnricher(
             return null;
 
         var repository = GitHubRepo.Parse(source.Url);
-        if (repository is null && !IsPackageFile(source.Url))
+        var isListedPage = repository is null && KnownSourceList.HasPage(source.Url);
+        if (repository is null && !isListedPage && !IsPackageFile(source.Url))
             return null;
 
         var normalizedVersion = version.TrimVersionPrefix();
@@ -79,29 +83,11 @@ internal sealed partial class GitHubChangelogEnricher(
 
         try
         {
-            var changelog = repository is (var owner, var repoName)
-                ? await GetChangelogAsync(owner, repoName, NamedFileUrl(source.Url), source.Credential, cancellationToken)
-                : await GetPackageFileAsync(source.Url, cancellationToken);
-            if (changelog is null)
-            {
-                activity?.SetTag(EnrichmentEnding.SpanTagName, EnrichmentEnding.NoSource.SpanTag);
-                return null;
-            }
-
-            var section = changelog.Text.SectionOf(normalizedVersion);
-            var enrichment = string.IsNullOrEmpty(section)
-                ? null
-                : SectionNotes(changelog, section, changelog.Url, source.PackageId);
-            if (enrichment is null && repository is not null)
-                enrichment = await ReadAtTagAsync(changelog, normalizedVersion, source, cancellationToken);
-
-            if (enrichment is null)
-            {
-                RecordMiss(changelog, normalizedVersion, activity);
-                return null;
-            }
-
-            activity?.SetStatus(ActivityStatusCode.Ok);
+            var enrichment = isListedPage
+                ? await ReadListedPageAsync(source.Url, normalizedVersion, activity, cancellationToken)
+                : await ReadFileAsync(repository, source, normalizedVersion, activity, cancellationToken);
+            if (enrichment is not null)
+                activity?.SetStatus(ActivityStatusCode.Ok);
             return enrichment;
         }
         catch (TransientHttpRequestException ex)
@@ -120,6 +106,31 @@ internal sealed partial class GitHubChangelogEnricher(
             activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
             throw;
         }
+    }
+
+    /// <summary>The version's section of the repository's changelog file, or of the package's when there is no repository.</summary>
+    private async Task<VersionEnrichment?> ReadFileAsync(
+        GitHubRepo? repository, SourceDescriptor source, string version, Activity? activity, CancellationToken cancellationToken)
+    {
+        var changelog = repository is (var owner, var repoName)
+            ? await GetChangelogAsync(owner, repoName, NamedFileUrl(source.Url), source.Credential, cancellationToken)
+            : await GetPackageFileAsync(source.Url, cancellationToken);
+        if (changelog is null)
+        {
+            activity?.SetTag(EnrichmentEnding.SpanTagName, EnrichmentEnding.NoSource.SpanTag);
+            return null;
+        }
+
+        var section = changelog.Text.SectionOf(version);
+        var enrichment = string.IsNullOrEmpty(section)
+            ? null
+            : SectionNotes(changelog, section, changelog.Url, source.PackageId);
+        if (enrichment is null && repository is not null)
+            enrichment = await ReadAtTagAsync(changelog, version, source, cancellationToken);
+
+        if (enrichment is null)
+            RecordMiss(changelog.Url, changelog.Text.Length, version, isReadable: changelog.Text.LacksOnly(version), activity);
+        return enrichment;
     }
 
     /// <summary>
@@ -205,16 +216,18 @@ internal sealed partial class GitHubChangelogEnricher(
 
     private static Changelog Parse(string url, string content) => new(url, new ChangelogText(content));
 
-    /// <summary>Tags and logs why <paramref name="changelog"/> gave <paramref name="version"/> no section.</summary>
-    private void RecordMiss(Changelog changelog, string version, Activity? activity)
+    /// <summary>
+    /// Tags and logs why the changelog at <paramref name="url"/> gave <paramref name="version"/> no section:
+    /// <paramref name="isReadable"/> when it has sections for other versions.
+    /// </summary>
+    private void RecordMiss(string url, int length, string version, bool isReadable, Activity? activity)
     {
-        var unreadable = !changelog.Text.LacksOnly(version);
         activity?.SetTag(
-            EnrichmentEnding.SpanTagName, (unreadable ? EnrichmentEnding.Unreadable : EnrichmentEnding.Absent).SpanTag);
-        if (unreadable)
-            LogUnreadable(changelog.Url, changelog.Text.Length, version);
+            EnrichmentEnding.SpanTagName, (isReadable ? EnrichmentEnding.Absent : EnrichmentEnding.Unreadable).SpanTag);
+        if (isReadable)
+            logger.LogDebug("Changelog {Url} has no section for {Version}.", url.ToCredentialSafeUrl(), version);
         else
-            logger.LogDebug("Changelog {Url} has no section for {Version}.", changelog.Url.ToCredentialSafeUrl(), version);
+            LogUnreadable(url, length, version);
     }
 
     /// <summary>Content arrived but no section for this version could be read from it.</summary>

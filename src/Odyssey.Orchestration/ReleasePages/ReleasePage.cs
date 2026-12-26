@@ -30,7 +30,7 @@ internal sealed partial class ReleasePage
     public bool IsEmpty => _lines is [""];
 
     /// <summary>Two versions of one product. An article may have headings for "Node.js 22.0" and "Angular 19.0".</summary>
-    private bool ListsVersions => _headings
+    public bool ListsVersions => _headings
         .Where(heading => heading.Version.Length > 0)
         .GroupBy(heading => heading.Product, StringComparer.OrdinalIgnoreCase)
         .Any(product => product.DistinctBy(heading => heading.Version).Skip(1).Any());

@@ -88,6 +88,7 @@ internal sealed partial class PageMarkdown
             case ['h', >= '1' and <= '6' and var level]:
                 WriteHeading(element, level - '0');
                 break;
+            case "summary" when element.QuerySelector("h1, h2, h3, h4, h5, h6") is null:
             case "p" when IsBoldLabel(element):
                 WriteHeading(element, LabelLevel);
                 break;

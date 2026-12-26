@@ -38,7 +38,8 @@ advisory. `--all` shows them.
 `ody scan` reads:
 
 - The package registry or feed: nuget.org, the npm registry, or the feeds your config names.
-- GitHub releases and changelogs, and RSS feeds, for release notes.
+- GitHub releases and changelogs, and RSS feeds, for release notes. For a few packages, the changelog page on the
+  vendor's website.
 - [jsDelivr](https://www.jsdelivr.com/), for the changelog an npm package from the public registry ships, when
   no other source has notes for a version.
 - The [OSV](https://osv.dev/) database, for security advisories.

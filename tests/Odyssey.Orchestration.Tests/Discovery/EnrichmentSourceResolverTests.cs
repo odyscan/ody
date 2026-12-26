@@ -100,6 +100,24 @@ public sealed class EnrichmentSourceResolverTests
     }
 
     [Test]
+    [Arguments("https://github.com/highcharts/highcharts-dist", 2)]
+    [Arguments(null, 1)]
+    public async Task ResolveAsync_PackageWithAListedPage_AddsItToWhatTheMetadataGives(string? repository, int sources)
+    {
+        var discoverer = new FakeDiscoverer { Ecosystem = "npm", Hint = repository is null ? null : HintFor(repository) };
+        var prober = new FakeProber
+        {
+            Result = [new ScannerSource(ScanSourceType.GitHubReleases, "https://api.github.com/repos/highcharts/highcharts-dist/releases", "GitHub Releases", "", false)],
+        };
+        var resolver = Create(new FakeKnownProvider(), prober, discoverer);
+
+        var result = await resolver.ResolveAsync("npm", "highcharts", RegistryUrl, AuthCredential.None, CancellationToken.None);
+
+        await Assert.That(result).Count().IsEqualTo(sources);
+        await Assert.That(result.Single(s => s.Type == ScanSourceType.Changelog).Url).IsEqualTo("https://changelog.highcharts.com/");
+    }
+
+    [Test]
     public async Task ResolveAsync_KnownProviderEmpty_FallsThroughToDiscoveryAndProbe()
     {
         var discoverer = new FakeDiscoverer { Hint = HintFor("https://github.com/owner/repo") };
@@ -163,6 +181,27 @@ public sealed class EnrichmentSourceResolverTests
         var span = spans.Single(a => a.GetTagItem(OrchestrationTelemetry.IntegrationNameTag) as string == name);
         await Assert.That(span.GetTagItem(OrchestrationTelemetry.OutcomeTag)).IsEqualTo(OrchestrationTelemetry.OutcomeFailed)
             .Because("a trace must show the probe failed, not just that it ended");
+    }
+
+    [Test]
+    public async Task ResolveAsync_OnlyAListedPage_CountsItOnTheSpan()
+    {
+        var spans = new ConcurrentBag<Activity>();
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = s => s.Name == OrchestrationTelemetry.Name,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = spans.Add,
+        };
+        ActivitySource.AddActivityListener(listener);
+        const string spelledLikeNoOtherTest = "HighCharts";
+        var resolver = Create(new FakeKnownProvider(), new FakeProber(), new FakeDiscoverer { Ecosystem = "npm" });
+
+        await resolver.ResolveAsync("npm", spelledLikeNoOtherTest, RegistryUrl, AuthCredential.None, CancellationToken.None);
+
+        var span = spans.Single(a => a.GetTagItem(OrchestrationTelemetry.IntegrationNameTag) as string == spelledLikeNoOtherTest);
+        await Assert.That(span.GetTagItem(OrchestrationTelemetry.OutcomeTag)).IsEqualTo("listed");
+        await Assert.That(span.GetTagItem(OrchestrationTelemetry.CountTag)).IsEqualTo(1);
     }
 
     private static EnrichmentSourceResolver Create(

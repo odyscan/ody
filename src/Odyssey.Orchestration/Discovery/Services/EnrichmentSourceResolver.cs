@@ -11,8 +11,9 @@ namespace Odyssey.Orchestration.Discovery.Services;
 
 /// <summary>
 /// Finds a package's enrichment sources: the known ones, else those probed from its listed repository
-/// (<see cref="KnownRepositories"/>), else from the hints in its metadata. Stores nothing. A failed metadata read or
-/// probe throws instead of returning empty, so a caller never records a failure as "found nothing".
+/// (<see cref="KnownSourceList"/>), else from the hints in its metadata, with its listed web page. Stores nothing. A
+/// failed metadata read or probe throws instead of returning empty, so a caller never records a failure as "found
+/// nothing".
 /// </summary>
 public sealed class EnrichmentSourceResolver(
     IEnumerable<IEnrichmentSourceDiscoverer> discoverers,
@@ -45,15 +46,23 @@ public sealed class EnrichmentSourceResolver(
             return known;
         }
 
-        var hint = KnownRepositories.Of(ecosystem, integrationName) is { } listed
-            ? EnrichmentHint.From((listed.Url, UrlKind.Repository))
+        var listed = KnownSourceList.Of(ecosystem, integrationName);
+        var hint = listed?.Repository is { } repository
+            ? EnrichmentHint.From((repository.Url, UrlKind.Repository))
             : await DiscoverHintAsync(ecosystem, integrationName, registrySourceUrl, credential, activity, cancellationToken);
-        if (hint is null)
-        {
-            return [];
-        }
+        var probed = hint is null ? [] : await ProbeAsync(hint, ecosystem, integrationName, activity, cancellationToken);
 
-        return await ProbeAsync(hint, ecosystem, integrationName, activity, cancellationToken);
+        return listed?.Page is { } page ? WithListedPage(probed, page, activity) : probed;
+    }
+
+    private static IReadOnlyList<DiscoveredEnrichmentSource> WithListedPage(
+        IReadOnlyList<DiscoveredEnrichmentSource> probed, DiscoveredEnrichmentSource page, Activity? activity)
+    {
+        activity?.SetTag(OrchestrationTelemetry.OutcomeTag, OrchestrationTelemetry.OutcomeListed);
+        activity?.SetTag(OrchestrationTelemetry.CountTag, probed.Count + 1);
+        OrchestrationTelemetry.EnrichmentSourcesResolved.Add(
+            1, new KeyValuePair<string, object?>(OrchestrationTelemetry.OutcomeTag, OrchestrationTelemetry.OutcomeListed));
+        return [.. probed, page];
     }
 
     private async Task<IReadOnlyList<DiscoveredEnrichmentSource>> ReuseKnownAsync(
