@@ -198,27 +198,6 @@ public sealed class LocalReportWriterUnresolvedTests : IDisposable
     }
 
     [Test]
-    [Arguments("https://example.test/notes", true)]
-    [Arguments("http://example.test/notes", true)]
-    [Arguments("http://169.254.169.254/latest/meta-data", false)]
-    [Arguments("http://[::1]/", false)]
-    [Arguments("http://localhost:8080/", false)]
-    [Arguments("http://127.0.0.1./", false)]
-    [Arguments("http://localhost./", false)]
-    [Arguments("http://app.localhost/", false)]
-    [Arguments("http://metadata.google.internal/", false)]
-    [Arguments("http://printer.LOCAL/", false)]
-    [Arguments("http://router.lan/", false)]
-    [Arguments("http://nas.home.arpa/", false)]
-    [Arguments("https://internal.example.test/", true)]
-    [Arguments("https://user:secret@example.test/", false)]
-    [Arguments("javascript:alert(1)", false)]
-    [Arguments("see the site", false)]
-    [Arguments("", false)]
-    public async Task Openable_KeepsOnlyWebLinksToANamedHost(string url, bool kept) =>
-        await Assert.That(UnresolvedUpgrade.Openable(url)).IsEqualTo(kept ? url : string.Empty);
-
-    [Test]
     public async Task WriteReportsAsync_ReportFromBeforeTheLinks_GainsThemWithoutCountingAnUpdate()
     {
         var entry = await SeedAsync();

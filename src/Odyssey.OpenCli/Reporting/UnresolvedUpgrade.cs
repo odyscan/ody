@@ -1,6 +1,5 @@
-using Odyssey.Abstractions;
-using Odyssey.Abstractions.Scanner;
 using Odyssey.OpenCli.Store;
+using Odyssey.Orchestration.Scanning;
 using Odyssey.Orchestration.Scanning.MigrationGuides;
 
 namespace Odyssey.OpenCli.Reporting;
@@ -12,9 +11,6 @@ namespace Odyssey.OpenCli.Reporting;
 internal sealed record UnresolvedUpgrade(
     IReadOnlyList<string> VersionsWithoutNotes, IReadOnlyList<int> MajorsWithoutGuide, IReadOnlyList<string> CandidateUrls)
 {
-    /// <summary>Endings that only a local network or the machine itself gives a name.</summary>
-    private static readonly string[] LocalEndings = [".localhost", ".local", ".internal", ".lan", ".home.arpa"];
-
     /// <summary>What <paramref name="report"/> leaves open, or null when nothing is missing.</summary>
     public static UnresolvedUpgrade? Of(ChangeReportRecord report)
     {
@@ -32,27 +28,9 @@ internal sealed record UnresolvedUpgrade(
             return null;
         }
 
-        IEnumerable<string> urls = [.. content.UnreadNotesPages ?? [], .. report.SourceUrls.Select(GitHubUrl.SourcePage), content.Homepage];
         return new UnresolvedUpgrade(
             versions,
             majors,
-            [.. urls.Select(Openable).Where(url => url.Length > 0).DistinctBy(url => url.TrimEnd('/'), StringComparer.Ordinal)]);
+            CandidateLinks.Of(content.UnreadNotesPages ?? [], report.SourceUrls, content.Homepage));
     }
-
-    /// <summary>
-    /// <paramref name="url"/> when an agent may be told to open it, or empty. Package authors choose these links, so one
-    /// to an IP address or a local name, which would reach the reader's own network, is dropped.
-    /// </summary>
-    public static string Openable(string url) =>
-        VersionEnrichment.Linkable(url) is { Length: > 0 } link
-        && new Uri(link) is { HostNameType: UriHostNameType.Dns } uri
-        && IsPublicName(uri.Host.TrimEnd('.'))
-            ? link
-            : string.Empty;
-
-    /// <summary>No top-level domain starts with a digit, but the last part of an IP address does, as in <c>127.0.0.1.</c></summary>
-    private static bool IsPublicName(string host) =>
-        host.LastIndexOf('.') is > 0 and var dot
-        && char.IsAsciiLetter(host[dot + 1])
-        && !LocalEndings.Any(ending => host.EndsWith(ending, StringComparison.OrdinalIgnoreCase));
 }

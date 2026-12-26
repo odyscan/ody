@@ -23,6 +23,18 @@ public sealed record IntegrationVersion(
     public string ReleaseNotesUrl { get; init; } = string.Empty;
 
     /// <summary>
+    /// <see cref="VersionDelta.UnreadNotesPage"/>, set when the row is created without notes; a store drops it once notes
+    /// arrive. Unchecked, so it goes through <see cref="CandidateLinks"/> before anyone sees it.
+    /// </summary>
+    public string UnreadNotesPage { get; init; } = string.Empty;
+
+    /// <summary>
+    /// The package's homepage as the registry states it for this version; empty when it names none. Unchecked, so it
+    /// goes through <see cref="CandidateLinks"/> before anyone sees it.
+    /// </summary>
+    public string Homepage { get; init; } = string.Empty;
+
+    /// <summary>
     /// A new row for a delta, its stored notes narrowed to one enrichment; every enrichment still reaches the
     /// report writer. The id is made here, not by the store: the transition needs it before anything is saved,
     /// and the SQLite store has no default to fall back on.
@@ -39,6 +51,8 @@ public sealed record IntegrationVersion(
         {
             ReleaseNotesKind = notes?.Kind ?? EnrichmentKind.Unspecified,
             ReleaseNotesUrl = notes?.Url ?? string.Empty,
+            UnreadNotesPage = notes is null ? delta.UnreadNotesPage : string.Empty,
+            Homepage = delta.Homepage,
         };
     }
 

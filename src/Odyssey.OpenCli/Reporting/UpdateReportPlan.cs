@@ -20,8 +20,6 @@ internal sealed record UpdateReportPlan
 {
     private const string UnknownBaseline = "unknown";
 
-    private const int MaxUnreadNotesPages = 3;
-
     public required ReportInputs Inputs { get; init; }
 
     public required string FromVersion { get; init; }
@@ -153,25 +151,15 @@ internal sealed record UpdateReportPlan
             HasReadPublicApi = !PublicApi.MayRetry,
             HasUnreadNotes = hasUnreadNotes,
             UnreadNotesPages = UnreadNotesPages(),
-            Homepage = UnresolvedUpgrade.Openable(Newest.Homepage),
+            Homepage = CandidateLinks.Openable(Newest.Homepage),
         };
 
-    /// <summary>
-    /// Newest first, since a package that gives each version its own page would fill the report with them. Null when
-    /// none is known because the registry failed to answer.
-    /// </summary>
-    private string[]? UnreadNotesPages()
+    /// <summary>Null when none is known because the registry failed to answer.</summary>
+    private IReadOnlyList<string>? UnreadNotesPages()
     {
-        string[] pages =
-        [
-            .. Deltas.Reverse()
-                .Where(d => d.Enrichments.StoredNotes() is null)
-                .Select(d => UnresolvedUpgrade.Openable(d.UnreadNotesPage))
-                .Where(page => page.Length > 0)
-                .Distinct(StringComparer.Ordinal)
-                .Take(MaxUnreadNotesPages),
-        ];
-        return pages.Length == 0 && Deltas.Any(d => d.HasReadGap) ? null : pages;
+        var pages = CandidateLinks.NotesPages(
+            Deltas.Reverse().Where(d => d.Enrichments.StoredNotes() is null).Select(d => d.UnreadNotesPage));
+        return pages.Count == 0 && Deltas.Any(d => d.HasReadGap) ? null : pages;
     }
 
     /// <summary>
