@@ -4,14 +4,15 @@ using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Scanner;
 using Odyssey.Abstractions.Security.CredentialTrust;
+using Odyssey.Orchestration.Enrichers;
 using Odyssey.Orchestration.Scanning.Probers;
 
 namespace Odyssey.Orchestration.Scanning.MigrationGuides;
 
 /// <summary>
 /// Finds a repository's migration guides. With a GitHub token, the root and its <c>docs</c> folder are listed, and
-/// <c>packages</c> when a guide's path could name a package: three requests at most. Without one only the root names
-/// are tried, which costs no API quota.
+/// <c>packages</c> when a guide's path could name a package: three requests at most, each sent once more without the
+/// token when GitHub rejects it. Without one only the root names are tried, which costs no API quota.
 /// </summary>
 public sealed class MigrationGuideFinder(
     IHttpClientFactory httpClientFactory,
@@ -33,8 +34,9 @@ public sealed class MigrationGuideFinder(
         var client = httpClientFactory.CreateClient(EnrichmentSourceProber.HttpClientName);
         try
         {
-            return await ListTreeAsync(client, repository, credential, cancellationToken).ConfigureAwait(false)
-                ?? await GuessRootNamesAsync(client, repository, cancellationToken).ConfigureAwait(false);
+            return credential.IsAnonymous
+                ? await GuessRootNamesAsync(client, repository, cancellationToken).ConfigureAwait(false)
+                : await ListTreeAsync(client, repository, credential, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException
                                    || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
@@ -53,17 +55,13 @@ public sealed class MigrationGuideFinder(
     private static string Escaped(string path) => string.Join('/', path.Split('/').Select(Uri.EscapeDataString));
 
     /// <summary>
-    /// The guides at the root and anywhere under its <c>docs</c> folder, or null to guess the root names instead. Not
-    /// the whole tree: a large monorepo's runs to megabytes, and guides sit at the root or under <c>docs</c>.
+    /// The guides at the root and anywhere under its <c>docs</c> folder, or null when a listing was refused: the root
+    /// names are not guessed then, since none names a major and the guide that does would be taken as absent. Not the
+    /// whole tree: a large monorepo's runs to megabytes, and guides sit at the root or under <c>docs</c>.
     /// </summary>
     private async Task<MigrationGuideListing?> ListTreeAsync(
         HttpClient client, GitHubRepo repository, AuthCredential credential, CancellationToken cancellationToken)
     {
-        if (credential.IsAnonymous)
-        {
-            return null;
-        }
-
         var trees = $"https://api.github.com/repos/{repository.FullName}/git/trees";
         var root = await EntriesAsync(client, credential, $"{trees}/HEAD", cancellationToken).ConfigureAwait(false);
         if (root is null)
@@ -92,7 +90,7 @@ public sealed class MigrationGuideFinder(
 
         var underPackages = await EntriesAsync(client, credential, $"{trees}/{packages.Sha}", cancellationToken).ConfigureAwait(false);
         return underPackages is null
-            ? throw new HttpRequestException($"The packages of {repository.FullName} could not be listed")
+            ? null
             : ListingOf(repository, guides, [.. underPackages.Where(e => e.Type == "tree").Select(e => e.Path)]);
     }
 
@@ -116,8 +114,13 @@ public sealed class MigrationGuideFinder(
 
         if (!response.IsSuccessStatusCode)
         {
-            logger.LogDebug("Listing {Url} answered {Status}; trying the root names", url, (int)response.StatusCode);
-            return null;
+            logger.LogDebug("Listing {Url} answered {Status}", url, (int)response.StatusCode);
+            var isTokenRejected = !credential.IsAnonymous
+                && response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
+                && !response.IsTransientFailure();
+            return isTokenRejected
+                ? await EntriesAsync(client, AuthCredential.None, url, cancellationToken).ConfigureAwait(false)
+                : null;
         }
 
         await using var body = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);

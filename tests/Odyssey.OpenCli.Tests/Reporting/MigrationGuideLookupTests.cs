@@ -169,6 +169,20 @@ public sealed class MigrationGuideLookupTests : IDisposable
     }
 
     [Test]
+    public async Task ForAsync_ListingAgainFails_ShowsTheKeptGuides()
+    {
+        var package = await PackageAsync();
+        await Lookup().ForAsync(package, "15.0.0", To("17.0.0"), online: true, CancellationToken.None);
+        _clock.Advance(TimeSpan.FromDays(1));
+        _down = true;
+
+        var (guides, couldNotLook) = await Lookup().ForAsync(package, "15.0.0", To("18.0.0"), online: true, CancellationToken.None);
+
+        await Assert.That(guides.Select(g => g.Major)).IsEquivalentTo([(int?)16, 17]);
+        await Assert.That(couldNotLook).IsTrue();
+    }
+
+    [Test]
     [Arguments(true, null)]
     [Arguments(false, "https://api.github.com/repos/owner/repo/releases")]
     public async Task ForAsync_NoRepositoryOrOffline_SendsNothing(bool online, string? releasesUrl)

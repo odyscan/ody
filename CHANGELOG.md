@@ -61,6 +61,12 @@ below, so add each change under Unreleased as it lands.
   sources or ody itself changed. To look them all up again now, delete `.ody/ody.db`, then run `ody discover` and
   `ody scan`.
 
+### Fixed
+
+- When GitHub refuses to list a repository, such as at a rate limit, a report keeps the migration guide it had, and a
+  major upgrade without one stays High. Before, the guide could disappear and the upgrade drop to Medium for a day.
+  When GitHub rejects the token itself, such as an expired one, ody asks again without it.
+
 ## [0.3.0] - 2026-12-24
 
 ### Breaking
