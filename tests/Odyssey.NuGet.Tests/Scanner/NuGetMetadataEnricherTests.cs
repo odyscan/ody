@@ -129,14 +129,16 @@ public sealed class NuGetMetadataEnricherTests
     }
 
     [Test]
-    public async Task EnrichVersionAsync_ServiceIndexThrows_ReturnsNull()
+    public async Task EnrichVersionAsync_ServiceIndexThrows_ReturnsNullAndReportsTheGap()
     {
+        var gaps = ReadGaps.Track();
         var serviceIndex = new ThrowingServiceIndex();
         var enricher = CreateEnricher(serviceIndex);
 
         var result = await enricher.EnrichVersionAsync(MakeSource(), "1.0.0", null, CancellationToken.None);
 
         await Assert.That(result).IsNull();
+        await Assert.That(gaps.Any).IsTrue();
     }
 
     private sealed class ThrowingServiceIndex : INuGetServiceIndex

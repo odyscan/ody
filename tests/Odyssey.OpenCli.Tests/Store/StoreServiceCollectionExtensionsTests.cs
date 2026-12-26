@@ -38,6 +38,19 @@ public sealed class StoreServiceCollectionExtensionsTests
     }
 
     [Test]
+    public async Task AddOpenCliStore_AfterTheScanEngines_KeepsAnswersInTheWorkspace()
+    {
+        using var tempDir = TempDir.Create();
+        var services = new ServiceCollection().AddLogging();
+        services.AddIntegrationScanner();
+        services.AddOpenCliStore(tempDir.Path);
+
+        await using var provider = services.BuildServiceProvider();
+
+        await Assert.That(provider.GetRequiredService<ISavedAnswerStore>()).IsTypeOf<SavedAnswerStore>();
+    }
+
+    [Test]
     public async Task AddOpenCliStore_TheVersionStoreSeesTheLocalStoresIntegrations()
     {
         using var temp = TempWorkspace.Create("odyssey-di-shared");

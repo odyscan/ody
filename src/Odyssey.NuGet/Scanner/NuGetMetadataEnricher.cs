@@ -34,6 +34,7 @@ internal sealed class NuGetMetadataEnricher(
             logger.LogWarning(ex,
                 "Failed to fetch NuGet releaseNotes for {PackageId} {Version}",
                 source.PackageId, version);
+            ReadGaps.Report();
         }
 
         if (releaseNotes is not null)
@@ -52,6 +53,7 @@ internal sealed class NuGetMetadataEnricher(
             logger.LogWarning(ex,
                 "Failed to enrich NuGet metadata for {PackageId} {Version}",
                 source.PackageId, version);
+            ReadGaps.Report();
             return null;
         }
 

@@ -152,6 +152,7 @@ public sealed class GitHubReleasesEnricherLinkedPageTests
     public async Task EnrichVersionAsync_PageThatDoesNotAnswer_KeepsTheOwnTextAndRetriesATemporaryError(
         HttpStatusCode status, EnrichmentKind kind)
     {
+        var gaps = ReadGaps.Track();
         var (enricher, handler) = CreateEnricher();
         Lists(handler, Release("v5.8.2", 1));
         handler.AddResponse(Post, status, "");
@@ -160,5 +161,6 @@ public sealed class GitHubReleasesEnricherLinkedPageTests
 
         await Assert.That(result?.Text).IsEqualTo(Body);
         await Assert.That(result?.Kind).IsEqualTo(kind).Because("a scan asks again only for weak notes");
+        await Assert.That(gaps.Any).IsEqualTo(status == HttpStatusCode.BadGateway);
     }
 }

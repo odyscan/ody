@@ -18,7 +18,8 @@ internal sealed class IntegrationScannerService(
     ILogger<IntegrationScannerService> logger,
     TimeProvider timeProvider,
     IEnumerable<IDetectedVersionResolver> detectedVersionResolvers,
-    Ecosystems ecosystems) : IIntegrationScanner
+    Ecosystems ecosystems,
+    ISavedAnswerStore savedAnswers) : IIntegrationScanner
 {
     public async Task<ScanResult> ScanAsync(
         ScanRequest request,
@@ -122,7 +123,9 @@ internal sealed class IntegrationScannerService(
         enrichActivity?.SetTag("enricher.count", enricherSources.Count);
         enrichActivity?.SetTag("awaiting_notes.count", request.VersionsAwaitingNotes.Count);
 
-        return await EnrichmentRun.For(sourceFactory, enricherSources, detectorSources, timeProvider, logger).EnrichAsync(
+        var saved = await SavedAnswers.LoadAsync(
+            savedAnswers, request, timeProvider.GetUtcNow().UtcDateTime, logger, cancellationToken);
+        return await EnrichmentRun.For(sourceFactory, enricherSources, detectorSources, saved, timeProvider, logger).EnrichAsync(
             versions.ToEnrich, request.VersionsAwaitingNotes, versions.Unique, request.TracksPrerelease, cancellationToken);
     }
 

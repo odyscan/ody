@@ -113,6 +113,7 @@ internal sealed partial class GitHubChangelogEnricher
         catch (TransientHttpRequestException ex)
         {
             logger.LogDebug(ex, "Changelog {Url} at a tag was rate-limited or hit a temporary error.", url.ToCredentialSafeUrl());
+            ReadGaps.Report();
             return null;
         }
     }

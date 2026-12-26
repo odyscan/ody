@@ -17,6 +17,7 @@ internal sealed class EnrichmentRun(
     SourceBudget budget,
     LinkedChangelogReader linkedChangelogs,
     PackageChangelogReader packageChangelogs,
+    SavedAnswers saved,
     ILogger logger)
 {
     /// <summary>How many versions are looked up at once.</summary>
@@ -34,12 +35,14 @@ internal sealed class EnrichmentRun(
 
     /// <summary>
     /// A run over the sources that have an enricher, falling back to the changelogs the packages of
-    /// <paramref name="detectorSources"/> ship, judging retry hints by <paramref name="clock"/>.
+    /// <paramref name="detectorSources"/> ship, judging retry hints by <paramref name="clock"/>. It asks only about the
+    /// versions <paramref name="saved"/> has no answer for.
     /// </summary>
     public static EnrichmentRun For(
         VersionSourceFactory sourceFactory,
         IReadOnlyList<ConfiguredSource> enricherSources,
         IReadOnlyList<ConfiguredSource> detectorSources,
+        SavedAnswers saved,
         TimeProvider clock,
         ILogger logger)
     {
@@ -58,6 +61,7 @@ internal sealed class EnrichmentRun(
             new SourceBudget(clock, logger),
             new LinkedChangelogReader(changelogEnricher, OnlyPackageOf([.. enricherSources, .. detectorSources]), logger),
             new PackageChangelogReader(PackageLocators(sourceFactory, detectorSources), changelogEnricher, logger),
+            saved,
             logger);
     }
 
@@ -99,7 +103,7 @@ internal sealed class EnrichmentRun(
                 [.. versionStrings
                     .Where(v => VersionNormalizer.IsReported(v, tracksPrerelease))
                     .Distinct(StringComparer.Ordinal)
-                    .Select(v => (v, versions.GetValueOrDefault(v)?.ReleasedAt))],
+                    .Select(v => versions.GetValueOrDefault(v) ?? new VersionInfo(v, null))],
                 cancellationToken))
             .ToDictionary(answer => answer.Version, StringComparer.Ordinal);
         foreach (var answer in answers.Values.Where(a => a.Notes.Count == 0))
@@ -123,7 +127,7 @@ internal sealed class EnrichmentRun(
             answer.Notes,
             ParseMetadata(answer.Version, version?.Metadata, logger))
         {
-            NoNotesReason = answer.Notes.Count > 0 ? string.Empty : SourceAnswer.NoNotesReason(answer.Sources),
+            NoNotesReason = answer.NoNotesReason,
             HasUnansweredSource = answer.HasUnansweredSource,
         };
 
@@ -155,7 +159,9 @@ internal sealed class EnrichmentRun(
         CancellationToken cancellationToken)
     {
         var answers = await AnswerAsync(
-            [.. awaitingNotes.Select(stored => (stored.Key, versions.GetValueOrDefault(stored.Key)?.ReleasedAt ?? stored.Value))],
+            [.. awaitingNotes.Select(stored => versions.GetValueOrDefault(stored.Key) is { } listed
+                ? listed with { ReleasedAt = listed.ReleasedAt ?? stored.Value }
+                : new VersionInfo(stored.Key, stored.Value))],
             cancellationToken);
         return answers
             .Where(answer => answer.Notes.Count > 0)
@@ -178,13 +184,34 @@ internal sealed class EnrichmentRun(
                 g.SelectMany(p => _versionsParkingLeftWithoutNotes.GetValueOrDefault(p.Source) ?? []).Distinct().Count())),
     ];
 
+    /// <summary>The saved answers, and what <see cref="AskAsync"/> finds for the other versions, saved in turn.</summary>
+    /// <returns>One answer per version, in no fixed order.</returns>
+    private async Task<IReadOnlyList<VersionAnswer>> AnswerAsync(
+        IReadOnlyList<VersionInfo> versions, CancellationToken cancellationToken)
+    {
+        List<VersionAnswer> reused = [];
+        List<VersionInfo> toAsk = [];
+        foreach (var version in versions)
+        {
+            if (saved.Find(version) is { } answer)
+                reused.Add(VersionAnswer.From(answer));
+            else
+                toAsk.Add(version);
+        }
+
+        var asked = await AskAsync(toAsk, cancellationToken);
+        await saved.SaveAsync([.. toAsk.Zip(asked)], cancellationToken);
+
+        return [.. reused, .. asked];
+    }
+
     /// <summary>
     /// Asks every enricher about each version and reads the changelog file their registry notes link to, then,
     /// for those with no changelog section yet, the changelog the package ships.
     /// </summary>
     /// <returns>One answer per version, in their order.</returns>
-    private async Task<IReadOnlyList<VersionAnswer>> AnswerAsync(
-        IReadOnlyList<(string Version, DateTime? ReleasedAt)> versions, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<VersionAnswer>> AskAsync(
+        IReadOnlyList<VersionInfo> versions, CancellationToken cancellationToken)
     {
         var answers = new VersionAnswer[versions.Count];
         var alone = Math.Min(VersionsReadAlone, versions.Count);
@@ -205,10 +232,14 @@ internal sealed class EnrichmentRun(
     private async Task<VersionAnswer> AnswerFromSourcesAsync(
         string version, DateTime? releasedAt, CancellationToken cancellationToken)
     {
+        var gaps = ReadGaps.Track();
         var sources = await _sources.AskEveryAsync(version, releasedAt, cancellationToken);
         var notes = await linkedChangelogs.AddToAsync(
             [.. sources.Select(a => a.Enrichment).OfType<VersionEnrichment>()], version, cancellationToken);
-        return new VersionAnswer(version, sources, PackageNotes.Of(notes, version), linkedChangelogs.MayHaveMissed(version));
+        return new VersionAnswer(version, sources, PackageNotes.Of(notes, version), linkedChangelogs.MayHaveMissed(version))
+        {
+            HasReadGap = gaps.Any,
+        };
     }
 
     /// <summary>

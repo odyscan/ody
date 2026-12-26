@@ -1,4 +1,5 @@
 using System.Net;
+using Odyssey.Abstractions.Scanner;
 using Odyssey.Tests.Common;
 using static Odyssey.Orchestration.Enrichers.Tests.GitHubChangelogEnricherSetup;
 
@@ -95,6 +96,7 @@ public sealed class GitHubChangelogEnricherTagTests
     [Test]
     public async Task EnrichVersionAsync_TransientAnswerAtTheTag_IsAMiss()
     {
+        var gaps = ReadGaps.Track();
         var (enricher, handler) = CreateEnricher();
         handler.AddResponse(DefaultBranch, NewerOnly);
         handler.AddResponse(AtTag("v1.0.0"), HttpStatusCode.TooManyRequests, string.Empty);
@@ -103,6 +105,7 @@ public sealed class GitHubChangelogEnricherTagTests
 
         await Assert.That(result).IsNull()
             .Because("a rate-limited tag read must not fail the source, whose default-branch file still serves other versions");
+        await Assert.That(gaps.Any).IsTrue();
     }
 
     [Test]

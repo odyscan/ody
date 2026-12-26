@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions.Scanner;
@@ -273,10 +274,15 @@ public sealed partial class NuGetReleaseNotesProviderTests
     }
 
     [Test]
-    public async Task GetReleaseNotesAsync_CatalogEntryFetchFails_ReturnsNull()
+    [Arguments(HttpStatusCode.NotFound, false)]
+    [Arguments(HttpStatusCode.TooManyRequests, true)]
+    [Arguments(HttpStatusCode.ServiceUnavailable, true)]
+    public async Task GetReleaseNotesAsync_CatalogEntryFetchFails_ReturnsNull(HttpStatusCode status, bool mayAnswerLater)
     {
+        var gaps = ReadGaps.Track();
         var handler = new FakeCatalogHttpHandler()
-            .AddResponse(LeafUrl, $$"""{"catalogEntry":"{{CatalogEntryUrl}}"}""");
+            .AddResponse(LeafUrl, $$"""{"catalogEntry":"{{CatalogEntryUrl}}"}""")
+            .AddStatus(CatalogEntryUrl, status);
 
         var provider = CreateProvider(handler);
 
@@ -284,6 +290,7 @@ public sealed partial class NuGetReleaseNotesProviderTests
             ServiceIndexUrl, "testpkg", "1.0.0", AuthCredential.None, CancellationToken.None);
 
         await Assert.That(result).IsNull();
+        await Assert.That(gaps.Any).IsEqualTo(mayAnswerLater);
     }
 
     /// <summary>A dead link from the package author is ordinary: the version is still reported.</summary>

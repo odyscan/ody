@@ -27,12 +27,15 @@ internal sealed class FakeScannerRegistrations : IKeyedServiceProvider
         _services[(typeof(IPublishedCommitReader), sourceType)] = reader;
 
     public IntegrationScannerService CreateScanner(
-        ILogger<IntegrationScannerService>? logger = null, TimeProvider? timeProvider = null) =>
+        ILogger<IntegrationScannerService>? logger = null,
+        TimeProvider? timeProvider = null,
+        ISavedAnswerStore? savedAnswers = null) =>
         new(new VersionSourceFactory(this, NullLogger<VersionSourceFactory>.Instance),
             logger ?? NullLogger<IntegrationScannerService>.Instance,
             timeProvider ?? TimeProvider.System,
             [],
-            BuiltInEcosystems.Facts);
+            BuiltInEcosystems.Facts,
+            savedAnswers ?? new NoSavedAnswerStore());
 
     public object? GetService(Type serviceType) => null;
 
