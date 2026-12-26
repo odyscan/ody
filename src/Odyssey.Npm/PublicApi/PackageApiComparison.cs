@@ -45,6 +45,7 @@ internal sealed class PackageApiComparison(PackageApi before, PackageApi after)
     {
         var was = before.Exports(wasIn);
         var now = after.Exports(nowIn);
+        before.Spend(was.Links.Count + now.Outside.Count);
         var passesOnMore = !now.Outside.IsSubsetOf(was.Outside);
         List<string> lost = [];
         foreach (var (name, old) in was.Links.OrderBy(link => link.Key, StringComparer.Ordinal))
@@ -75,7 +76,7 @@ internal sealed class PackageApiComparison(PackageApi before, PackageApi after)
 
         var shown = name == ApiLink.Default ? was.Name : name;
         if (was.Deprecated is null && now.Deprecated is { } message)
-            _deprecated.Add((owner, null, null, shown, message));
+            AddDeprecated(owner, null, null, shown, message);
 
         var type = prefix + shown;
         before.Spend(type.Length);
@@ -127,9 +128,14 @@ internal sealed class PackageApiComparison(PackageApi before, PackageApi after)
                 continue;
             }
 
-            _length += name.Length + message.Length;
-            _deprecated.Add((type, was.Owners[name], symbol, name, message));
+            AddDeprecated(type, was.Owners[name], symbol, name, message);
         }
+    }
+
+    private void AddDeprecated(string type, ApiSymbol? owner, ApiSymbol? symbol, string name, string message)
+    {
+        _length += type.Length + name.Length + message.Length;
+        _deprecated.Add((type, owner, symbol, name, message));
     }
 
     private static bool IsHidden(string name) => name.StartsWith('_') || name.StartsWith('ɵ');
