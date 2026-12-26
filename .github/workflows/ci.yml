@@ -12,8 +12,9 @@ env:
   DOTNET_NOLOGO: '1'
 
 # Supersede a PR's older run on each push.
+# Drafts get their own group, so a push to a draft can't cancel the run that marking the PR ready started.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event.pull_request.draft }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
