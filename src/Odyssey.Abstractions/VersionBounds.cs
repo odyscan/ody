@@ -7,7 +7,7 @@ public static class VersionBounds
     /// Longest release notes kept for a version; the rest is dropped. A stored column width matches it, so
     /// change both together.
     /// </summary>
-    public const int MaxReleaseNotesLength = 5000;
+    public const int MaxReleaseNotesLength = 20_000;
 
     /// <summary>
     /// Longest release-notes link kept; a longer one is dropped whole. A stored column width matches it.

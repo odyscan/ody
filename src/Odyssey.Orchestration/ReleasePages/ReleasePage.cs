@@ -67,14 +67,30 @@ internal sealed partial class ReleasePage
     }
 
     /// <summary>The version's own section, or null when the page does not list versions or leaves this one out.</summary>
-    public string? SectionOf(string version)
-    {
-        if (!ListsVersions)
-            return null;
+    public string? SectionOf(string version) =>
+        ListsVersions ? SectionOf(version, heading => heading.Version) : null;
 
-        var start = _headings.FindIndex(h => h.Version.Length > 0 && h.Version.Spells(version, padded: false));
+    /// <summary>
+    /// The section for <paramref name="version"/> of one product of a page that lists several, by the product's whole
+    /// name, or null when the page has none.
+    /// </summary>
+    public string? SectionOf(string version, string product) =>
+        SectionOf(version, heading => heading.VersionOf(product));
+
+    /// <summary>
+    /// The version's section of the page's main product: the first one whose heading names none of
+    /// <paramref name="otherProducts"/>.
+    /// </summary>
+    public string? MainSectionOf(string version, IReadOnlyList<string> otherProducts) =>
+        ListsVersions
+            ? SectionOf(version, heading => otherProducts.Contains(heading.Product, StringComparer.OrdinalIgnoreCase) ? string.Empty : heading.Version)
+            : null;
+
+    private string? SectionOf(string version, Func<Heading, string> versionOf)
+    {
+        var start = _headings.FindIndex(h => versionOf(h) is { Length: > 0 } named && named.Spells(version, padded: false));
         if (start < 0)
-            start = _headings.FindIndex(h => h.Version.Length > 0 && h.Version.Spells(version, padded: true));
+            start = _headings.FindIndex(h => versionOf(h) is { Length: > 0 } named && named.Spells(version, padded: true));
         if (start < 0)
             return null;
 
@@ -106,22 +122,29 @@ internal sealed partial class ReleasePage
 
     private static IEnumerable<Heading> HeadingsOf(string[] lines)
     {
-        var insideCode = false;
-        for (var i = 0; i < lines.Length; i++)
+        foreach (var (i, (line, isCode)) in PageMarkdown.MarkCode(lines).Index())
         {
-            insideCode ^= lines[i].StartsWith(PageMarkdown.CodeFence, StringComparison.Ordinal);
-            var level = lines[i].AsSpan().IndexOfAnyExcept('#');
-            if (insideCode || level <= 0 || lines[i][level] != ' ')
+            var level = line.AsSpan().IndexOfAnyExcept('#');
+            if (isCode || level <= 0 || line[level] != ' ')
                 continue;
 
-            var text = lines[i][(level + 1)..];
+            var text = line[(level + 1)..];
             var version = VersionHeadingRegex().Match(text);
             yield return new Heading(i, level, text, version.Groups["product"].Value, version.Groups["version"].Value);
         }
     }
 
     /// <summary>A heading of the page. <c>Version</c> is empty when it is not one, and <c>Product</c> is the word before it.</summary>
-    private sealed record Heading(int Line, int Level, string Text, string Product, string Version);
+    private sealed record Heading(int Line, int Level, string Text, string Product, string Version)
+    {
+        /// <summary>The version that follows <paramref name="product"/>, or empty when the heading is not one of its.</summary>
+        public string VersionOf(string product) =>
+            Text.StartsWith($"{product} ", StringComparison.OrdinalIgnoreCase)
+            && VersionHeadingRegex().Match(Text[(product.Length + 1)..]) is { Success: true } match
+            && match.Groups["product"].Length == 0
+                ? match.Groups["version"].Value
+                : string.Empty;
+    }
 
     /// <summary>A heading that is a version: <c>16.7.0</c>, <c>NUnit 5.0.0 - Sept 27</c>, but not <c>Changes in 5.0</c>.</summary>
     [GeneratedRegex(

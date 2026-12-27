@@ -35,6 +35,9 @@ internal static partial class ChangelogClassifier
         + Emphasis
         + @"\s+[-–—]\s+";
 
+    /// <summary>The start of an entry: its list marker, if it has one, and after a marker also a category label.</summary>
+    private const string EntryStart = "(?:" + ListItemPrefix + "(?:" + Emphasis + CategoryLabel + ")?)?";
+
     /// <summary>Verbs that count in any document, past tense so they describe what a release did.</summary>
     private const string PastVerbs = "Added|New|Introduced|Implemented|Removed|Dropped|Deprecated|Obsoleted";
 
@@ -89,7 +92,7 @@ internal static partial class ChangelogClassifier
     /// don't match, and neither does "Breaking changes: none". A package tag may come before it.
     /// </summary>
     [GeneratedRegex(
-        "^" + ListItemPrefix + "?" + PackageTag + "?" + Emphasis
+        "^" + EntryStart + PackageTag + "?" + Emphasis
         + @"(?:\[\s*" + Emphasis + "BREAKING(?:[ -]CHANGES?)?" + Emphasis + @"\s*\](?!\()"
         + "|" + @"BREAKING(?:[ -]CHANGES?)?" + Emphasis + @"\s*:(?!" + Emphasis + @"\s*(?:none|nothing|n/?a)\b))",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: MatchTimeoutMs)]
@@ -100,7 +103,7 @@ internal static partial class ChangelogClassifier
     /// match. Bare <c>upgrade</c> / <c>migrate</c> are left out: "Upgraded the bundled zlib" is no step.
     /// </summary>
     [GeneratedRegex(
-        "^" + ListItemPrefix + "?" + Emphasis
+        "^" + EntryStart + Emphasis
         + "(?:action required|manual intervention|you must|to migrate)" + WordEnd,
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: MatchTimeoutMs)]
     private static partial Regex ImperativeRegex();
@@ -195,7 +198,7 @@ internal static partial class ChangelogClassifier
 
     /// <summary>A conventional-commit prefix, the shape GitHub's auto-generated release notes use.</summary>
     [GeneratedRegex(
-        "^" + ListItemPrefix + @"?(?<type>[A-Za-z]+)(?:\([^)]*\))?(?<bang>!)?:\s",
+        "^" + EntryStart + @"(?<type>[A-Za-z]+)(?:\([^)]*\))?(?<bang>!)?:\s",
         RegexOptions.CultureInvariant, matchTimeoutMilliseconds: MatchTimeoutMs)]
     private static partial Regex ConventionalPrefixRegex();
 }

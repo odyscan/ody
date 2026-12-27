@@ -14,7 +14,9 @@ public sealed class GitHubChangelogEnricherListedPageTests
         <!doctype html><title>Changelog</title><body><h1>Changelog</h1>
         <h2>Highcharts Gantt v13.1.1</h2><ul><li>Gantt fix</li></ul>
         <h2>Highcharts v13.1.1</h2><ul><li>Chart fix</li></ul>
-        <h2>Highcharts Maps v13.1.1</h2><ul><li>Map fix</li></ul>
+        <h2>Highcharts Dashboards v13.1.1</h2><ul><li>Dashboard fix</li></ul>
+        <h2>Highcharts Maps v13.1.1</h2><p>For every map.</p><ol><li>Removed mapNav.</li></ol><pre>- a sample</pre>
+        <ul><li><b>Breaking:</b><ul><li>mapView moved.</li></ul></li></ul>
         <h2>Highcharts v13.1.0</h2><ul><li>Older fix</li></ul>
         <details class="upgrade-notes"><summary> <span class="upgrade-label">UPGRADE NOTES</span> <span class="upgrade-toggle">
         <span class="toggle-expand">EXPAND</span> <span class="toggle-collapse">COLLAPSE</span> </span> </summary>
@@ -22,7 +24,7 @@ public sealed class GitHubChangelogEnricherListedPageTests
         """;
 
     [Test]
-    public async Task EnrichVersionAsync_ListedPage_GivesThePackagesOwnSection()
+    public async Task EnrichVersionAsync_ListedPageWithOtherProducts_AddsTheirSectionsWithTheProductOnEachItem()
     {
         var (enricher, handler) = CreateEnricher();
         handler.AddResponse("changelog.highcharts.com", Page);
@@ -30,7 +32,13 @@ public sealed class GitHubChangelogEnricherListedPageTests
         var notes = await enricher.EnrichVersionAsync(MakeSource(url: PageUrl), "13.1.1", null, CancellationToken.None);
 
         await Assert.That(notes).IsEqualTo(new VersionEnrichment(
-            ScanSourceType.Changelog, "## Highcharts v13.1.1\n\n- Chart fix", PageUrl, EnrichmentKind.ChangelogSection));
+            ScanSourceType.Changelog,
+            "## Highcharts v13.1.1\n\n- Chart fix\n\n"
+            + "## Highcharts Maps v13.1.1\n\nFor every map.\n\n1. Highcharts Maps - Removed mapNav.\n\n```\n- a sample\n```\n\n"
+            + "- **Breaking:**\n  - Highcharts Maps - mapView moved.\n\n"
+            + "## Highcharts Gantt v13.1.1\n\n- Highcharts Gantt - Gantt fix",
+            PageUrl,
+            EnrichmentKind.ChangelogSection));
     }
 
     /// <summary>The page's own markup, whose heading holds the words of its button too.</summary>
