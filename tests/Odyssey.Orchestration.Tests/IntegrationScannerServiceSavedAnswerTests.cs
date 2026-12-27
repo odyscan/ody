@@ -3,6 +3,7 @@ using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.Orchestration.Scanning.Models;
 using Odyssey.Tests.Common;
 using Odyssey.Tests.Common.Orchestration;
+using CompiledAssembly = System.Reflection.Assembly;
 
 namespace Odyssey.Orchestration.Scanning.Tests;
 
@@ -225,23 +226,41 @@ public sealed class IntegrationScannerServiceSavedAnswerTests
     ];
 
     [Test]
-    public async Task ScanAsync_SavesUnderTheRunningOdyVersion()
+    public async Task ScanAsync_SavesUnderTheRunningOdyBuild()
     {
         var request = Listing(NotesOf, Old("1.2.0"));
 
         await ScanAsync(request, FirstScan);
 
-        await Assert.That(SavedAnswers.OdyVersion).IsNotEmpty();
-        await Assert.That(_saved.LastAskedOf).IsEqualTo(SavedAnswers.AskedOf(SavedAnswers.OdyVersion, request.Sources));
+        await Assert.That(_saved.LastAskedOf).IsEqualTo(SavedAnswers.AskedOf(SavedAnswers.OdyBuild, request.Sources));
     }
 
     [Test]
-    public async Task AskedOf_AnotherOdyVersion_Differs()
+    [MethodDataSource(nameof(ScanningProjects))]
+    public async Task OdyBuild_NamesTheCompiledCodeOfEveryScanningProject(string project)
+    {
+        var compiled = CompiledAssembly.Load(project).ManifestModule.ModuleVersionId.ToString("N");
+
+        await Assert.That(SavedAnswers.OdyBuild).Contains(compiled)
+            .Because("an answer found by other code may be wrong, and a Debug build has no commit id to tell them apart");
+    }
+
+    [Test]
+    public async Task AskedOf_AnotherOdyBuild_Differs()
     {
         var sources = Listing(NotesOf).Sources;
 
         await Assert.That(SavedAnswers.AskedOf("0.3.0", sources)).IsNotEqualTo(SavedAnswers.AskedOf("0.2.0", sources))
             .Because("a newer ody may read more from the same source");
+    }
+
+    /// <summary>Orchestration and the projects its compiled code uses.</summary>
+    public static IEnumerable<string> ScanningProjects()
+    {
+        var orchestration = typeof(SavedAnswers).Assembly;
+        return orchestration.GetReferencedAssemblies().Append(orchestration.GetName())
+            .Select(assembly => assembly.Name!)
+            .Where(name => name.StartsWith("Odyssey.", StringComparison.Ordinal));
     }
 
     private static string NotesOf(string version) => version == WithoutNotes ? string.Empty : $"Notes of {version}";

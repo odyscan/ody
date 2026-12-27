@@ -157,7 +157,7 @@ internal static class LocalStoreSchema
         );
 
         -- What the enrichment sources answered about a version, so a repeat scan need not ask again. asked_of is
-        -- a hash of the sources and the ody version. answer is a JSON SavedAnswer; another ody version never reads it.
+        -- a hash of the sources and the ody build. answer is a JSON SavedAnswer; another ody build never reads it.
         CREATE TABLE IF NOT EXISTS saved_answers (
             integration_id TEXT NOT NULL REFERENCES integrations(id) ON DELETE CASCADE,
             version        TEXT NOT NULL,

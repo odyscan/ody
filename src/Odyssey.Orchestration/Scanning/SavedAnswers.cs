@@ -4,12 +4,14 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Scanner;
+using Odyssey.Npm;
+using Odyssey.NuGet;
 using Odyssey.Orchestration.Scanning.Models;
 
 namespace Odyssey.Orchestration.Scanning;
 
 /// <summary>
-/// The answers earlier scans of one integration saved, less than a week old and from the same sources and ody version,
+/// The answers earlier scans of one integration saved, less than a week old and from the same sources and ody build,
 /// so the scan asks only about the other versions. When the store fails, the scan goes on as if nothing were saved.
 /// </summary>
 /// <remarks>One per scan.</remarks>
@@ -21,8 +23,16 @@ internal sealed class SavedAnswers
     /// <summary>Maintainers often add or fix notes in the days after a release, so its answers are not saved yet.</summary>
     private static readonly TimeSpan SettlesAfter = TimeSpan.FromDays(7);
 
-    internal static readonly string OdyVersion = typeof(SavedAnswers).Assembly
-        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? string.Empty;
+    /// <summary>
+    /// The version and the compiled code of every project that decides an answer. Debug builds of different code share
+    /// one version.
+    /// </summary>
+    internal static readonly string OdyBuild = string.Join(' ',
+    [
+        typeof(SavedAnswers).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion,
+        .. new[] { typeof(SavedAnswers), typeof(VersionInfo), typeof(NuGetEcosystem), typeof(NpmEcosystem) }
+            .Select(type => type.Module.ModuleVersionId.ToString("N")),
+    ]);
 
     private readonly ISavedAnswerStore _store;
     private readonly Guid _integrationId;
@@ -36,7 +46,7 @@ internal sealed class SavedAnswers
     {
         _store = store;
         _integrationId = request.IntegrationId;
-        _askedOf = AskedOf(OdyVersion, request.Sources);
+        _askedOf = AskedOf(OdyBuild, request.Sources);
         _now = now;
         _byVersion = byVersion;
         _logger = logger;
@@ -112,10 +122,10 @@ internal sealed class SavedAnswers
     /// A hash of all that decides what a source answers, so an answer from before any of it changed is not used. Gaining
     /// a credential counts, since a private repository answers an anonymous request with nothing.
     /// </summary>
-    internal static string AskedOf(string odyVersion, IReadOnlyList<ConfiguredSource> sources) =>
+    internal static string AskedOf(string odyBuild, IReadOnlyList<ConfiguredSource> sources) =>
         HashOf(new
         {
-            odyVersion,
+            odyBuild,
             sources = sources.Select(s => new { s.Type, s.SafeUrl, s.PackageId, s.FirstVersion, s.EndVersion, s.Credential.IsAnonymous }),
         });
 
