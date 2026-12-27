@@ -59,4 +59,3 @@ The epic is odyscan/ody#60. What is left:
 - **More ecosystems**: Maven and Gradle, PyPI, Go.
 - **More places to read**: GitLab, Bitbucket and other forges; commit history when there are no notes;
   upgrade tools a package declares, such as Angular's `ng update` migrations (odyscan/ody#59).
-- **npm install without a download step**: the binary in per-platform npm packages (odyscan/ody#22).

@@ -11,15 +11,15 @@ Maintainers only. A release is one pushed tag; [`release.yml`](.github/workflows
 3. Tag the merged commit `v<version>` and push the tag.
 
 To try the build without releasing, run the workflow by hand (`workflow_dispatch`). It builds and
-smoke-tests every binary and publishes nothing.
+smoke-tests every binary, builds the npm packages and publishes nothing.
 
 ## What the workflow publishes
 
 It builds a self-contained binary per platform and attaches these to the GitHub release:
 
 - `ody-{os}-{arch}.tar.gz` (Linux, macOS) or `.zip` (Windows), each with a `.sha256` file. The `expected`
-  list in `release.yml` holds the exact names. The install scripts, the Homebrew formula, the npm package,
-  WinGet and mise all download by these names, so a rename breaks every channel.
+  list in `release.yml` holds the exact names. The install scripts, the Homebrew formula, WinGet and
+  mise download by these names, and the npm packages are built from them, so a rename breaks every channel.
 - `ody.rb`, the Homebrew formula, filled in with this release's checksums.
 - A signed build attestation for every archive and the NuGet package.
 
@@ -30,7 +30,7 @@ fails the release.
 |---|---|---|
 | .NET tool | `NUGET_USER` variable | Logs in to nuget.org with [Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing) as that user and pushes `Odyscan.Ody`. No key is stored. NuGet versions are immutable, so pushing a version twice fails. |
 | Homebrew | `HOMEBREW_TAP_TOKEN` | Replaces `Formula/ody.rb` in [`odyscan/homebrew-tap`](https://github.com/odyscan/homebrew-tap). |
-| npm | `NPM_PUBLISH` variable set to `true` | Sets the version in [`npm/`](npm/) and publishes `@odyscan/ody` with [Trusted Publishing](https://docs.npmjs.com/trusted-publishers). No token is stored. The package holds only a downloader; it fetches the binary from the GitHub release on install. |
+| npm | `NPM_PUBLISH` variable set to `true` | Builds one package per platform, such as `@odyscan/ody-linux-x64`, from the release archives, and publishes them and then `@odyscan/ody` with [Trusted Publishing](https://docs.npmjs.com/trusted-publishers). No token is stored. It runs in its own job. A prerelease version goes to the `next` tag. A new platform package needs [a first version](#a-new-npm-package-needs-a-first-version). |
 | WinGet | `WINGET_TOKEN` | Opens a PR to `microsoft/winget-pkgs` with the new `odyscan.ody` manifest. It runs in its own job, after the release. It only updates a package already in WinGet, so it submits nothing until the first version is accepted ([below](#winget-needs-a-first-version)). |
 | mise | none | mise reads the GitHub release directly, so there is nothing to publish. |
 
@@ -44,8 +44,27 @@ latest release to submit that version; later releases go to WinGet on their own.
 `WINGET_TOKEN` is a classic personal access token with the `public_repo` scope, from the account whose fork of
 `winget-pkgs` opens the PRs.
 
+## A new npm package needs a first version
+
+Trusted Publishing can only be set up for a package that exists, so the first version of a platform package goes in
+by hand. npm drops the setup when no release uses it within 2 days, so do this right before the release. It needs
+npm 11.15 or later, `npm login`, and two-factor authentication on the account.
+
+```bash
+for platform in linux-x64 linux-arm64 darwin-x64 darwin-arm64 win32-x64 win32-arm64; do
+  name="@odyscan/ody-$platform"
+  folder="$(mktemp -d)"
+  echo "{\"name\": \"$name\", \"version\": \"0.0.0\", \"description\": \"Placeholder. Install @odyscan/ody.\"}" > "$folder/package.json"
+  npm publish "$folder" --access public
+  npm trust github "$name" --repo odyscan/ody --file release.yml --allow-publish --yes
+  npm access set mfa=publish "$name"   # no publishing with tokens; Trusted Publishing still works
+  sleep 2
+done
+```
+
 ## When a release fails halfway
 
-Re-run the failed jobs. Creating the GitHub release falls back to re-uploading its assets, and the Homebrew
-step overwrites the formula. The NuGet push is the exception: if it succeeded the first time, the re-run
-fails there and skips the Homebrew and npm steps after it, so publish those two by hand.
+Re-run the failed jobs. Creating the GitHub release falls back to re-uploading its assets, the Homebrew step
+overwrites the formula, and the npm job skips the packages it already published. The NuGet push is the exception:
+if it succeeded the first time, the re-run fails there and skips the Homebrew step after it, so update the formula
+by hand.

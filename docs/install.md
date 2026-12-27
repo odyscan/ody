@@ -66,10 +66,13 @@ The scripts change nothing else.
 ```bash
 brew install odyscan/tap/ody               # Homebrew (macOS, Linux)
 winget install odyscan.ody                 # WinGet (Windows)
-npm install -g @odyscan/ody                # npm: needs Node 22 or later; downloads the binary on install
+npm install -g @odyscan/ody                # npm: needs Node 22 or later; not on Alpine
 dotnet tool install --global Odyscan.Ody   # .NET tool: needs the .NET 11 SDK or runtime
 mise use -g github:odyscan/ody             # mise, through its github backend
 ```
+
+The npm package gets the binary from your npm registry, so it also works where only an internal npm mirror is
+reachable. The mirror must have the package for your platform too, such as `@odyscan/ody-linux-x64`.
 
 Every channel installs the same release files. A new version reaches WinGet after the WinGet repository
 reviews it, so it can show up there a day or so later than elsewhere.
