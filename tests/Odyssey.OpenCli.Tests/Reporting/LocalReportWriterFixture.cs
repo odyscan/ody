@@ -104,8 +104,8 @@ internal sealed class LocalReportWriterFixture : IDisposable
         var reader = new ReportInputsReader(LocalStore, Reports, Versions, advisories, Comparers);
         var logger = NullLogger<LocalReportWriter>.Instance;
         var publicApi = new PublicApiLookup([PublicApis], new PublicApiStore(Connection), NullLogger<PublicApiLookup>.Instance);
-        var planner = new UpdateReportPlanner(OfflineMigrationGuides(), CompareLinks, publicApi);
-        var updates = new UpdateReportWriter(reader, Reports, generator ?? Generator, planner, new PrereleaseNotesLookup(PrereleaseNotes), logger);
+        var facts = new UpdateFactsLookup(OfflineMigrationGuides(), CompareLinks, publicApi, new PrereleaseNotesLookup(PrereleaseNotes));
+        var updates = new UpdateReportWriter(reader, Reports, generator ?? Generator, facts, logger);
         return new LocalReportWriter(Reports, updates, reader, logger);
     }
 

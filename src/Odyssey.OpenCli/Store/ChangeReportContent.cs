@@ -69,6 +69,25 @@ internal sealed record ChangeReportContent(
     /// </summary>
     public IReadOnlyList<string>? UnreadNotesPages { get; init; }
 
+    /// <summary>What a later scan tries again, from the marks above.</summary>
+    [JsonIgnore]
+    public UnreadFacts Unread =>
+        (HasUnreadNotes ? UnreadFacts.NotesOrGuides : UnreadFacts.None)
+        | (HasUnreadCompareLink ? UnreadFacts.CompareLink : UnreadFacts.None)
+        | (HasReadPublicApi ? UnreadFacts.None : UnreadFacts.PublicApi)
+        | (UnreadNotesPages is null ? UnreadFacts.NotesPages : UnreadFacts.None);
+
+    /// <summary>
+    /// The content with the marks for <paramref name="unread"/>. <see cref="UnreadFacts.NotesPages"/> has none to set:
+    /// a null <see cref="UnreadNotesPages"/> says it.
+    /// </summary>
+    public ChangeReportContent WithUnread(UnreadFacts unread) => this with
+    {
+        HasUnreadNotes = unread.HasFlag(UnreadFacts.NotesOrGuides),
+        HasUnreadCompareLink = unread.HasFlag(UnreadFacts.CompareLink),
+        HasReadPublicApi = !unread.HasFlag(UnreadFacts.PublicApi),
+    };
+
     /// <summary>The package's homepage; empty when none is known.</summary>
     public string Homepage { get; init; } = string.Empty;
 

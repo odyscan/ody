@@ -19,8 +19,7 @@ internal sealed record ReportRefresh(ChangeReportContent Open, ChangeReportConte
     /// </summary>
     public static bool MayImprove(
         ChangeReportContent open, IReadOnlyList<ChangeReportContent.IntermediateVersion> versions) =>
-        (open.HasUnreadNotes || open.HasUnreadCompareLink || !open.HasReadPublicApi || open.UnreadNotesPages is null
-            || GainsNotes(open, versions) || ListsNewVersion(open, versions))
+        (open.Unread != UnreadFacts.None || GainsNotes(open, versions) || ListsNewVersion(open, versions))
         && !LosesNotes(open, versions);
 
     public bool Improves => Gains && !Loses;
@@ -41,16 +40,13 @@ internal sealed record ReportRefresh(ChangeReportContent Open, ChangeReportConte
         || ListsNewVersion(Open, Fresh.IntermediateVersions)
         || HasFindingMissingFrom(Fresh, Open)
         || (Open.CompareUrl.Length == 0 && Fresh.CompareUrl.Length > 0)
-        || (Open.HasUnreadCompareLink && !Fresh.HasUnreadCompareLink)
-        || (!Open.HasReadPublicApi && Fresh.HasReadPublicApi)
-        || (Open.UnreadNotesPages is null && Fresh.UnreadNotesPages is not null)
-        || (Open.HasUnreadNotes && !Fresh.HasUnreadNotes);
+        || (Open.Unread & ~Fresh.Unread) != UnreadFacts.None;
 
     /// <summary>A finding may go only when everything was read, since then it is no longer there to find.</summary>
     private bool Loses =>
         LosesNotes(Open, Fresh.IntermediateVersions)
-        || (Open.HasReadPublicApi && !Fresh.HasReadPublicApi)
-        || (Fresh.HasUnreadNotes && HasFindingMissingFrom(Open, Fresh));
+        || (Fresh.Unread & ~Open.Unread).HasFlag(UnreadFacts.PublicApi)
+        || (Fresh.Unread.HasFlag(UnreadFacts.NotesOrGuides) && HasFindingMissingFrom(Open, Fresh));
 
     /// <summary>Whether <paramref name="content"/> has a breaking change, removed name or guide that <paramref name="other"/> lacks.</summary>
     private static bool HasFindingMissingFrom(ChangeReportContent content, ChangeReportContent other) =>

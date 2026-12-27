@@ -2,11 +2,9 @@ using System.Text.Json.Nodes;
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Advisories;
 using Odyssey.Abstractions.Discovery;
-using Odyssey.Abstractions.Reporting;
 using Odyssey.Abstractions.Scanner;
 using Odyssey.OpenCli.Store;
 using Odyssey.Orchestration.Scanning;
-using Odyssey.Orchestration.Scanning.MigrationGuides;
 using Odyssey.Orchestration.Scanning.Models;
 using Odyssey.Reporting.Models;
 
@@ -31,15 +29,6 @@ internal sealed record UpdateReportPlan
 
     /// <summary>The advisories the update row this one replaces states, when the check could not run.</summary>
     public required IReadOnlyList<SecurityAdvisory> Carried { get; init; }
-
-    /// <summary>The maintainers' guides for the majors the update crosses.</summary>
-    public MigrationGuideAnswer MigrationGuides { get; init; } = MigrationGuideAnswer.None;
-
-    /// <summary>The GitHub page that compares the update's two versions.</summary>
-    public CompareLink CompareLink { get; init; } = CompareLink.None;
-
-    /// <summary>What the update removes from the package's public API.</summary>
-    public PublicApiComparison PublicApi { get; init; } = PublicApiComparison.None;
 
     /// <summary>The newest stable new version the registry offers, which the update moves to.</summary>
     public VersionDelta Newest => Deltas[^1];
@@ -77,18 +66,33 @@ internal sealed record UpdateReportPlan
         };
     }
 
-    public ReportRequest Request(JsonObject? baselineMetadata) =>
+    public ReportRequest Request(UpdateFacts facts, JsonObject? baselineMetadata)
+    {
+        var request = NotesRequest();
+        return request with
+        {
+            BaselineMetadata = baselineMetadata,
+            MayHaveMajorMigrationGuide = facts.MigrationGuides.MayNameAMajor,
+            PublicApi = facts.PublicApi,
+            HasUnreadPrereleaseNotes = facts.Prereleases.CouldNotLook,
+            VersionChangelogs =
+            [
+                .. request.VersionChangelogs.Select(c => c with
+                {
+                    Prereleases = facts.Prereleases.ByStableVersion.GetValueOrDefault(c.VersionString, []),
+                }),
+            ],
+        };
+    }
+
+    /// <summary>The request with the versions' own notes alone, before any fact is looked up.</summary>
+    public ReportRequest NotesRequest() =>
         new(
             Inputs.Entry.Identifier,
             Inputs.Entry.Ecosystem,
             FromVersion,
             ToVersion,
-            [.. Deltas.Select(Changelog)])
-        {
-            BaselineMetadata = baselineMetadata,
-            MayHaveMajorMigrationGuide = MigrationGuides.MayNameAMajor,
-            PublicApi = PublicApi,
-        };
+            [.. Deltas.Select(Changelog)]);
 
     /// <summary>Every source's notes, best first, so the generator can pass over a stub.</summary>
     private static VersionChangelog Changelog(VersionDelta delta)
@@ -120,8 +124,8 @@ internal sealed record UpdateReportPlan
 
     /// <summary>The update row, with the advisories it states.</summary>
     /// <param name="generated">The report body the generator wrote.</param>
-    /// <param name="hasUnreadNotes">Whether notes or guides may exist that this scan could not read.</param>
-    public ChangeReportRecord Row(ChangeReportResult generated, bool hasUnreadNotes) =>
+    /// <param name="facts">What was looked up beyond the notes.</param>
+    public ChangeReportRecord Row(ChangeReportResult generated, UpdateFacts facts) =>
         new ChangeReportRecord
         {
             IntegrationId = Inputs.Entry.Id,
@@ -131,27 +135,24 @@ internal sealed record UpdateReportPlan
             ToVersion = ToVersion,
             GeneratedAt = DateTime.UtcNow,
             Content = Content(
-                generated, ReportRows.Picked(Update.StatedAdvisories, Inputs.Advisories, Carried), hasUnreadNotes),
+                generated, ReportRows.Picked(Update.StatedAdvisories, Inputs.Advisories, Carried), facts),
         }.WithFreeze(Update.IsSuppressed, Inputs.AdvisoryUnavailable);
 
     public ChangeReportContent Content(
-        ChangeReportResult generated, IReadOnlyList<SecurityAdvisory> stated, bool hasUnreadNotes) =>
-        new(
+        ChangeReportResult generated, IReadOnlyList<SecurityAdvisory> stated, UpdateFacts facts) =>
+        new ChangeReportContent(
             Newest.ReleaseDate,
             generated,
             Listed(Deltas),
             Inputs.ManifestPaths,
             stated)
         {
-            MigrationGuides = MigrationGuides.Guides,
-            CompareUrl = CompareLink.Url,
-            HasUnreadCompareLink = CompareLink.CouldNotLook,
-            PublicApiNotCompared = PublicApi.NotCompared,
-            HasReadPublicApi = !PublicApi.MayRetry,
-            HasUnreadNotes = hasUnreadNotes,
+            MigrationGuides = facts.MigrationGuides.Guides,
+            CompareUrl = facts.CompareLink.Url,
+            PublicApiNotCompared = facts.PublicApi.NotCompared,
             UnreadNotesPages = UnreadNotesPages(),
             Homepage = CandidateLinks.Openable(Newest.Homepage),
-        };
+        }.WithUnread(facts.Unread);
 
     /// <summary>Null when none is known because the registry failed to answer.</summary>
     private IReadOnlyList<string>? UnreadNotesPages()
