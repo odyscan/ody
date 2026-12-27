@@ -1,7 +1,6 @@
-# @odyscan/ody — npm channel for the `ody` CLI
+# @odyscan/ody
 
-npm distribution channel for the open-source `ody` CLI: local-first
-dependency change detection for NuGet and npm.
+The npm package of the open-source `ody` CLI: local-first dependency change detection for NuGet and npm.
 
 ```bash
 npm install -g @odyscan/ody
@@ -10,28 +9,17 @@ ody --help
 
 ## How it works
 
-The package contains no compiled code. On install, a postinstall hook detects
-your OS and architecture, downloads the matching self-contained single-file
-binary from the [`ody` GitHub releases](https://github.com/odyscan/ody/releases)
-(asset contract `ody-{os}-{arch}.{tar.gz|zip}` + `.sha256`), verifies the
-SHA-256 checksum and unpacks it inside the package.
+`ody` is a self-contained program. Each platform has its own npm package that holds it, such as
+`@odyscan/ody-linux-x64`. `@odyscan/ody` lists them all as optional dependencies, so npm installs only the one for
+your OS and CPU, from the registry you use. No install script runs, and nothing is downloaded from anywhere else.
 
-If install scripts are disabled (`npm --ignore-scripts`, pnpm defaults), the
-`ody` command downloads the binary lazily on first run instead of failing.
-
-## Environment overrides
-
-Same variables as the install scripts:
-
-| Variable | Default | Purpose |
-|---|---|---|
-| `ODY_VERSION` | package version | pin a release version |
-| `ODY_REPO` | `odyscan/ody` | download from another `<owner>/<repo>` |
-| `ODY_RELEASE_PREFIX` | `v` | release tag prefix |
-| `ODY_INSTALL_DIR` | `<package>/vendor` | install dir for the bin shim's lazy fallback (same meaning as in install.sh) |
+If `ody` says that a platform package is not installed, npm skipped it. Either optional dependencies were turned off
+in a project install (`npm install @odyscan/ody --include=optional` turns them on), or your registry does not have the
+package.
 
 ## Requirements
 
-Node `>= 22` and `tar` on `PATH` (present on macOS, Linux and Windows 10+).
-Everything else — security model, usage, the other install channels — is
-documented in the [`ody` README](https://github.com/odyscan/ody#readme).
+Node `>= 22`, on Linux, macOS or Windows, each on x64 or arm64. Linux needs glibc, so Alpine does not work.
+
+Usage, the security model and the other ways to install are in the
+[`ody` README](https://github.com/odyscan/ody#readme).

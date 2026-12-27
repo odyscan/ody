@@ -1,92 +1,75 @@
-// run() is tested in-process with a seeded install dir, and the real entry
-// file once end to end through ODY_INSTALL_DIR.
-import { test } from 'node:test'
+// The bin, run as installed: build-packages.mjs builds the packages from fake archives, and each test lays them out
+// in a node_modules folder.
+import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, dirname } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 
-import { run } from '../lib/shim.js'
+import { binaryPath } from '../lib/binary.js'
+import { buildFromFakeArchives } from './fake-archives.mjs'
 
-const here = dirname(fileURLToPath(import.meta.url))
+const thisPlatformPackage = `ody-${process.platform}-${process.arch}`
+let root
+let packages
 
-async function withTempDir (fn) {
-  const dir = await mkdtemp(join(tmpdir(), 'ody-shim-'))
-  try {
-    return await fn(dir)
-  } finally {
-    await rm(dir, { recursive: true, force: true })
-  }
+before(async () => {
+  root = await mkdtemp(join(tmpdir(), 'ody-npm-'))
+  packages = await buildFromFakeArchives(root)
+})
+
+after(() => rm(root, { recursive: true, force: true }))
+
+async function install (...names) {
+  const project = await mkdtemp(join(root, 'project-'))
+  const scope = join(project, 'node_modules', '@odyscan')
+  for (const name of names) await cp(join(packages, name), join(scope, name), { recursive: true })
+  return scope
 }
 
-// Seeds an install dir with an executable `ody` shell script.
-async function seedBinary (dir, script) {
-  await writeFile(join(dir, 'ody'), script, { mode: 0o755 })
+function runOdy (scope, ...argv) {
+  return spawnSync(process.execPath, [join(scope, 'ody', 'lib', 'ody.js'), ...argv], { encoding: 'utf8' })
 }
 
-// Captures console.error output while fn runs.
-async function captureStderr (fn) {
-  const lines = []
-  const original = console.error
-  console.error = (...args) => lines.push(args.join(' '))
-  try {
-    return { lines, value: await fn() }
-  } finally {
-    console.error = original
-  }
-}
-
-test('run returns the exit code of the launched binary', async () => {
-  await withTempDir(async dir => {
-    await seedBinary(dir, '#!/bin/sh\nexit 3\n')
-    assert.equal(await run({ installDir: dir, argv: [] }), 3)
-  })
+test('ody runs the binary of the platform package with its arguments and exit code', async () => {
+  const result = runOdy(await install('ody', thisPlatformPackage), 'exit', '3')
+  assert.equal(result.stdout, 'ody exit 3\n', result.stderr)
+  assert.equal(result.status, 3)
 })
 
-test('run maps death by signal to exit code 1', async () => {
-  await withTempDir(async dir => {
-    await seedBinary(dir, '#!/bin/sh\nkill -TERM $$\n')
-    assert.equal(await run({ installDir: dir, argv: [] }), 1)
-  })
+test('ody exits with 1 when a signal ends the binary', async () => {
+  assert.equal(runOdy(await install('ody', thisPlatformPackage), 'die').status, 1)
 })
 
-test('run returns 1 with an ody: message when the lazy download fails', async () => {
-  await withTempDir(async dir => {
-    const readonly = join(dir, 'readonly')
-    await mkdir(readonly)
-    await chmod(readonly, 0o555)
-    const saved = process.env.ODY_INSTALL_DIR
-    process.env.ODY_INSTALL_DIR = join(readonly, 'vendor')
-    try {
-      const { lines, value } = await captureStderr(() => run({ baseUrl: 'http://127.0.0.1:1', argv: [] }))
-      assert.equal(value, 1)
-      assert.match(lines[0], /^ody: download failed: /)
-    } finally {
-      if (saved === undefined) delete process.env.ODY_INSTALL_DIR
-      else process.env.ODY_INSTALL_DIR = saved
-    }
-  })
+test('ody says how to reinstall when the platform package is missing', async () => {
+  const result = runOdy(await install('ody'))
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, new RegExp(`^ody: the package @odyscan/${thisPlatformPackage} 1\\.2\\.3 is not installed.*registry has @odyscan/${thisPlatformPackage}\\.\n$`, 's'))
+  assert.match(result.stderr, /--include=optional/)
 })
 
-test('run returns 1 with an ody: message when the binary cannot be spawned', async () => {
-  await withTempDir(async dir => {
-    await writeFile(join(dir, 'ody'), 'not executable\n')
-    const { lines, value } = await captureStderr(() => run({ installDir: dir, argv: [] }))
-    assert.equal(value, 1)
-    assert.match(lines[0], /^ody: failed to run /)
-  })
+test('ody does not run a platform package of another version from a parent folder', async () => {
+  const scope = await install('ody', thisPlatformPackage)
+  const manifestPath = join(scope, thisPlatformPackage, 'package.json')
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+  await writeFile(manifestPath, JSON.stringify({ ...manifest, version: '0.0.1' }))
+  const result = runOdy(scope)
+  assert.equal(result.status, 1)
+  assert.equal(result.stdout, '')
+  assert.match(result.stderr, /1\.2\.3 is not installed/)
 })
 
-test('bin shim entry runs the installed binary end to end', async () => {
-  await withTempDir(async dir => {
-    await seedBinary(dir, '#!/bin/sh\necho "ody $1"\n')
-    const result = spawnSync(process.execPath, [join(here, '..', 'lib', 'ody.js'), 'hello'], {
-      encoding: 'utf8',
-      env: { ...process.env, ODY_INSTALL_DIR: dir },
-    })
-    assert.equal(result.status, 0, result.stderr)
-    assert.equal(result.stdout, 'ody hello\n')
-  })
+test('ody exits with 1 and a message when the binary cannot run', async () => {
+  const scope = await install('ody', thisPlatformPackage)
+  await rm(join(scope, thisPlatformPackage, 'ody'))
+  await writeFile(join(scope, thisPlatformPackage, 'ody'), 'not executable\n')
+  const result = runOdy(scope)
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /^ody: failed to run /)
+})
+
+test('binaryPath names the computer when ody has no build for it', () => {
+  assert.throws(() => binaryPath('freebsd', 'x64'), /^Error: ody has no build for freebsd-x64$/)
+  assert.throws(() => binaryPath('linux', 'ia32'), /^Error: ody has no build for linux-ia32$/)
 })

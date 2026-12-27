@@ -19,11 +19,9 @@
   },
   "files": [
     "lib/",
-    "install.js",
     "README.md"
   ],
   "scripts": {
-    "postinstall": "node install.js",
     "test": "node --test test/*.test.mjs"
   }
 }

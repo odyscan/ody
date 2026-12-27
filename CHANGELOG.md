@@ -10,6 +10,10 @@ below, so add each change under Unreleased as it lands.
 
 - The first `ody` command after the update empties the workspace database, `.ody/ody.db`, because its format changed.
   Run `ody discover`, then `ody scan`, to fill it again. Packages you chose not to track stay that way.
+- The npm package no longer reads `ODY_VERSION`, `ODY_REPO`, `ODY_RELEASE_PREFIX` and `ODY_INSTALL_DIR`. For another
+  version, run `npm install -g @odyscan/ody@<version>`. The install scripts still read them.
+- The npm package no longer falls back to GitHub, so an install without optional dependencies, or from a mirror without
+  the package for your platform, has no binary. `ody` then says which package is missing.
 
 ### Added
 
@@ -62,6 +66,9 @@ below, so add each change under Unreleased as it lands.
 
 ### Changed
 
+- `npm install -g @odyscan/ody` gets the binary from the npm registry, in a package for your platform such as
+  `@odyscan/ody-linux-x64`. Before, it downloaded the binary from GitHub, which failed on networks that only reach an
+  internal npm mirror. No install script runs anymore.
 - `ody scan` sends far fewer requests, with the same reports. It reads all of an npm package's versions from one
   document instead of one request per version, reads a NuGet package's version list once, looks up only the GitHub
   tags that exist, and downloads a changelog as big as Angular's once per scan.
