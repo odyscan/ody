@@ -117,11 +117,7 @@ public sealed class LocalReportWriterRefreshTests : IDisposable
     public async Task WriteReportsAsync_GuidesListedLater_AddsTheGuide()
     {
         var entry = await SeedAsync();
-        await _fixture.LocalStore.SaveEnrichmentSourcesAsync(
-            entry.Id,
-            [new DiscoveredEnrichmentSource(ScanSourceType.GitHubReleases, "https://github.com/test/repo", "releases", string.Empty, IsVerified: true)],
-            DateTime.UtcNow,
-            CancellationToken.None);
+        await SaveGitHubSourceAsync(entry);
         await WriteAsync(First(entry, Version("2.0.0", Release(Added))) with { CheckAdvisories = false });
         var guide = new MigrationGuide(2, "https://github.com/test/repo/blob/main/docs/v2.md");
         await new MigrationGuideStore(_fixture.Connection).SaveAsync(
@@ -134,11 +130,26 @@ public sealed class LocalReportWriterRefreshTests : IDisposable
     }
 
     [Test]
+    public async Task WriteReportsAsync_GuideLookupFailsOnline_MarksTheReportForALaterScan()
+    {
+        var entry = await SeedAsync();
+        await SaveGitHubSourceAsync(entry);
+        _fixture.GuideLookupError = new HttpRequestException("no answer");
+
+        await WriteAsync(First(entry, Version("2.0.0", Release(Added))));
+
+        await Assert.That((await RowAsync(entry)).Content.HasUnreadNotes).IsTrue();
+    }
+
+    [Test]
     public async Task WriteReportsAsync_CompareLinkFoundLater_AddsItWithoutCountingAnUpdate()
     {
         var entry = await SeedAsync();
         await WriteAsync(First(entry, Version("2.0.0", Release(Added))) with { CheckAdvisories = false });
         await Assert.That(_fixture.CompareLinks.Asked).IsEmpty().Because("an offline scan sends nothing");
+        var offline = (await RowAsync(entry)).Content;
+        await Assert.That(offline.HasUnreadCompareLink).IsTrue();
+        await Assert.That(offline.HasUnreadNotes).IsTrue();
 
         _fixture.CompareLinks.Link = new CompareLink(CompareUrl, CouldNotLook: false);
         var result = await WriteAsync(Rescan(entry, Version("2.0.0", Release(Added))));
@@ -417,6 +428,13 @@ public sealed class LocalReportWriterRefreshTests : IDisposable
             RecordedDeltas = versions,
             Standing = AllOffered(versions),
         };
+
+    private Task SaveGitHubSourceAsync(InventoryEntry entry) =>
+        _fixture.LocalStore.SaveEnrichmentSourcesAsync(
+            entry.Id,
+            [new DiscoveredEnrichmentSource(ScanSourceType.GitHubReleases, "https://github.com/test/repo", "releases", string.Empty, IsVerified: true)],
+            DateTime.UtcNow,
+            CancellationToken.None);
 
     /// <summary>Makes the report look as an earlier ody wrote it, with no kinds on its versions.</summary>
     private async Task ForgetKindsAsync(InventoryEntry entry)

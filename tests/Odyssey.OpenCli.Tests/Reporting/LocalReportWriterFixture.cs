@@ -42,6 +42,9 @@ internal sealed class LocalReportWriterFixture : IDisposable
 
     public FakePublicApiComparer PublicApis { get; } = new();
 
+    /// <summary>What a guide lookup fails with. By default no test may send one.</summary>
+    public Exception GuideLookupError { get; set; } = new InvalidOperationException("a report test sent a guide lookup");
+
     public IReportGenerator Generator { get; } =
         new RuleBasedReportGenerator(NullLogger<RuleBasedReportGenerator>.Instance, []);
 
@@ -110,7 +113,7 @@ internal sealed class LocalReportWriterFixture : IDisposable
     private MigrationGuideLookup OfflineMigrationGuides()
     {
         var github = new SingleClientHttpClientFactory(
-            new HttpClient(new ThrowingHandler(new InvalidOperationException("a report test sent a guide lookup"))));
+            new HttpClient(new ThrowingHandler(GuideLookupError)));
         var finder = new MigrationGuideFinder(github, NullLogger<MigrationGuideFinder>.Instance);
         return new MigrationGuideLookup(
             LocalStore, new MigrationGuideStore(Connection), finder, new AmbientGitHubTokenReader(NullLogger.Instance, _ => null, _ => Task.FromResult<string?>(null)),
