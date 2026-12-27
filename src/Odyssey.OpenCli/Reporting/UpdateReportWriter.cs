@@ -18,8 +18,7 @@ internal sealed class UpdateReportWriter(
     ReportInputsReader reader,
     ChangeReportStore reports,
     IReportGenerator reportGenerator,
-    UpdateReportPlanner planner,
-    PrereleaseNotesLookup prereleaseNotes,
+    UpdateFactsLookup factsLookup,
     ILogger<LocalReportWriter> logger)
 {
     public async Task<ReportWriteResult> WriteAsync(
@@ -36,7 +35,7 @@ internal sealed class UpdateReportWriter(
             return ReportWriteResult.None;
         }
 
-        var plan = await planner.PlanAsync(inputs, context, newDeltas, ct).ConfigureAwait(false);
+        var plan = UpdateReportPlan.For(inputs, context.LatestKnownVersion, newDeltas);
         activity?.SetTag("freeze.disposition", plan.Update.Disposition.ToString());
 
         var (row, verdict, baselineRow) = await BuildRowsAsync(plan, context, ct).ConfigureAwait(false);
@@ -90,9 +89,9 @@ internal sealed class UpdateReportWriter(
             return null;
         }
 
-        var plan = await planner.PlanAsync(inputs, context, deltas, ct).ConfigureAwait(false);
+        var plan = UpdateReportPlan.For(inputs, context.LatestKnownVersion, deltas);
         var body = await GenerateAsync(plan, context, ct).ConfigureAwait(false);
-        return plan.Content(body.Generated, open.Content.SecurityAdvisories, body.HasUnreadNotes);
+        return plan.Content(body.Generated, open.Content.SecurityAdvisories, body.Facts);
     }
 
     /// <summary>Writes the update and baseline rows, and retires every other open row.</summary>
@@ -116,11 +115,11 @@ internal sealed class UpdateReportWriter(
         var body = await GenerateAsync(plan, context, ct).ConfigureAwait(false);
 
         var verdict = plan.GradeBaseline(context.ConcludedStanding(plan.FromVersion), body.BaselineDeprecation);
-        return (plan.Row(body.Generated, body.HasUnreadNotes), verdict, plan.BaselineRow(verdict));
+        return (plan.Row(body.Generated, body.Facts), verdict, plan.BaselineRow(verdict));
     }
 
-    /// <summary>The report body, whether notes or guides went unread, and the baseline's deprecation note or empty.</summary>
-    private sealed record ReportBody(ChangeReportResult Generated, bool HasUnreadNotes, string BaselineDeprecation);
+    /// <summary>The report body, the facts it was graded with, and the baseline's deprecation note or empty.</summary>
+    private sealed record ReportBody(ChangeReportResult Generated, UpdateFacts Facts, string BaselineDeprecation);
 
     private async Task<ReportBody> GenerateAsync(
         UpdateReportPlan plan, ReportWriteContext context, CancellationToken ct)
@@ -128,16 +127,9 @@ internal sealed class UpdateReportWriter(
         var (baselineMetadata, baselineDeprecation) = await reader
             .ReadVersionAsync(plan.Inputs.Entry, plan.FromVersion, canBeStored: plan.HasBaseline, ct)
             .ConfigureAwait(false);
-        var request = await prereleaseNotes
-            .AddToAsync(plan.Request(baselineMetadata), context, ct)
-            .ConfigureAwait(false);
-        var generated = await reportGenerator.GenerateAsync(request, ct).ConfigureAwait(false);
-
-        var hasUnreadNotes = !context.CheckAdvisories
-            || request.HasUnreadPrereleaseNotes
-            || plan.MigrationGuides.CouldNotLook
-            || plan.Deltas.Any(d => d.HasUnansweredSource);
-        return new ReportBody(generated, hasUnreadNotes, baselineDeprecation);
+        var facts = await factsLookup.ForAsync(plan, context, ct).ConfigureAwait(false);
+        var generated = await reportGenerator.GenerateAsync(plan.Request(facts, baselineMetadata), ct).ConfigureAwait(false);
+        return new ReportBody(generated, facts, baselineDeprecation);
     }
 
     private ReportWriteResult CountBaseline(UpdateReportPlan plan, CurrentVersionVerdict verdict, ChangeReportRecord baselineRow)
