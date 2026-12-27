@@ -34,7 +34,7 @@ internal sealed record ReportRefresh(ChangeReportContent Open, ChangeReportConte
         || HasFindingMissingFrom(Fresh, Open)
         || HasFindingMissingFrom(Open, Fresh)
         || Fresh.Report.Metadata.Deprecations.Except(Open.Report.Metadata.Deprecations, StringComparer.Ordinal).Any()
-        || Fresh.Report.Severity != Open.Report.Severity;
+        || Fresh.Severity != Open.Severity;
 
     private bool Gains =>
         GainsNotes(Open, Fresh.IntermediateVersions)

@@ -1,5 +1,4 @@
 using Odyssey.Abstractions.Advisories;
-using Odyssey.Abstractions.Discovery;
 using Odyssey.OpenCli.Store;
 using Odyssey.Orchestration.Scanning;
 
@@ -8,22 +7,23 @@ namespace Odyssey.OpenCli.Reporting;
 /// <summary>Which open rows a current-version write re-grades, re-stamps or retires.</summary>
 internal static class CurrentVersionRowChanges
 {
-    /// <summary>The update rows from <paramref name="gradedVersion"/> whose freeze moved, re-graded.</summary>
-    /// <param name="existing">The open rows.</param>
+    /// <summary>The update rows from <paramref name="gradedVersion"/> whose advisories or freeze moved, re-graded.</summary>
+    /// <param name="inputs">The open rows, and this run's freeze and advisory check.</param>
     /// <param name="gradedVersion">The version the workspace runs.</param>
-    /// <param name="frozenState">The integration's freeze now.</param>
-    /// <param name="noticeHasAdvisory">Whether this run's current-version notice states an advisory.</param>
-    /// <param name="advisoryUnavailable">Whether this run's advisory check could not run, for the freeze note.</param>
+    /// <param name="noticeHasAdvisory">Whether this run's current-version notice states an advisory, which only lifts the freeze.</param>
     public static List<ChangeReportRecord> Regraded(
-        IReadOnlyList<ChangeReportRecord> existing,
-        string gradedVersion,
-        FrozenState frozenState,
-        bool noticeHasAdvisory,
-        bool advisoryUnavailable) =>
-        [.. existing
+        ReportInputs inputs, string gradedVersion, bool noticeHasAdvisory) =>
+        [.. inputs.Existing
             .Where(r => r.IsUpdateFrom(gradedVersion))
-            .Select(r => r.RegradedFor(frozenState, noticeHasAdvisory, advisoryUnavailable))
+            .Select(r => RegradedOrNull(r, inputs, noticeHasAdvisory))
             .OfType<ChangeReportRecord>()];
+
+    private static ChangeReportRecord? RegradedOrNull(ChangeReportRecord row, ReportInputs inputs, bool noticeHasAdvisory)
+    {
+        var restated = inputs.AdvisoryUnavailable ? null : row.Stating(inputs.Advisories);
+        var refrozen = (restated ?? row).RegradedFor(inputs.Frozen, noticeHasAdvisory, inputs.AdvisoryUnavailable);
+        return refrozen ?? restated;
+    }
 
     /// <summary>
     /// <paramref name="existing"/> with each re-graded row in its place, matched by from and to version, since an

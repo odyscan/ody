@@ -29,7 +29,7 @@ internal sealed class ReportListCommandHandler(
 
         var reports = rows
             .Where(r => includeSuppressed || !r.IsSuppressed)
-            .OrderByDescending(r => r.Content.Report.Severity)
+            .OrderByDescending(r => r.Content.Severity)
             .ThenByDescending(r => r.GeneratedAt)
             .ThenBy(r => r.Package, StringComparer.Ordinal)
             .ToList();

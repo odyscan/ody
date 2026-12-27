@@ -89,7 +89,7 @@ internal static class MarkdownReportFormatter
           .Append(row.ToVersion.EscapeMarkdownInline())
           .AppendLine();
         sb.AppendLine();
-        sb.Append("**Severity:** ").Append(report.Severity).AppendLine();
+        sb.Append("**Severity:** ").Append(content.Severity).AppendLine();
         AppendReleased(sb, content.ReleasedAt);
         if (content.IntermediateVersions is [var onlyVersion])
         {

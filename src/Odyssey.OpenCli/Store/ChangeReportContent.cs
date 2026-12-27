@@ -20,6 +20,13 @@ internal sealed record ChangeReportContent(
     IReadOnlyList<SecurityAdvisory> SecurityAdvisories)
 {
     /// <summary>
+    /// The report's grade: the worse of <see cref="Report"/>'s own and <see cref="SecurityAdvisories"/>. On an update,
+    /// <see cref="Report"/>'s own leaves the advisories out; on a current-version or transitive report it counts them.
+    /// </summary>
+    [JsonIgnore]
+    public Severity Severity => Report.Severity.GradedBy(SecurityAdvisories);
+
+    /// <summary>
     /// Where the registry stood on this report's version when it was graded, or null. Stored as its word, an
     /// empty word for none, so retirement can tell a standing finding from a plain advisory notice.
     /// </summary>

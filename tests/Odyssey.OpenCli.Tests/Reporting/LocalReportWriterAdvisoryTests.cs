@@ -216,7 +216,7 @@ public sealed class LocalReportWriterAdvisoryTests : IDisposable
     }
 
     [Test]
-    public async Task WriteReportsAsync_UnavailableScanCarryingOnlySomeOfTheStatedAdvisories_KeepsTheCurrentVersionReport()
+    public async Task WriteReportsAsync_UnavailableScanAfterAnAdvisoryWasPublished_CarriesItOnTheUpdate()
     {
         await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
         var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/App.csproj", isFrozen: false);
@@ -230,12 +230,11 @@ public sealed class LocalReportWriterAdvisoryTests : IDisposable
         await _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Unavailable))
             .WriteReportsAsync(SingleDeltaContext(entry.Id, "8.4.0", "8.6.0"), CancellationToken.None);
 
-        var currentVersionRow = (await _fixture.RowsAsync(entry.Id)).Single(r => r.IsCurrentVersionReport);
-        await Assert.That(currentVersionRow.Content.SecurityAdvisories.Select(a => a.Id))
-            .IsEquivalentTo(["GHSA-stale", "CVE-1"])
-            .Because("the update carries only what the update it replaces stated, so an advisory published since stays "
-                + "on the current-version report");
-        await Assert.That(currentVersionRow.Severity).IsEqualTo("Critical");
+        var row = (await _fixture.RowsAsync(entry.Id)).Single();
+        await Assert.That(row.ToVersion).IsEqualTo("8.6.0");
+        await Assert.That(row.Content.SecurityAdvisories.Select(a => a.Id)).IsEquivalentTo(["GHSA-stale", "CVE-1"])
+            .Because("the update it replaces stated the advisory published since, so no separate notice is needed");
+        await Assert.That(row.Severity).IsEqualTo("Critical");
     }
 
     [Test]

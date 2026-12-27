@@ -265,7 +265,7 @@ public sealed class LocalReportWriterRefreshTests : IDisposable
 
         var updated = await RowAsync(entry);
         await Assert.That(updated.Content.SecurityAdvisories).IsEquivalentTo([advisory]);
-        await Assert.That(updated.Content.Report.Severity).IsEqualTo(Severity.Critical);
+        await Assert.That(updated.Content.Severity).IsEqualTo(Severity.Critical);
         await Assert.That(updated.Content.IntermediateVersions.Single().ChangelogExcerpts).IsEquivalentTo([Added]);
     }
 

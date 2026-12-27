@@ -38,7 +38,7 @@ internal sealed class HandoffCommandHandler(
             .Where(r => filter.Matches(r.Ecosystem, r.Identifier))
             .Where(r => includeSuppressed || !r.IsSuppressed)
             .OrderByDescending(AdvisoryUrgency)
-            .ThenByDescending(r => r.Content.Report.Severity)
+            .ThenByDescending(r => r.Content.Severity)
             .ThenBy(r => r.Ecosystem, StringComparer.OrdinalIgnoreCase)
             .ThenBy(r => r.Identifier, StringComparer.OrdinalIgnoreCase)
             .ToList();

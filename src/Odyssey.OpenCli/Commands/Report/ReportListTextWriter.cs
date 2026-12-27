@@ -51,7 +51,7 @@ internal static class ReportListTextWriter
 
     private static IEnumerable<Text> Cells(OutputContext context, ChangeReportRecord report, bool withStatus, DateTime now)
     {
-        var severity = report.Content.Report.Severity;
+        var severity = report.Content.Severity;
         yield return context.Inked(report.Ecosystem);
         yield return context.Inked(report.IsTransitive ? $"{report.Identifier} (transitive)" : report.Identifier);
         yield return context.Inked(report.FromVersion);

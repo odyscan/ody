@@ -4,7 +4,6 @@ using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions.Advisories;
 using Odyssey.Abstractions.Discovery;
 using Odyssey.OpenCli.Advisories;
-using Odyssey.OpenCli.Reporting;
 using Odyssey.OpenCli.Store;
 using Odyssey.Reporting.Models;
 

@@ -118,7 +118,7 @@ internal sealed record UpdateReportPlan
         };
     }
 
-    /// <summary>The update row, graded by the worse of the generated body and the advisories it states.</summary>
+    /// <summary>The update row, with the advisories it states.</summary>
     /// <param name="generated">The report body the generator wrote.</param>
     /// <param name="hasUnreadNotes">Whether notes or guides may exist that this scan could not read.</param>
     public ChangeReportRecord Row(ChangeReportResult generated, bool hasUnreadNotes) =>
@@ -134,12 +134,11 @@ internal sealed record UpdateReportPlan
                 generated, ReportRows.Picked(Update.StatedAdvisories, Inputs.Advisories, Carried), hasUnreadNotes),
         }.WithFreeze(Update.IsSuppressed, Inputs.AdvisoryUnavailable);
 
-    /// <summary>The report's content, graded by the worse of <paramref name="generated"/> and <paramref name="stated"/>.</summary>
     public ChangeReportContent Content(
         ChangeReportResult generated, IReadOnlyList<SecurityAdvisory> stated, bool hasUnreadNotes) =>
         new(
             Newest.ReleaseDate,
-            generated with { Severity = generated.Severity.GradedBy(stated) },
+            generated,
             Listed(Deltas),
             Inputs.ManifestPaths,
             stated)

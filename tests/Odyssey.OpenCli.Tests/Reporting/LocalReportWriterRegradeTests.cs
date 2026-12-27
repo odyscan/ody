@@ -74,44 +74,83 @@ public sealed class LocalReportWriterRegradeTests : IDisposable
         await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
         var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/App.csproj", isFrozen: true);
         await _fixture.SeedRowAsync(entry, "8.4.0", "8.5.0");
-        var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
-        object? freezeRegraded = null;
-        using var listener = new ActivityListener
-        {
-            ShouldListenTo = source => source.Name == OpenCliTelemetry.Name,
-            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
-            ActivityStopped = activity =>
-            {
-                if (activity.GetTagItem("integration.id") as string == entry.Id.ToString())
-                    freezeRegraded = activity.GetTagItem("report.freeze_regraded");
-            },
-        };
-        ActivitySource.AddActivityListener(listener);
 
-        await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
-
-        await Assert.That(freezeRegraded).IsEqualTo(1);
+        await Assert.That(await TracedFreezeRegradesAsync(entry.Id)).IsEqualTo(1);
     }
 
-    /// <summary>
-    /// An update row keeps its advisories until a scan finds a newer version, so the freeze they pierce does not
-    /// move with the lookup.
-    /// </summary>
+    [Test]
+    public async Task WriteReportsAsync_OnlyTheAdvisoriesMoved_TracesNoFreezeRegrade()
+    {
+        await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
+        var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/App.csproj", isFrozen: false);
+        await _fixture.SeedRowAsync(entry, "8.4.0", "8.5.0", advisory: true);
+
+        await Assert.That(await TracedFreezeRegradesAsync(entry.Id)).IsEqualTo(0);
+        await Assert.That((await _fixture.RowsAsync(entry.Id)).Single().CarriesAdvisory).IsFalse();
+    }
+
     [Test]
     [Arguments(true)]
     [Arguments(false)]
-    public async Task WriteReportsAsync_FrozenUpdateStatingAnAdvisory_StaysRevealed(bool lookupAvailable)
+    public async Task WriteReportsAsync_AdvisoryWithdrawnFromAnUpdateStatingIt_DropsItAndItsGrade(bool isFrozen)
+    {
+        await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
+        var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/App.csproj", isFrozen);
+        await _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Found([Advisory])))
+            .WriteReportsAsync(SingleDeltaContext(entry.Id, "8.4.0", "8.4.1"), CancellationToken.None);
+        var stated = (await _fixture.RowsAsync(entry.Id)).Single();
+        await Assert.That((stated.Severity, stated.IsSuppressed)).IsEqualTo(("High", false));
+
+        await RescanAsync(entry.Id, AdvisoryLookup.Clean);
+
+        var row = (await _fixture.RowsAsync(entry.Id)).Single();
+        await Assert.That((row.CarriesAdvisory, row.Severity, row.IsSuppressed)).IsEqualTo((false, "Low", isFrozen));
+        await Assert.That(row.FreezeNote).IsEqualTo(isFrozen ? ChangeReportRecord.FreezeNoteNoAdvisory : string.Empty);
+        await Assert.That(row.GeneratedAt).IsGreaterThan(stated.GeneratedAt);
+    }
+
+    [Test]
+    public async Task WriteReportsAsync_CheckUnavailableOverAnUpdateStatingAnAdvisory_LeavesIt()
     {
         await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
         var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/App.csproj", isFrozen: true);
         await _fixture.SeedRowAsync(entry, "8.4.0", "8.5.0", advisory: true);
-        var writer = _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(
-            lookupAvailable ? AdvisoryLookup.Clean : AdvisoryLookup.Unavailable));
 
-        await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+        await RescanAsync(entry.Id, AdvisoryLookup.Unavailable);
 
         var row = (await _fixture.RowsAsync(entry.Id)).Single(r => !r.IsCurrentVersionReport);
-        await Assert.That((row.IsSuppressed, row.CarriesAdvisory)).IsEqualTo((false, true));
+        await Assert.That((row.IsSuppressed, row.CarriesAdvisory, row.Severity)).IsEqualTo((false, true, "High"));
+    }
+
+    [Test]
+    public async Task WriteReportsAsync_OneAdvisoryWithdrawnAndAnotherPublished_StatesWhatTheCheckFound()
+    {
+        await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
+        var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/App.csproj");
+        await _fixture.SeedRowAsync(entry, "8.4.0", "8.5.0", advisory: true);
+        var published = Advisory with { Severity = "MODERATE" };
+
+        await RescanAsync(entry.Id, AdvisoryLookup.Found([published]));
+
+        var row = (await _fixture.RowsAsync(entry.Id)).Single(r => !r.IsCurrentVersionReport);
+        await Assert.That(row.Content.SecurityAdvisories).IsEquivalentTo([published]);
+        await Assert.That(row.Severity).IsEqualTo("Medium");
+    }
+
+    [Test]
+    public async Task WriteReportsAsync_CheckFindsTheStatedAdvisoriesInAnotherOrder_LeavesTheUpdate()
+    {
+        await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
+        var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/App.csproj");
+        var other = Advisory with { Id = "GHSA-other" };
+        await _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Found([Advisory, other])))
+            .WriteReportsAsync(SingleDeltaContext(entry.Id, "8.4.0", "8.4.1"), CancellationToken.None);
+        var stated = (await _fixture.RowsAsync(entry.Id)).Single();
+
+        await RescanAsync(entry.Id, AdvisoryLookup.Found([other, Advisory]));
+
+        var row = (await _fixture.RowsAsync(entry.Id)).Single(r => !r.IsCurrentVersionReport);
+        await Assert.That(row.GeneratedAt).IsEqualTo(stated.GeneratedAt);
     }
 
     [Test]
@@ -198,6 +237,26 @@ public sealed class LocalReportWriterRegradeTests : IDisposable
     }
 
     private static SecurityAdvisory Advisory => new("GHSA-new", "HIGH", null, "fresh", "", "");
+
+    /// <summary>Rescans with a clean advisory check and returns the scan's <c>report.freeze_regraded</c> tag.</summary>
+    private async Task<object?> TracedFreezeRegradesAsync(Guid integrationId)
+    {
+        object? freezeRegraded = null;
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == OpenCliTelemetry.Name,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
+            ActivityStopped = activity =>
+            {
+                if (activity.GetTagItem("integration.id") as string == integrationId.ToString())
+                    freezeRegraded = activity.GetTagItem("report.freeze_regraded");
+            },
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        await RescanAsync(integrationId, AdvisoryLookup.Clean);
+        return freezeRegraded;
+    }
 
     private async Task RescanAsync(Guid integrationId, AdvisoryLookup lookup) =>
         await _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(lookup))

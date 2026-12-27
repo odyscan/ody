@@ -9,6 +9,21 @@ namespace Odyssey.OpenCli.Tests.Reporting;
 public sealed class MarkdownReportFormatterAdvisoryScoreTests
 {
     [Test]
+    public async Task ToMarkdown_AdvisoryWorseThanTheReportsOwnGrade_StatesTheAdvisorysSeverity()
+    {
+        var markdown = Row(
+            "nuget", "Polly", "8.4.1", "8.5.0",
+            new ChangeReportContent(
+                DateTime.MinValue,
+                new ChangeReportResult("Summary.", Severity.Low, new ChangeReportMetadata([], [], [], [])),
+                [],
+                [],
+                [new SecurityAdvisory("GHSA-1", "CRITICAL", null, "", "", "")])).ToMarkdown();
+
+        await Assert.That(markdown).Contains("**Severity:** Critical");
+    }
+
+    [Test]
     public async Task ToMarkdown_AdvisoryWithCvssScore_ShowsItBesideTheBand()
     {
         var markdown = Row(

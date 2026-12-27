@@ -40,8 +40,8 @@ internal sealed partial record ChangeReportRecord
     /// </summary>
     public string? TypedPackage => IsSafeToType(Identifier) ? Package : null;
 
-    /// <summary>The generator's severity word (<c>Low</c> … <c>Critical</c>), also stored as a column.</summary>
-    public string Severity => Content.Report.Severity.ToString();
+    /// <summary>The report's severity word (<c>Low</c> … <c>Critical</c>), advisories included, also stored as a column.</summary>
+    public string Severity => Content.Severity.ToString();
 
     /// <summary>Held back because the integration is frozen and no advisory overrides the freeze.</summary>
     public bool IsSuppressed { get; init; }
@@ -124,6 +124,15 @@ internal sealed partial record ChangeReportRecord
     /// </summary>
     public ChangeReportRecord? RestampedAfterCleanCheck() =>
         FreezeNote == FreezeNoteUnavailable ? WithFreeze(IsSuppressed, advisoryUnavailable: false) : null;
+
+    /// <summary>
+    /// This update row stating exactly <paramref name="found"/>, generated now, or null when it already does.
+    /// </summary>
+    /// <param name="found">The advisories a check that worked found on the version the update moves off.</param>
+    public ChangeReportRecord? Stating(IReadOnlyList<SecurityAdvisory> found) =>
+        Content.SecurityAdvisories.ToHashSet().SetEquals(found)
+            ? null
+            : this with { GeneratedAt = DateTime.UtcNow, Content = Content with { SecurityAdvisories = found } };
 
     /// <summary>
     /// This update row re-graded for the freeze now, or null when its suppression stands. An advisory reveals it.
