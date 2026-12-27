@@ -1,7 +1,7 @@
 using Odyssey.Abstractions.Advisories;
 using Odyssey.Reporting.Models;
 
-namespace Odyssey.OpenCli.Reporting;
+namespace Odyssey.OpenCli.Store;
 
 /// <summary>
 /// Grades a report through the shared <see cref="ReportBand"/> rule and maps the band onto <see cref="Severity"/>.

@@ -169,7 +169,8 @@ public sealed class HandoffCommandTests : IDisposable
         await Assert.That(root.GetProperty("more").GetProperty("count").GetInt32()).IsEqualTo(0);
         var report = root.GetProperty("reports")[0];
         await Assert.That(report.GetProperty("package").GetString()).IsEqualTo("FluentValidation");
-        await Assert.That(report.GetProperty("severity").GetString()).IsEqualTo("Medium");
+        await Assert.That(report.GetProperty("severity").GetString()).IsEqualTo("Critical")
+            .Because("the advisory is worse than the report's own Medium");
         await Assert.That(report.GetProperty("status").GetString()).IsEqualTo("active");
         await Assert.That(report.GetProperty("advisories")[0].GetProperty("id").GetString()).IsEqualTo("GHSA-high");
         await Assert.That(report.GetProperty("advisories")[0].GetProperty("severity").GetString()).IsEqualTo("Critical");

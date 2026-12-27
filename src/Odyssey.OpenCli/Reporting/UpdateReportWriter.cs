@@ -54,7 +54,7 @@ internal sealed class UpdateReportWriter(
 
     /// <summary>
     /// Updates <paramref name="open"/> in place when this scan, which found <paramref name="deltas"/>, can say more than
-    /// the scan that wrote it. Its advisories and freeze stay: the current-version write that follows grades them.
+    /// the scan that wrote it. Its advisories and freeze stay: the current-version write that follows updates them.
     /// </summary>
     public async Task<ReportWriteResult> RefreshAsync(
         ReportWriteContext context, ChangeReportRecord open, IReadOnlyList<VersionDelta> deltas, CancellationToken ct)

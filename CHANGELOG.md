@@ -85,6 +85,9 @@ below, so add each change under Unreleased as it lands.
   removed it and left only the notice about the version in use. An advisory that is published later now also brings a
   hidden upgrade report into the list. A lost report comes back at the next scan that confirms the registry still offers
   the version.
+- An open upgrade report states the advisories the last check found. Before, it kept an advisory that was withdrawn, with
+  the severity it gave, until a newer version of the package came out, and a pinned package's report stayed in the list.
+  A newly published advisory is added to it too. When the check cannot run, such as with `--no-enrichment`, nothing changes.
 
 ## [0.3.0] - 2026-12-24
 

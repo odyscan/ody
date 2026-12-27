@@ -38,13 +38,15 @@ internal sealed class CurrentVersionReportWriter(
             : await RetireStaleRowsAsync(inputs, context, version, verdict, ct).ConfigureAwait(false);
     }
 
-    /// <summary>Re-grades the freeze on each update row from <paramref name="gradedVersion"/>, the version the workspace runs.</summary>
-    /// <returns>The inputs with the re-graded rows in place, and how many moved (not counted as written).</returns>
-    private async Task<(ReportInputs Inputs, int Regraded)> RegradeUpdateRowsAsync(
+    /// <summary>
+    /// Re-grades the advisories and freeze on each update row from <paramref name="gradedVersion"/>, the version the
+    /// workspace runs.
+    /// </summary>
+    /// <returns>The inputs with the re-graded rows in place, and how many the freeze now hides or reveals.</returns>
+    private async Task<(ReportInputs Inputs, int FreezeRegraded)> RegradeUpdateRowsAsync(
         ReportInputs inputs, string gradedVersion, CurrentVersionVerdict verdict, CancellationToken ct)
     {
-        var regraded = CurrentVersionRowChanges.Regraded(
-            inputs.Existing, gradedVersion, inputs.Frozen, verdict.SurfaceAdvisories, inputs.AdvisoryUnavailable);
+        var regraded = CurrentVersionRowChanges.Regraded(inputs, gradedVersion, verdict.SurfaceAdvisories);
         if (regraded.Count == 0)
         {
             return (inputs, 0);
@@ -54,15 +56,18 @@ internal sealed class CurrentVersionReportWriter(
         foreach (var row in regraded)
         {
             logger.LogDebug(
-                "Rechecked the freeze on change report {Ecosystem}/{Name} {From}→{To}: suppressed {IsSuppressed}.",
+                "Rechecked the advisories and freeze on change report {Ecosystem}/{Name} {From}→{To}: {AdvisoryCount} advisories, suppressed {IsSuppressed}.",
                 row.Ecosystem,
                 row.Identifier,
                 row.FromVersion,
                 row.ToVersion,
+                row.Content.SecurityAdvisories.Count,
                 row.IsSuppressed);
         }
 
-        return (inputs with { Existing = CurrentVersionRowChanges.Replacing(inputs.Existing, regraded) }, regraded.Count);
+        var freezeRegraded = regraded.Count(
+            row => inputs.Existing.Any(old => old.HasSameKey(row) && old.IsSuppressed != row.IsSuppressed));
+        return (inputs with { Existing = CurrentVersionRowChanges.Replacing(inputs.Existing, regraded) }, freezeRegraded);
     }
 
     private async Task<ReportWriteResult> RetireStaleRowsAsync(

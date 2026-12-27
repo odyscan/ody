@@ -1,10 +1,10 @@
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Advisories;
 using Odyssey.Abstractions.Discovery;
-using Odyssey.OpenCli.Reporting;
+using Odyssey.OpenCli.Store;
 using Odyssey.Reporting.Models;
 
-namespace Odyssey.OpenCli.Tests.Reporting;
+namespace Odyssey.OpenCli.Tests.Store;
 
 public sealed class ReportGradeExtensionsTests
 {

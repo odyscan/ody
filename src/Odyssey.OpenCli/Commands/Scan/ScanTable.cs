@@ -71,7 +71,7 @@ internal sealed record ScanTable(
                 || RegistryStandingGrade.Band(r.Content.Standing) == ReportBand.Critical);
 
         public Odyssey.Reporting.Models.Severity WorstSeverity =>
-            Active.Select(r => r.Content.Report.Severity).DefaultIfEmpty().Max();
+            Active.Select(r => r.Content.Severity).DefaultIfEmpty().Max();
 
         public RestKind Kind =>
             Active.Any(r => !r.IsCurrentVersionReport) ? RestKind.Upgrade
