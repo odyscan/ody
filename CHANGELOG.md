@@ -57,7 +57,8 @@ below, so add each change under Unreleased as it lands.
   `handsontable` and the older versions of `pdfjs-dist` on npm. Workspaces scanned before get them at
   the next scans, 20 versions per package at a time.
 - Release notes for `highcharts`, read from the vendor's changelog page. The same list can now name a web page that has
-  every version, for packages whose repository has no notes.
+  every version, for packages whose repository has no notes. Changes in Highcharts Stock, Maps and Gantt, which the
+  package ships too, open with the product's name.
 - When a package moved to another GitHub repository, the versions from before the move get their release notes from the
   previous one. `primeng` is an example: the repository it moved to is not public, so none of its versions had notes.
 - A collapsible section on a release notes page, such as "Upgrade notes", counts as a section, so its items are listed as
@@ -69,6 +70,8 @@ below, so add each change under Unreleased as it lands.
 - `npm install -g @odyscan/ody` gets the binary from the npm registry, in a package for your platform such as
   `@odyscan/ody-linux-x64`. Before, it downloaded the binary from GitHub, which failed on networks that only reach an
   internal npm mirror. No install script runs anymore.
+- `ody` keeps up to 20,000 characters of a version's release notes, not 5,000, so reports lose fewer changes at the end
+  of long notes.
 - `ody scan` sends far fewer requests, with the same reports. It reads all of an npm package's versions from one
   document instead of one request per version, reads a NuGet package's version list once, looks up only the GitHub
   tags that exist, and downloads a changelog as big as Angular's once per scan.

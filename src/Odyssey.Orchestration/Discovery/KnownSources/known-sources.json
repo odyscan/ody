@@ -1,7 +1,10 @@
 {
   "npm": {
     "handsontable": "handsontable/handsontable",
-    "highcharts": "https://changelog.highcharts.com/",
+    "highcharts": {
+      "page": "https://changelog.highcharts.com/",
+      "otherProducts": ["Highcharts Stock", "Highcharts Maps", "Highcharts Gantt"]
+    },
     "pdfjs-dist": "mozilla/pdf.js"
   },
   "nuget": {

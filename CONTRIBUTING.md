@@ -65,7 +65,11 @@ or the changelog web page, by ecosystem and package id, in alphabetical order:
 ```json
 {
   "npm": {
-    "highcharts": "https://changelog.highcharts.com/"
+    "highcharts": {
+      "page": "https://changelog.highcharts.com/",
+      "otherProducts": ["Highcharts Stock", "Highcharts Maps", "Highcharts Gantt"]
+    },
+    "some-package": "https://example.com/changelog"
   },
   "nuget": {
     "jQuery": "jquery/jquery"
@@ -79,6 +83,9 @@ or the changelog web page, by ecosystem and package id, in alphabetical order:
 - `ody` reads a listed web page in addition to the repository the package names. The page must be `https`, list every
   version under a heading of its own, such as "Highcharts v13.1.1", and hold them in its HTML, up to 4 MB. A page that
   only links to one page per version, or that fills itself with JavaScript, gives nothing.
+- When the package ships several products and the page has a section for each, name the others in `otherProducts`, as
+  their headings do, in one or two words of letters and digits. Their changes then open with the product's name in the
+  report. Only one package can list a page.
 - A workspace scanned before gets the missing notes at its next scans, 20 versions at a time. Notes it already has stay,
   even when they came from the wrong repository. To replace them, delete `.ody/ody.db`, then run `ody discover` and
   `ody scan`.

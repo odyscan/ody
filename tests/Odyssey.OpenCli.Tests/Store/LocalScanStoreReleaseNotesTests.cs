@@ -149,6 +149,17 @@ public sealed class LocalScanStoreReleaseNotesTests : IDisposable
     }
 
     [Test]
+    public async Task Persist_NotesAsLongAsHighcharts9_AreKeptWhole()
+    {
+        var notes = new string('n', 15_000);
+        var entry = await PersistVersionsAsync(("9.1.0", notes));
+
+        var stored = await _fixture.ScanStore.GetExistingVersionsAsync(entry.Id, ["9.1.0"], CancellationToken.None);
+
+        await Assert.That(stored["9.1.0"].ReleaseNotes).IsEqualTo(notes);
+    }
+
+    [Test]
     public async Task PersistAndRestate_ReleaseNotesLongerThanTheBound_AreStoredTruncated()
     {
         var oversized = new string('n', VersionBounds.MaxReleaseNotesLength + 500);

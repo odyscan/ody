@@ -17,6 +17,22 @@ public sealed class ChangelogClassifierCategoryLabelTests
         await Assert.That(ChangelogBucket.Of(result, expected)).Count().IsEqualTo(1);
     }
 
+    /// <summary>The scanner labels the items of a vendor's other products like this.</summary>
+    [Test]
+    [Arguments("- Highcharts Stock - Added a legend", "NewFeatures")]
+    [Arguments("- Highcharts Stock - Removed the old navigator", "BreakingChanges")]
+    [Arguments("###### UPGRADE NOTES\n\n- Highcharts Stock - Use b instead of a", "MigrationSteps")]
+    [Arguments("- Highcharts Stock - Breaking change: a is gone", "BreakingChanges")]
+    [Arguments("- Highcharts Stock - **[BREAKING]** a is gone", "BreakingChanges")]
+    [Arguments("- Highcharts Stock - feat!: rename a", "BreakingChanges")]
+    [Arguments("- Highcharts Stock - You must rename a", "MigrationSteps")]
+    public async Task Classify_WithProductNameOpeningTheBullet_ClassifiesTheRestAndKeepsTheName(string notes, string expected)
+    {
+        var entry = ChangelogBucket.Of(ChangelogClassifier.Classify([notes]), expected).Single();
+
+        await Assert.That(entry).StartsWith("Highcharts Stock - ");
+    }
+
     /// <summary>
     /// Skipping the label would make these new features. Read as a section, "Fix" owns the line and it
     /// adds nothing.

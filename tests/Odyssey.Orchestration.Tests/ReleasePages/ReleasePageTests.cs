@@ -130,6 +130,30 @@ public sealed class ReleasePageTests
         await Assert.That(page.IsArticleAbout(version)).IsFalse().Because("a page that lists versions is never taken whole");
     }
 
+    [Test]
+    [Arguments("Chart Maps", "5.0.0", "## Chart Maps v5.0.0\n\nMaps 5")]
+    [Arguments("chart maps", "5.0", "## Chart Maps v5.0.0\n\nMaps 5")]
+    [Arguments("Chart", "5.0.0", "## Chart v5.0.0\n\nCore 5")]
+    [Arguments("Chart Maps", "4.0.0", null)]
+    [Arguments("Chart Map", "5.0.0", null)]
+    public async Task SectionOf_Product_GivesTheSectionUnderItsWholeName(string product, string version, string? expected)
+    {
+        var page = Parse("""
+            <h2>Chart v5.0.0</h2><p>Core 5</p><h2>Chart Maps v5.0.0</h2><p>Maps 5</p>
+            <h2>Chart v4.0.0</h2><p>Core 4</p><h2>Chart Maps for v4.0.0</h2><p>Not a version</p>
+            """);
+
+        await Assert.That(page.SectionOf(version, product)).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task MainSectionOf_OneWordProductFirst_SkipsIt()
+    {
+        var page = Parse("<h2>Maps v5.0.0</h2><p>Maps 5</p><h2>Chart v5.0.0</h2><p>Core 5</p><h2>Chart v4.0.0</h2><p>Core 4</p>");
+
+        await Assert.That(page.MainSectionOf("5.0.0", ["maps"])).IsEqualTo("## Chart v5.0.0\n\nCore 5");
+    }
+
     /// <summary>A parser copies every open formatting element into each new paragraph.</summary>
     [Test]
     public async Task Parse_UnclosedFormattingBeforeManyParagraphs_StaysSmall()

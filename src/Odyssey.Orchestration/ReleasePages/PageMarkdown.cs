@@ -58,6 +58,20 @@ internal sealed partial class PageMarkdown
         return markdown.IsTooLong ? string.Empty : markdown._text.ToString().Trim();
     }
 
+    /// <summary>
+    /// Each line of <paramref name="markdown"/>, and whether a code block holds it. The fence that opens one counts as
+    /// inside.
+    /// </summary>
+    internal static IEnumerable<(string Text, bool IsCode)> MarkCode(IEnumerable<string> markdown)
+    {
+        var insideCode = false;
+        foreach (var line in markdown)
+        {
+            insideCode ^= line.StartsWith(CodeFence, StringComparison.Ordinal);
+            yield return (line, insideCode);
+        }
+    }
+
     private bool IsTooLong => _text.Length > MaxLength;
 
     private static bool IsText(IElement element) =>

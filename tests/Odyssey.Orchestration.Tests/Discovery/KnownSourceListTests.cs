@@ -64,17 +64,40 @@ public sealed class KnownSourceListTests
     [Arguments("""{ "npm": { "some-package": "some-repo" } }""")]
     [Arguments("""{ "npm": { "some-package": "" } }""")]
     [Arguments("""{ "npm": { "some-package": null } }""")]
-    public async Task Parse_NeitherARepositoryNorAPage_NamesThePackage(string json) =>
+    [Arguments("""{ "npm": { "some-package": 5 } }""")]
+    [Arguments("""{ "npm": { "some-package": { "page": "https://example.com/changelog" } } }""")]
+    [Arguments("""{ "npm": { "some-package": { "page": "some/repo", "otherProducts": ["Some Maps"] } } }""")]
+    [Arguments("""{ "npm": { "some-package": { "page": "https://example.com/changelog", "otherProducts": [] } } }""")]
+    [Arguments("""{ "npm": { "some-package": { "page": "https://example.com/changelog", "otherProducts": [" "] } } }""")]
+    [Arguments("""{ "npm": { "some-package": { "page": "https://example.com/changelog", "otherProducts": [null] } } }""")]
+    [Arguments("""{ "npm": { "some-package": { "page": "https://example.com/changelog", "otherProducts": ["Some Three Words"] } } }""")]
+    [Arguments("""{ "npm": { "some-package": { "page": "https://example.com/changelog", "otherProducts": ["Chart.js Maps"] } } }""")]
+    [Arguments("""{ "npm": { "some-package": { "page": "https://example.com/changelog", "otherProducts": ["Maps", "maps"] } } }""")]
+    [Arguments("""{ "npm": { "some-package": { "page": "https://example.com/changelog", "products": ["Some Maps"] } } }""")]
+    public async Task Parse_InvalidEntry_NamesThePackage(string json) =>
         await Assert.That(() => KnownSourceList.Parse(json)).Throws<FormatException>().WithMessageContaining("some-package");
+
+    [Test]
+    public async Task Parse_MisspelledProperty_SaysWhichOne() =>
+        await Assert.That(() => KnownSourceList.Parse(
+                """{ "npm": { "some-package": { "page": "https://example.com/changelog", "products": ["Some Maps"] } } }"""))
+            .Throws<FormatException>().WithMessageContaining("'products'");
+
+    [Test]
+    public async Task Parse_TwoPackagesWithOnePage_NamesThePage() =>
+        await Assert.That(() => KnownSourceList.Parse(
+                """{ "npm": { "a": "https://example.com/changelog" }, "nuget": { "b": "https://example.com/changelog" } }"""))
+            .Throws<FormatException>().WithMessageContaining("https://example.com/changelog");
 
     [Test]
     public async Task Of_PackageWithAPage_GivesThePageAsAChangelog()
     {
         var listed = KnownSourceList.Of("npm", "highcharts");
 
-        await Assert.That(listed).IsEqualTo(Highcharts);
-        await Assert.That(listed!.Repository).IsNull();
+        await Assert.That(listed!.Page).IsEqualTo(Highcharts.Page);
+        await Assert.That(listed.Repository).IsNull();
         await Assert.That(listed.Page!.Type).IsEqualTo(ScanSourceType.Changelog);
+        await Assert.That(listed.OtherProducts).IsEquivalentTo(["Highcharts Stock", "Highcharts Maps", "Highcharts Gantt"]);
     }
 
     [Test]
