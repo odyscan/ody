@@ -6,6 +6,15 @@
     <Deterministic>true</Deterministic>
   </PropertyGroup>
 
+  <!--
+    The commit id would go into every assembly and its symbols, and the build after each commit would recompile
+    everything. Only Release builds carry it.
+  -->
+  <PropertyGroup Condition="'$(Configuration)' != 'Release'">
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <EnableSourceLink>false</EnableSourceLink>
+  </PropertyGroup>
+
   <PropertyGroup>
     <!-- Every warning is an error. StrykerRun=true (env) lifts this: mutants trip warnings and Stryker then
          drops the whole method. -->

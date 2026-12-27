@@ -49,7 +49,7 @@ public sealed class CliBootstrapperTests
 
         await Assert.That(exitCode).IsEqualTo(ExitCodes.Success);
         await Assert.That(stdout.Trim()).IsEqualTo(ExpectedAssemblyVersion())
-            .Because("--version prints the full informational version, \"+<sha>\" included, as System.CommandLine's own does");
+            .Because("--version prints the full informational version, with a Release build's \"+<sha>\", as System.CommandLine's own does");
     }
 
     /// <summary>
