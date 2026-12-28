@@ -22,7 +22,9 @@ internal static class ScanCommand
 
         var noEnrichmentOption = new Option<bool>("--no-enrichment")
         {
-            Description = "Skip finding missing enrichment sources (GitHub Releases, changelog, RSS) before the scan. Off by default. If skipped, sources found earlier are still used, but integrations without them are not looked up online.",
+            Description = "Skip the security advisory checks, and do not look online for missing release-note sources, "
+                + "migration guides, compare links or public API changes. Off by default. "
+                + "Release-note sources found earlier are still used.",
         };
 
         var allowCredentialHostOption = new Option<string[]>("--allow-credential-host")

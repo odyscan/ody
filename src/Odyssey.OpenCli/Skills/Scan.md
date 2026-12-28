@@ -52,7 +52,7 @@ ody scan --json
 | `-p`, `--path <dir>` | Repository root whose `.ody/ody.db` to scan. |
 | `--ecosystem <e>` | Scope to `nuget` / `npm`. Repeatable. |
 | `--identifier <glob>` | Case-insensitive glob, e.g. `"Microsoft.*"`. |
-| `--no-enrichment` | Skip backfilling enrichment sources before scanning. |
+| `--no-enrichment` | Skip the security advisory checks, and do not look online for missing release-note sources, migration guides, compare links or public API changes. Leave it off when you need advisories. |
 | `--json` / `--json-pretty` | Emit JSON. |
 | `--verbose` / `-v` | Print engine diagnostics on stderr. Off by default. |
 
