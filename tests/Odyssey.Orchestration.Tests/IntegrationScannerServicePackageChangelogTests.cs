@@ -59,6 +59,20 @@ public sealed class IntegrationScannerServicePackageChangelogTests
     }
 
     [Test]
+    [Arguments(EnrichmentKind.Unspecified)]
+    [Arguments(EnrichmentKind.RegistryMetadata)]
+    public async Task ScanAsync_WhenTheVersionHasOnlyWeakNotes_ReadsThePackagesChangelogToo(EnrichmentKind kind)
+    {
+        var weak = new VersionEnrichment(ScanSourceType.Changelog, "See the website.", "repo", kind);
+        _changelog.EnrichVersionAsync(Arg.Is<SourceDescriptor>(d => d.Url == "https://github.com/o/r"), "7.8.2", Arg.Any<DateTime?>(), Arg.Any<CancellationToken>())
+            .Returns(weak);
+
+        var result = await Scan(withRepositoryChangelog: true);
+
+        await Assert.That(result.Versions.Single().Enrichments).IsEquivalentTo([PackageSection, weak]);
+    }
+
+    [Test]
     public async Task ScanAsync_WhenThePackageShipsNoChangelog_LeavesTheVersionWithoutNotes()
     {
         _locator.FindAsync(Arg.Any<SourceDescriptor>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((string?)null);
