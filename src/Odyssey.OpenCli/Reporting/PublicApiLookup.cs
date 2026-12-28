@@ -65,39 +65,13 @@ internal sealed class PublicApiLookup(
         await _comparisons.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            return await CompareAsync(comparer, sources, fromVersion, toVersion, cancellationToken).ConfigureAwait(false);
+            return await comparer
+                .FirstAnswerAsync(sources, fromVersion, toVersion, logger, LogLevel.Information, cancellationToken)
+                .ConfigureAwait(false);
         }
         finally
         {
             _comparisons.Release();
         }
-    }
-
-    /// <summary>The answer of the first registry that serves both versions, or null when none does.</summary>
-    private async Task<PublicApiComparison?> CompareAsync(
-        IPublicApiComparer comparer,
-        IReadOnlyList<ConfiguredSource> sources,
-        string fromVersion,
-        string toVersion,
-        CancellationToken cancellationToken)
-    {
-        foreach (var registry in sources.Where(source => source.IsRegistrySource))
-        {
-            try
-            {
-                if (await comparer
-                    .CompareAsync(registry.ToDetectorDescriptor(), fromVersion, toVersion, cancellationToken)
-                    .ConfigureAwait(false) is { } found)
-                {
-                    return found;
-                }
-            }
-            catch (Exception ex) when (ex.IsFailureNotCancellation(cancellationToken))
-            {
-                logger.LogInformation(ex, "Could not compare the public API of {PackageId}.", registry.PackageId);
-            }
-        }
-
-        return null;
     }
 }
