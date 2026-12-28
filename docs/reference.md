@@ -9,8 +9,8 @@ ody reads files. It never builds, restores or runs anything from the repository.
 | File | What ody takes from it |
 |---|---|
 | `*.csproj`, `*.fsproj`, `*.vbproj` | `PackageReference` entries |
-| `Directory.Packages.props` | Central package versions |
-| `Directory.Build.props` | The target frameworks its projects inherit |
+| `Directory.Packages.props` | Central package versions, and properties that versions use |
+| `Directory.Build.props` | The target frameworks its projects inherit, and properties that versions use |
 | `packages.config` | Packages of older projects |
 | `packages.lock.json` | The versions restore picked |
 | `.config/dotnet-tools.json` | .NET local tools |
@@ -18,6 +18,13 @@ ody reads files. It never builds, restores or runs anything from the repository.
 
 A version such as `1.2.3` is the lowest NuGet may pick, so ody takes the lock file's version when there is
 one. Only `[1.2.3]` pins one exact version, which makes the integration *frozen*.
+
+A version can name MSBuild properties, such as `$(AspNetVersion)`. ody looks in the same file, then in the nearest
+`Directory.Packages.props` and `Directory.Build.props`. The version is unknown when a property isn't set there, is set
+under a condition, or uses a property function. Two cases can give another version than restore uses:
+
+- Imports are not followed, so ody misses a property that an imported file or `Directory.Build.targets` changes.
+- A version in `Directory.Packages.props` doesn't see a property that a single project below it overrides.
 
 ### npm (`npm`)
 

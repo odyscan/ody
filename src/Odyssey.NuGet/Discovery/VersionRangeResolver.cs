@@ -8,7 +8,7 @@ internal static class VersionRangeResolver
     /// <remarks>
     /// NuGet restore picks the lowest version that fits: <c>[1.2.3]</c> gives <c>1.2.3</c>, frozen; <c>1.2.3</c> and
     /// <c>[1.0,2.0)</c> give the floor, not frozen since a lock file may raise it; <c>(1.0.0,)</c>, <c>*</c> and
-    /// <c>1.2.*</c> give null.
+    /// <c>1.2.*</c> give null, and so does an MSBuild property such as <c>$(Version)</c>.
     /// </remarks>
     internal static (string? ResolvedVersion, string? Constraint, bool IsFrozen) Resolve(string? raw)
     {
@@ -16,6 +16,9 @@ internal static class VersionRangeResolver
             return (null, null, false);
 
         raw = raw.Trim();
+
+        if (MsBuildProperties.HasReference(raw))
+            return (null, raw, false);
 
         if (NuGetVersion.TryParse(raw, out _))
             return (NuGetEcosystem.CanonicalVersion(raw), null, false);

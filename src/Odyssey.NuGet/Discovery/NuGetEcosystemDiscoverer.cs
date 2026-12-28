@@ -16,6 +16,12 @@ internal sealed class NuGetEcosystemDiscoverer(
 {
     public override string Ecosystem => NuGetEcosystem.Key;
 
+    /// <inheritdoc />
+    protected override IReadOnlyList<DiscoveredIntegration> ResolveDeclarations(
+        IReadOnlyList<DiscoveredIntegration> declarations,
+        IReadOnlyDictionary<string, IReadOnlyList<DeclaredProperty>?> propertiesByFile) =>
+        MsBuildProperties.ResolveVersions(declarations, propertiesByFile);
+
     /// <summary>
     /// Gives each SDK project occurrence without its own target framework the one from the nearest ancestor
     /// <c>Directory.Build.props</c>, as MSBuild does.

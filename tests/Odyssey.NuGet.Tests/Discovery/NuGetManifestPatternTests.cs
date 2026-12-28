@@ -13,7 +13,7 @@ public sealed class NuGetManifestPatternTests
         new DirectoryPackagesPropsDiscoverer(NullLogger<DirectoryPackagesPropsDiscoverer>.Instance),
         new DotnetToolsManifestDiscoverer(NullLogger<DotnetToolsManifestDiscoverer>.Instance),
         new PackagesLockDiscoverer(NullLogger<PackagesLockDiscoverer>.Instance),
-        new TargetFrameworkMonikerContextDiscoverer(NullLogger<TargetFrameworkMonikerContextDiscoverer>.Instance),
+        new DirectoryBuildPropsDiscoverer(NullLogger<DirectoryBuildPropsDiscoverer>.Instance),
     ];
 
     private static readonly string[] FileNames = [.. Discoverers.SelectMany(d => d.FileNames)];

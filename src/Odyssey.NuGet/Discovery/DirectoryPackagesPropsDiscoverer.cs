@@ -36,7 +36,8 @@ internal sealed class DirectoryPackagesPropsDiscoverer(ILogger<DirectoryPackages
                 integrations.Add(ToIntegration(pkg, filePath));
             }
 
-            return Task.FromResult(new DiscoveryResult(integrations, IsSupported: true));
+            return Task.FromResult(new DiscoveryResult(
+                integrations, IsSupported: true, Properties: MsBuildProperties.Read(doc)));
         }
         catch (Exception ex)
         {

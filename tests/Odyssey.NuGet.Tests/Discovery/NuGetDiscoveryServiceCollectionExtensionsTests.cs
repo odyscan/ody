@@ -25,7 +25,7 @@ public sealed class NuGetDiscoveryServiceCollectionExtensionsTests
             typeof(DirectoryPackagesPropsDiscoverer),
             typeof(DotnetToolsManifestDiscoverer),
             typeof(PackagesLockDiscoverer),
-            typeof(TargetFrameworkMonikerContextDiscoverer),
+            typeof(DirectoryBuildPropsDiscoverer),
         ]);
     }
 

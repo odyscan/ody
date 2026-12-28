@@ -56,7 +56,9 @@ public abstract class EcosystemDiscovererBase : IEcosystemDiscoverer
             }
 
             var consolidated = EnrichOrKeep(
-                OccurrenceConsolidator.Consolidate(found.Declarations, found.Snapshots), found);
+                OccurrenceConsolidator.Consolidate(
+                    ResolveDeclarations(found.Declarations, found.PropertiesByFile), found.Snapshots),
+                found);
             var transitive = TransitivePackages.Of(consolidated, found.Snapshots);
 
             activity?.SetTag("integration.count", consolidated.Count);
@@ -79,6 +81,7 @@ public abstract class EcosystemDiscovererBase : IEcosystemDiscoverer
         CancellationToken ct)
     {
         var relativePath = provider.GetRelativePath(fileKey);
+        found.PropertiesByFile[relativePath] = null;
 
         string content;
         try
@@ -116,6 +119,15 @@ public abstract class EcosystemDiscovererBase : IEcosystemDiscoverer
         }
     }
 
+    /// <summary>
+    /// Fills in versions that name a property another file may set, before packages are merged.
+    /// <paramref name="propertiesByFile"/> is keyed by relative path; null for a file that could not be read.
+    /// Returns the input unchanged by default.
+    /// </summary>
+    protected virtual IReadOnlyList<DiscoveredIntegration> ResolveDeclarations(
+        IReadOnlyList<DiscoveredIntegration> declarations,
+        IReadOnlyDictionary<string, IReadOnlyList<DeclaredProperty>?> propertiesByFile) => declarations;
+
     private IReadOnlyList<ConsolidatedIntegration> EnrichOrKeep(
         IReadOnlyList<ConsolidatedIntegration> consolidated, Findings found)
     {
@@ -147,6 +159,7 @@ public abstract class EcosystemDiscovererBase : IEcosystemDiscoverer
         public List<DiscoveredIntegration> Declarations { get; } = [];
         public List<DiscoveredIntegration> Snapshots { get; } = [];
         public List<EnvironmentContextFile> EnvironmentContexts { get; } = [];
+        public Dictionary<string, IReadOnlyList<DeclaredProperty>?> PropertiesByFile { get; } = [];
         public bool HasLockFile { get; private set; }
         public bool LockFileFailed { get; private set; }
         public bool ManifestFailed { get; private set; }
@@ -159,6 +172,8 @@ public abstract class EcosystemDiscovererBase : IEcosystemDiscoverer
 
         public void Add(ManifestRole role, string relativePath, DiscoveryResult result)
         {
+            PropertiesByFile[relativePath] = result.ParseFailed ? null : result.Properties ?? [];
+
             switch (role)
             {
                 case ManifestRole.EnvironmentContext:

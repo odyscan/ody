@@ -20,7 +20,7 @@ public static class NuGetDiscoveryServiceCollectionExtensions
             services.AddKeyedSingleton<IProjectFileDiscoverer, DirectoryPackagesPropsDiscoverer>(NuGetEcosystem.Key);
             services.AddKeyedSingleton<IProjectFileDiscoverer, DotnetToolsManifestDiscoverer>(NuGetEcosystem.Key);
             services.AddKeyedSingleton<IProjectFileDiscoverer, PackagesLockDiscoverer>(NuGetEcosystem.Key);
-            services.AddKeyedSingleton<IProjectFileDiscoverer, TargetFrameworkMonikerContextDiscoverer>(NuGetEcosystem.Key);
+            services.AddKeyedSingleton<IProjectFileDiscoverer, DirectoryBuildPropsDiscoverer>(NuGetEcosystem.Key);
             services.AddSingleton<IEcosystemDiscoverer, NuGetEcosystemDiscoverer>();
             services.TryAddSingleton<IFileSystem, RealFileSystem>();
             services.TryAddSingleton<NuGetConfigReader>();
