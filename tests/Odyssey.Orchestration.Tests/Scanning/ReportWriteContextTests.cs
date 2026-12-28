@@ -1,5 +1,5 @@
-using Odyssey.Orchestration.Scanning;
 using Odyssey.Orchestration.Scanning.Models;
+using Odyssey.Tests.Common.Orchestration;
 
 namespace Odyssey.Orchestration.Tests.Scanning;
 
@@ -14,7 +14,7 @@ public sealed class ReportWriteContextTests
     [Test]
     public async Task HasTransitions_WithoutTransitions_IsFalse()
     {
-        var context = ReportWriteContext.WithoutTransitions(Guid.NewGuid(), "1.0.0");
+        var context = ReportContexts.WithoutTransitions(Guid.NewGuid(), "1.0.0");
 
         await Assert.That(context.HasTransitions).IsFalse();
     }
@@ -22,7 +22,7 @@ public sealed class ReportWriteContextTests
     [Test]
     public async Task HasTransitions_DeltasWithoutTransitionIds_IsTrue()
     {
-        var context = new ReportWriteContext(Guid.NewGuid(), "1.0.0", [Delta("2.0.0")], new Dictionary<string, Guid>());
+        var context = ReportContexts.WithTransitions(Guid.NewGuid(), "1.0.0", [Delta("2.0.0")], new Dictionary<string, Guid>());
 
         await Assert.That(context.HasTransitions).IsTrue();
     }
@@ -30,7 +30,7 @@ public sealed class ReportWriteContextTests
     [Test]
     public async Task HasTransitions_TransitionIdsWithoutDeltas_IsTrue()
     {
-        var context = new ReportWriteContext(
+        var context = ReportContexts.WithTransitions(
             Guid.NewGuid(), "1.0.0", [], new Dictionary<string, Guid> { ["2.0.0"] = Guid.NewGuid() });
 
         await Assert.That(context.HasTransitions).IsTrue();

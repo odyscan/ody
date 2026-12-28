@@ -30,7 +30,7 @@ internal static class LocalReportWriterSetup
 
     /// <summary>A context with one new version. Whether it is frozen comes from the seeded occurrence.</summary>
     internal static ReportWriteContext SingleDeltaContext(Guid integrationId, string latestKnownVersion, string toVersion) =>
-        new(
+        ReportContexts.WithTransitions(
             integrationId,
             latestKnownVersion,
             new[] { new VersionDelta(toVersion, new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc), Array.Empty<VersionEnrichment>(), null) },
@@ -38,7 +38,7 @@ internal static class LocalReportWriterSetup
 
     /// <summary>A scan that found <paramref name="versions"/>, released a day apart in the order given.</summary>
     internal static ReportWriteContext NewVersions(Guid integrationId, string current, params string[] versions) =>
-        new(
+        ReportContexts.WithTransitions(
             integrationId,
             current,
             [.. versions.Select((version, day) => new VersionDelta(version, FirstRelease.AddDays(day), [], null))],

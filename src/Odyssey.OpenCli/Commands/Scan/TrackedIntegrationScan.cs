@@ -63,7 +63,7 @@ internal sealed class TrackedIntegrationScan(
             await RunOnlinePrePassAsync(tracked, transitive, context, cancellationToken).ConfigureAwait(false);
         }
 
-        var results = await ScanAllAsync(tracked, checkAdvisories: online, context, cancellationToken).ConfigureAwait(false);
+        var results = await ScanAllAsync(tracked, online, context, cancellationToken).ConfigureAwait(false);
 
         var denials = credentialResolver.Denials;
         var denialReports = BuildDenialReports(denials, tracked);
@@ -78,7 +78,7 @@ internal sealed class TrackedIntegrationScan(
     }
 
     private async Task<List<ScanIntegrationResult>> ScanAllAsync(
-        IReadOnlyList<InventoryEntry> tracked, bool checkAdvisories, OutputContext context, CancellationToken cancellationToken)
+        IReadOnlyList<InventoryEntry> tracked, bool online, OutputContext context, CancellationToken cancellationToken)
     {
         var results = new ScanIntegrationResult[tracked.Count];
         var running = new RunningIntegrations(tracked, context);
@@ -89,7 +89,7 @@ internal sealed class TrackedIntegrationScan(
             async (_, ct) =>
             {
                 var index = running.StartNext();
-                results[index] = await ScanOneAsync(tracked[index], checkAdvisories, running, ct).ConfigureAwait(false);
+                results[index] = await ScanOneAsync(tracked[index], online, running, ct).ConfigureAwait(false);
                 running.End(index);
             }).ConfigureAwait(false);
 
@@ -169,7 +169,7 @@ internal sealed class TrackedIntegrationScan(
 
     private async Task<ScanIntegrationResult> ScanOneAsync(
         InventoryEntry entry,
-        bool checkAdvisories,
+        bool online,
         RunningIntegrations running,
         CancellationToken cancellationToken)
     {
@@ -181,7 +181,7 @@ internal sealed class TrackedIntegrationScan(
         try
         {
             var result = await pipeline
-                .ExecuteScanAsync(entry.Id, progress, checkAdvisories, cancellationToken)
+                .ExecuteScanAsync(entry.Id, progress, online, cancellationToken)
                 .ConfigureAwait(false);
             return Completed(entry, progress, result);
         }

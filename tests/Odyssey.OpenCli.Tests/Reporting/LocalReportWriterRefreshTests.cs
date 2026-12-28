@@ -6,6 +6,7 @@ using Odyssey.Orchestration.Scanning;
 using Odyssey.Orchestration.Scanning.MigrationGuides;
 using Odyssey.Orchestration.Scanning.Models;
 using Odyssey.Reporting.Models;
+using Odyssey.Tests.Common.Orchestration;
 
 namespace Odyssey.OpenCli.Tests.Reporting;
 
@@ -26,7 +27,7 @@ public sealed class LocalReportWriterRefreshTests : IDisposable
     public async Task WriteReportsAsync_NotesReadAfterAnOfflineScan_UpdatesTheReport()
     {
         var entry = await SeedAsync();
-        await WriteAsync(First(entry, Version("2.0.0")) with { CheckAdvisories = false });
+        await WriteAsync(First(entry, Version("2.0.0")) with { Online = false });
 
         var result = await WriteAsync(Rescan(entry, Version("2.0.0", Release(Removed))));
 
@@ -118,7 +119,7 @@ public sealed class LocalReportWriterRefreshTests : IDisposable
     {
         var entry = await SeedAsync();
         await SaveGitHubSourceAsync(entry);
-        await WriteAsync(First(entry, Version("2.0.0", Release(Added))) with { CheckAdvisories = false });
+        await WriteAsync(First(entry, Version("2.0.0", Release(Added))) with { Online = false });
         var guide = new MigrationGuide(2, "https://github.com/test/repo/blob/main/docs/v2.md");
         await new MigrationGuideStore(_fixture.Connection).SaveAsync(
             GitHubRepo.Parse("https://github.com/test/repo")!, new KeptMigrationGuides(DateTime.UtcNow, new MigrationGuideListing([guide], [])), CancellationToken.None);
@@ -145,7 +146,7 @@ public sealed class LocalReportWriterRefreshTests : IDisposable
     public async Task WriteReportsAsync_CompareLinkFoundLater_AddsItWithoutCountingAnUpdate()
     {
         var entry = await SeedAsync();
-        await WriteAsync(First(entry, Version("2.0.0", Release(Added))) with { CheckAdvisories = false });
+        await WriteAsync(First(entry, Version("2.0.0", Release(Added))) with { Online = false });
         await Assert.That(_fixture.CompareLinks.Asked).IsEmpty().Because("an offline scan sends nothing");
         var offline = (await RowAsync(entry)).Content;
         await Assert.That(offline.HasUnreadCompareLink).IsTrue();
@@ -229,7 +230,7 @@ public sealed class LocalReportWriterRefreshTests : IDisposable
         var entry = await SeedAsync();
         await WriteAsync(First(entry, Version("2.0.0")));
 
-        await WriteAsync(Rescan(entry, Version("2.0.0", Release(Removed))) with { CheckAdvisories = false });
+        await WriteAsync(Rescan(entry, Version("2.0.0", Release(Removed))) with { Online = false });
 
         await Assert.That((await RowAsync(entry)).Content.Report.Severity).IsEqualTo(Severity.High);
     }
@@ -377,7 +378,7 @@ public sealed class LocalReportWriterRefreshTests : IDisposable
         await WriteAsync(First(entry, Version("2.0.0", Release(Removed))));
 
         var result = await WriteAsync(
-            NewVersions(entry, Version("1.0.1"), Version("2.0.0", Release(Removed))) with { CheckAdvisories = online });
+            NewVersions(entry, Version("1.0.1"), Version("2.0.0", Release(Removed))) with { Online = online });
 
         await Assert.That((await RowAsync(entry)).Content.IntermediateVersions.Select(v => v.VersionString))
             .IsEquivalentTo(["1.0.1", "2.0.0"]);
@@ -413,7 +414,7 @@ public sealed class LocalReportWriterRefreshTests : IDisposable
         Version(version, notes) with { HasUnansweredSource = true };
 
     private static ReportWriteContext First(InventoryEntry entry, params VersionDelta[] versions) =>
-        new(entry.Id, From, versions, versions.ToDictionary(v => v.VersionString, _ => Guid.NewGuid()));
+        ReportContexts.WithTransitions(entry.Id, From, versions, versions.ToDictionary(v => v.VersionString, _ => Guid.NewGuid()));
 
     /// <summary>A later scan that also recorded a new version, so it passes every version with its transition.</summary>
     private static ReportWriteContext NewVersions(InventoryEntry entry, params VersionDelta[] versions) =>
@@ -423,7 +424,7 @@ public sealed class LocalReportWriterRefreshTests : IDisposable
         versions.ToDictionary(v => v.VersionString, _ => RegistryStanding.Offered);
 
     private static ReportWriteContext Rescan(InventoryEntry entry, params VersionDelta[] versions) =>
-        ReportWriteContext.WithoutTransitions(entry.Id, From) with
+        ReportContexts.WithoutTransitions(entry.Id, From) with
         {
             RecordedDeltas = versions,
             Standing = AllOffered(versions),

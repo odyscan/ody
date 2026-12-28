@@ -40,7 +40,7 @@ internal sealed class PublicApiLookup(
             return kept;
         }
 
-        if (!context.CheckAdvisories)
+        if (!context.Online)
         {
             return PublicApiComparison.Failed(Offline);
         }

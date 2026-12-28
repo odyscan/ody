@@ -1,7 +1,7 @@
 using Odyssey.Abstractions.Advisories;
 using Odyssey.OpenCli.Reporting;
-using Odyssey.Orchestration.Scanning;
 using Odyssey.Tests.Common;
+using Odyssey.Tests.Common.Orchestration;
 using static Odyssey.OpenCli.Tests.Reporting.LocalReportWriterSetup;
 
 namespace Odyssey.OpenCli.Tests.Reporting;
@@ -186,7 +186,7 @@ public sealed class LocalReportWriterAdvisoryTests : IDisposable
 
         await _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(
                 AdvisoryLookup.Found([new SecurityAdvisory("CVE-1", "CRITICAL", null, "", "", "u")])))
-            .WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+            .WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
         await _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Unavailable))
             .WriteReportsAsync(SingleDeltaContext(entry.Id, "8.4.0", "8.4.1"), CancellationToken.None);
 
@@ -203,7 +203,7 @@ public sealed class LocalReportWriterAdvisoryTests : IDisposable
 
         await _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(
                 AdvisoryLookup.Found([new SecurityAdvisory("CVE-1", "HIGH", null, "", "", "u")])))
-            .WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+            .WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
         var result = await _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Unavailable))
             .WriteReportsAsync(SingleDeltaContext(entry.Id, "8.4.0", "8.4.1"), CancellationToken.None);
 
@@ -226,7 +226,7 @@ public sealed class LocalReportWriterAdvisoryTests : IDisposable
                 new SecurityAdvisory("GHSA-stale", "HIGH", null, "", "", "u"),
                 new SecurityAdvisory("CVE-1", "CRITICAL", null, "", "", "u"),
             ])))
-            .WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+            .WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
         await _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Unavailable))
             .WriteReportsAsync(SingleDeltaContext(entry.Id, "8.4.0", "8.6.0"), CancellationToken.None);
 
@@ -245,7 +245,7 @@ public sealed class LocalReportWriterAdvisoryTests : IDisposable
 
         await _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(
                 AdvisoryLookup.Found([new SecurityAdvisory("CVE-1", "HIGH", null, "", "", "u")])))
-            .WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+            .WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
         var result = await _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Unavailable))
             .WriteReportsAsync(SingleDeltaContext(entry.Id, "8.4.0", "8.4.1"), CancellationToken.None);
 
@@ -263,7 +263,7 @@ public sealed class LocalReportWriterAdvisoryTests : IDisposable
 
         await _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(
                 AdvisoryLookup.Found([new SecurityAdvisory("CVE-1", "HIGH", null, "", "", "u")])))
-            .WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+            .WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
         await _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Clean))
             .WriteReportsAsync(SingleDeltaContext(entry.Id, "8.4.0", "8.4.1"), CancellationToken.None);
 

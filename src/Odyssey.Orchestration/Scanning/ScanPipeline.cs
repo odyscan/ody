@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿using System.Collections.ObjectModel;
+using System.Diagnostics;
 using Odyssey.Abstractions.Advisories;
 using Odyssey.Abstractions.Telemetry;
 using Odyssey.Orchestration.Scanning.Models;
@@ -20,13 +21,13 @@ public sealed class ScanPipeline(
 {
     /// <summary>
     /// Scans one integration: finds new versions, records them, and writes its reports. A null
-    /// <paramref name="progressReporter"/> reports nothing. <paramref name="checkAdvisories"/> is <c>false</c> for an
-    /// offline run (<c>--no-enrichment</c>): the report writer then marks a frozen integration as not checked.
+    /// <paramref name="progressReporter"/> reports nothing. <paramref name="online"/> is <c>false</c> for an
+    /// offline run (<c>--no-enrichment</c>), as <see cref="ReportWriteContext.Online"/> describes.
     /// </summary>
     public async Task<ReportWriteResult> ExecuteScanAsync(
         Guid integrationId,
         IScanProgressReporter? progressReporter = null,
-        bool checkAdvisories = true,
+        bool online = true,
         CancellationToken cancellationToken = default)
     {
         progressReporter ??= NullScanProgressReporter.Instance;
@@ -40,7 +41,7 @@ public sealed class ScanPipeline(
 
         await progressReporter.ReportStartedAsync(integrationId, target.Name, cancellationToken);
 
-        var run = new ScanRun(integrationId, target, progressReporter, checkAdvisories);
+        var run = new ScanRun(integrationId, target, progressReporter, online);
         return await ScanCountedAsync(run, activity, cancellationToken);
     }
 
@@ -216,9 +217,9 @@ public sealed class ScanPipeline(
     /// project runs.
     /// </summary>
     private static ReportWriteContext ReportContextFor(ScanRun run, ScanPlan plan, ScanConclusions conclusions) =>
-        ReportWriteContext.WithoutTransitions(run.Target.Id, run.Target.ReportFloor) with
+        new(run.Target.Id, run.Target.ReportFloor, [], ReadOnlyDictionary<string, Guid>.Empty)
         {
-            CheckAdvisories = run.CheckAdvisories,
+            Online = run.Online,
             Standing = conclusions.Standing,
             Sources = plan.Request.Sources,
         };

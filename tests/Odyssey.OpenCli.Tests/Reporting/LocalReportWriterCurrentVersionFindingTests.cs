@@ -1,7 +1,7 @@
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Advisories;
 using Odyssey.OpenCli.Reporting;
-using Odyssey.Orchestration.Scanning;
+using Odyssey.Tests.Common.Orchestration;
 using static Odyssey.OpenCli.Tests.Reporting.LocalReportWriterSetup;
 
 namespace Odyssey.OpenCli.Tests.Reporting;
@@ -24,7 +24,7 @@ public sealed class LocalReportWriterCurrentVersionFindingTests : IDisposable
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
 
         var result = await writer.WriteReportsAsync(
-            ReportWriteContext.WithoutTransitions(entry.Id, "1.3.0") with { Standing = Standing("1.3.0", RegistryStanding.Removed) },
+            ReportContexts.WithoutTransitions(entry.Id, "1.3.0") with { Standing = Standing("1.3.0", RegistryStanding.Removed) },
             CancellationToken.None);
 
         await Assert.That(result.Written).IsEqualTo(1);
@@ -49,7 +49,7 @@ public sealed class LocalReportWriterCurrentVersionFindingTests : IDisposable
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
 
         var result = await writer.WriteReportsAsync(
-            ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0") with { Standing = Standing("8.4.0", RegistryStanding.Delisted) },
+            ReportContexts.WithoutTransitions(entry.Id, "8.4.0") with { Standing = Standing("8.4.0", RegistryStanding.Delisted) },
             CancellationToken.None);
 
         await Assert.That(result.Written).IsEqualTo(0).Because("the version still installs, so the freeze holds");
@@ -70,7 +70,7 @@ public sealed class LocalReportWriterCurrentVersionFindingTests : IDisposable
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
 
         var result = await writer.WriteReportsAsync(
-            ReportWriteContext.WithoutTransitions(entry.Id, "2.88.2"),
+            ReportContexts.WithoutTransitions(entry.Id, "2.88.2"),
             CancellationToken.None);
 
         await Assert.That(result.Written).IsEqualTo(1);
@@ -92,7 +92,7 @@ public sealed class LocalReportWriterCurrentVersionFindingTests : IDisposable
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
 
         var result = await writer.WriteReportsAsync(
-            ReportWriteContext.WithoutTransitions(entry.Id, "2.88.2"),
+            ReportContexts.WithoutTransitions(entry.Id, "2.88.2"),
             CancellationToken.None);
 
         await Assert.That(result.Suppressed).IsEqualTo(1);
@@ -108,10 +108,10 @@ public sealed class LocalReportWriterCurrentVersionFindingTests : IDisposable
         var entry = await _fixture.SeedAsync("npm", "request", "2.88.2", "package.json");
         await _fixture.StoreNpmVersionAsync(entry.Id, "2.88.2", deprecated: "gone");
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
-        await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "2.88.2"), CancellationToken.None);
+        await writer.WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "2.88.2"), CancellationToken.None);
 
         await _fixture.StoreNpmVersionAsync(entry.Id, "2.88.2", deprecated: null);
-        await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "2.88.2"), CancellationToken.None);
+        await writer.WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "2.88.2"), CancellationToken.None);
 
         await Assert.That(await _fixture.RowsAsync(entry.Id)).IsEmpty();
     }
@@ -123,12 +123,12 @@ public sealed class LocalReportWriterCurrentVersionFindingTests : IDisposable
         var entry = await _fixture.SeedAsync("npm", "request", "2.88.2", "package.json");
         await _fixture.StoreNpmVersionAsync(entry.Id, "2.88.2", deprecated: "gone");
         await _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean).WriteReportsAsync(
-            ReportWriteContext.WithoutTransitions(entry.Id, "2.88.2"),
+            ReportContexts.WithoutTransitions(entry.Id, "2.88.2"),
             CancellationToken.None);
 
         await _fixture.StoreNpmVersionAsync(entry.Id, "2.88.2", deprecated: null);
         await _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Unavailable)).WriteReportsAsync(
-            ReportWriteContext.WithoutTransitions(entry.Id, "2.88.2"),
+            ReportContexts.WithoutTransitions(entry.Id, "2.88.2"),
             CancellationToken.None);
 
         await Assert.That(await _fixture.RowsAsync(entry.Id)).IsEmpty()
@@ -144,12 +144,12 @@ public sealed class LocalReportWriterCurrentVersionFindingTests : IDisposable
         await _fixture.StoreNpmVersionAsync(entry.Id, "2.88.2", deprecated: "gone");
         var advisory = new SecurityAdvisory("GHSA-x", "HIGH", null, "bad", "", "");
         await _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Found([advisory]))).WriteReportsAsync(
-            ReportWriteContext.WithoutTransitions(entry.Id, "2.88.2"),
+            ReportContexts.WithoutTransitions(entry.Id, "2.88.2"),
             CancellationToken.None);
 
         await _fixture.StoreNpmVersionAsync(entry.Id, "2.88.2", deprecated: null);
         await _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Unavailable)).WriteReportsAsync(
-            ReportWriteContext.WithoutTransitions(entry.Id, "2.88.2"),
+            ReportContexts.WithoutTransitions(entry.Id, "2.88.2"),
             CancellationToken.None);
 
         await Assert.That((await _fixture.RowsAsync(entry.Id)).Single().CarriesAdvisory).IsTrue()
@@ -164,7 +164,7 @@ public sealed class LocalReportWriterCurrentVersionFindingTests : IDisposable
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
 
         var result = await writer.WriteReportsAsync(
-            ReportWriteContext.WithoutTransitions(entry.Id, "1.3.0") with { Standing = Standing("1.3.0", RegistryStanding.Removed) },
+            ReportContexts.WithoutTransitions(entry.Id, "1.3.0") with { Standing = Standing("1.3.0", RegistryStanding.Removed) },
             CancellationToken.None);
 
         await Assert.That(result.Written).IsEqualTo(1);
@@ -181,10 +181,10 @@ public sealed class LocalReportWriterCurrentVersionFindingTests : IDisposable
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
 
         await writer.WriteReportsAsync(
-            ReportWriteContext.WithoutTransitions(entry.Id, "1.3.0") with { Standing = Standing("1.3.0", RegistryStanding.Removed) },
+            ReportContexts.WithoutTransitions(entry.Id, "1.3.0") with { Standing = Standing("1.3.0", RegistryStanding.Removed) },
             CancellationToken.None);
         var second = await writer.WriteReportsAsync(
-            ReportWriteContext.WithoutTransitions(entry.Id, "1.3.0") with { Standing = Standing("1.3.0", RegistryStanding.Offered) },
+            ReportContexts.WithoutTransitions(entry.Id, "1.3.0") with { Standing = Standing("1.3.0", RegistryStanding.Offered) },
             CancellationToken.None);
 
         await Assert.That(second.Written).IsEqualTo(0);
@@ -197,11 +197,11 @@ public sealed class LocalReportWriterCurrentVersionFindingTests : IDisposable
         await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
         var entry = await _fixture.SeedAsync("npm", "left-pad", "1.3.0", "package.json");
         await _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean).WriteReportsAsync(
-            ReportWriteContext.WithoutTransitions(entry.Id, "1.3.0") with { Standing = Standing("1.3.0", RegistryStanding.Removed) },
+            ReportContexts.WithoutTransitions(entry.Id, "1.3.0") with { Standing = Standing("1.3.0", RegistryStanding.Removed) },
             CancellationToken.None);
 
         await _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Unavailable)).WriteReportsAsync(
-            ReportWriteContext.WithoutTransitions(entry.Id, "1.3.0") with { Standing = Standing("1.3.0", RegistryStanding.Offered) },
+            ReportContexts.WithoutTransitions(entry.Id, "1.3.0") with { Standing = Standing("1.3.0", RegistryStanding.Offered) },
             CancellationToken.None);
 
         await Assert.That(await _fixture.RowsAsync(entry.Id)).IsEmpty()
@@ -215,13 +215,13 @@ public sealed class LocalReportWriterCurrentVersionFindingTests : IDisposable
         var entry = await _fixture.SeedAsync("npm", "left-pad", "1.3.0", "package.json");
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
         await writer.WriteReportsAsync(
-            ReportWriteContext.WithoutTransitions(entry.Id, "1.3.0") with { Standing = Standing("1.3.0", RegistryStanding.Removed) },
+            ReportContexts.WithoutTransitions(entry.Id, "1.3.0") with { Standing = Standing("1.3.0", RegistryStanding.Removed) },
             CancellationToken.None);
 
         await writer.WriteReportsAsync(
-            ReportWriteContext.WithoutTransitions(entry.Id, "1.3.0") with
+            ReportContexts.WithoutTransitions(entry.Id, "1.3.0") with
             {
-                CheckAdvisories = false,
+                Online = false,
                 Standing = Standing("1.3.0", RegistryStanding.Offered),
             },
             CancellationToken.None);
@@ -236,13 +236,13 @@ public sealed class LocalReportWriterCurrentVersionFindingTests : IDisposable
         var entry = await _fixture.SeedAsync("npm", "left-pad", "1.3.0", "package.json");
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
         await writer.WriteReportsAsync(
-            ReportWriteContext.WithoutTransitions(entry.Id, "1.3.0") with { Standing = Standing("1.3.0", RegistryStanding.Removed) },
+            ReportContexts.WithoutTransitions(entry.Id, "1.3.0") with { Standing = Standing("1.3.0", RegistryStanding.Removed) },
             CancellationToken.None);
 
         await writer.WriteReportsAsync(
-            ReportWriteContext.WithoutTransitions(entry.Id, "1.3.0") with
+            ReportContexts.WithoutTransitions(entry.Id, "1.3.0") with
             {
-                CheckAdvisories = false,
+                Online = false,
                 Standing = Standing("1.4.0", RegistryStanding.Offered),
             },
             CancellationToken.None);
@@ -260,11 +260,11 @@ public sealed class LocalReportWriterCurrentVersionFindingTests : IDisposable
         var entry = await _fixture.SeedAsync("npm", "left-pad", "1.3.0", "package.json");
         var advisory = new SecurityAdvisory("GHSA-x", "HIGH", null, "bad", "", "");
         await _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Found([advisory]))).WriteReportsAsync(
-            ReportWriteContext.WithoutTransitions(entry.Id, "1.3.0") with { Standing = Standing("1.3.0", RegistryStanding.Removed) },
+            ReportContexts.WithoutTransitions(entry.Id, "1.3.0") with { Standing = Standing("1.3.0", RegistryStanding.Removed) },
             CancellationToken.None);
 
         await _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Unavailable)).WriteReportsAsync(
-            ReportWriteContext.WithoutTransitions(entry.Id, runsNow) with { Standing = Standing("1.3.0", RegistryStanding.Offered) },
+            ReportContexts.WithoutTransitions(entry.Id, runsNow) with { Standing = Standing("1.3.0", RegistryStanding.Offered) },
             CancellationToken.None);
 
         var row = (await _fixture.RowsAsync(entry.Id)).Single();
@@ -280,11 +280,11 @@ public sealed class LocalReportWriterCurrentVersionFindingTests : IDisposable
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
 
         await writer.WriteReportsAsync(
-            ReportWriteContext.WithoutTransitions(entry.Id, "1.3.0") with { Standing = Standing("1.3.0", RegistryStanding.Removed) },
+            ReportContexts.WithoutTransitions(entry.Id, "1.3.0") with { Standing = Standing("1.3.0", RegistryStanding.Removed) },
             CancellationToken.None);
 
         var second = await writer.WriteReportsAsync(
-            ReportWriteContext.WithoutTransitions(entry.Id, "1.3.0") with { Standing = Standing("1.4.0", RegistryStanding.Offered) },
+            ReportContexts.WithoutTransitions(entry.Id, "1.3.0") with { Standing = Standing("1.4.0", RegistryStanding.Offered) },
             CancellationToken.None);
 
         await Assert.That(second.Written).IsEqualTo(0);
@@ -301,7 +301,7 @@ public sealed class LocalReportWriterCurrentVersionFindingTests : IDisposable
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
 
         var result = await writer.WriteReportsAsync(
-            ReportWriteContext.WithoutTransitions(entry.Id, "1.3.0") with { CheckAdvisories = false, Standing = Standing("1.3.0", RegistryStanding.Removed) },
+            ReportContexts.WithoutTransitions(entry.Id, "1.3.0") with { Online = false, Standing = Standing("1.3.0", RegistryStanding.Removed) },
             CancellationToken.None);
 
         await Assert.That(result.Written).IsEqualTo(1)
@@ -320,7 +320,7 @@ public sealed class LocalReportWriterCurrentVersionFindingTests : IDisposable
         var writer = _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Found([advisory])));
 
         var result = await writer.WriteReportsAsync(
-            ReportWriteContext.WithoutTransitions(entry.Id, "1.3.0") with { Standing = Standing("1.3.0", RegistryStanding.Removed) },
+            ReportContexts.WithoutTransitions(entry.Id, "1.3.0") with { Standing = Standing("1.3.0", RegistryStanding.Removed) },
             CancellationToken.None);
 
         await Assert.That(result.Written).IsEqualTo(1);
@@ -345,9 +345,9 @@ public sealed class LocalReportWriterCurrentVersionFindingTests : IDisposable
         var delisted = Standing("1.3.0", RegistryStanding.Delisted);
 
         await _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Found([advisory])))
-            .WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "1.3.0") with { Standing = delisted }, CancellationToken.None);
+            .WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "1.3.0") with { Standing = delisted }, CancellationToken.None);
         await _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Unavailable))
-            .WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "1.3.0") with { Standing = delisted }, CancellationToken.None);
+            .WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "1.3.0") with { Standing = delisted }, CancellationToken.None);
 
         var row = (await _fixture.RowsAsync(entry.Id)).Single();
         await Assert.That(row.CarriesAdvisory).IsTrue()
@@ -365,7 +365,7 @@ public sealed class LocalReportWriterCurrentVersionFindingTests : IDisposable
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
 
         var result = await writer.WriteReportsAsync(
-            ReportWriteContext.WithoutTransitions(entry.Id, "1.3.0") with { Standing = Standing("1.3.0", RegistryStanding.Delisted) },
+            ReportContexts.WithoutTransitions(entry.Id, "1.3.0") with { Standing = Standing("1.3.0", RegistryStanding.Delisted) },
             CancellationToken.None);
 
         await Assert.That(result.Written).IsEqualTo(1);
@@ -388,9 +388,9 @@ public sealed class LocalReportWriterCurrentVersionFindingTests : IDisposable
         await _fixture.StoreNpmVersionAsync(entry.Id, "2.88.2", deprecated: "request has been deprecated");
         await _fixture.StoreNpmVersionAsync(entry.Id, "3.0.0", deprecated: null);
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
-        await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "2.88.2"), CancellationToken.None);
+        await writer.WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "2.88.2"), CancellationToken.None);
 
-        await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "3.0.0"), CancellationToken.None);
+        await writer.WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "3.0.0"), CancellationToken.None);
 
         var row = (await _fixture.RowsAsync(entry.Id)).Single();
         await Assert.That(row.FromVersion).IsEqualTo("2.88.2");
@@ -405,7 +405,7 @@ public sealed class LocalReportWriterCurrentVersionFindingTests : IDisposable
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
 
         await writer.WriteReportsAsync(
-            ReportWriteContext.WithoutTransitions(entry.Id, "1.3.0") with { Standing = Standing("1.3.0", RegistryStanding.Removed) },
+            ReportContexts.WithoutTransitions(entry.Id, "1.3.0") with { Standing = Standing("1.3.0", RegistryStanding.Removed) },
             CancellationToken.None);
 
         await Assert.That((await _fixture.RowsAsync(entry.Id)).Single().Content.Report.Summary)

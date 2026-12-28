@@ -3,6 +3,7 @@ using Odyssey.Abstractions.Advisories;
 using Odyssey.OpenCli.Reporting;
 using Odyssey.OpenCli.Store;
 using Odyssey.Orchestration.Scanning;
+using Odyssey.Tests.Common.Orchestration;
 using static Odyssey.OpenCli.Tests.Reporting.LocalReportWriterSetup;
 
 namespace Odyssey.OpenCli.Tests.Reporting;
@@ -250,7 +251,7 @@ public sealed class LocalReportWriterStandingChangeTests : IDisposable
     /// <summary>A rescan from 8.4.0 that saw <paramref name="seenAgain"/> again and recorded nothing new.</summary>
     private static ReportWriteContext Rescan(
         Guid integrationId, string[] seenAgain, params (string Version, RegistryStanding Standing)[] concluded) =>
-        ReportWriteContext.WithoutTransitions(integrationId, "8.4.0") with
+        ReportContexts.WithoutTransitions(integrationId, "8.4.0") with
         {
             RecordedDeltas = Scan(integrationId, seenAgain).VersionDeltas,
             Standing = concluded.ToDictionary(c => c.Version, c => c.Standing),

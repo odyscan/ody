@@ -1,7 +1,7 @@
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Advisories;
 using Odyssey.OpenCli.Reporting;
-using Odyssey.Orchestration.Scanning;
+using Odyssey.Tests.Common.Orchestration;
 using static Odyssey.OpenCli.Tests.Reporting.LocalReportWriterSetup;
 
 namespace Odyssey.OpenCli.Tests.Reporting;
@@ -24,7 +24,7 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
         var advisory = new SecurityAdvisory("CVE-2026-9999", "CRITICAL", null, "RCE.", string.Empty, "https://osv.dev/vulnerability/CVE-2026-9999");
         var writer = _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Found([advisory])));
 
-        var result = await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+        var result = await writer.WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
 
         await Assert.That(result.Written).IsEqualTo(1);
         await Assert.That(result.Overrides).IsEqualTo(1);
@@ -45,7 +45,7 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
         var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/App.csproj", isFrozen: true);
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
 
-        var result = await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+        var result = await writer.WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
 
         await Assert.That(result.Written).IsEqualTo(0);
         await Assert.That(result.NotChecked).IsEqualTo(0);
@@ -60,7 +60,7 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
 
         var result = await writer.WriteReportsAsync(
-            ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0") with { CheckAdvisories = false, Standing = Standing("8.4.0", RegistryStanding.Removed) },
+            ReportContexts.WithoutTransitions(entry.Id, "8.4.0") with { Online = false, Standing = Standing("8.4.0", RegistryStanding.Removed) },
             CancellationToken.None);
 
         await Assert.That(result.Written).IsEqualTo(1);
@@ -77,7 +77,7 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
         var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/App.csproj", isFrozen: true);
         var writer = _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Unavailable));
 
-        var result = await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+        var result = await writer.WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
 
         await Assert.That(result.NotChecked).IsEqualTo(1);
         await Assert.That(result.Written).IsEqualTo(0);
@@ -92,7 +92,7 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
         await _fixture.SeedRowAsync(entry, "8.4.0", "8.4.0");
 
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
-        var result = await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+        var result = await writer.WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
 
         await Assert.That(result.Written).IsEqualTo(0);
         await Assert.That(result.Overrides).IsEqualTo(0);
@@ -107,7 +107,7 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
         await _fixture.SeedRowAsync(entry, "8.4.0", "8.4.0");
 
         var writer = _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Unavailable));
-        await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+        await writer.WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
 
         await Assert.That(await _fixture.RowsAsync(entry.Id)).Count().IsEqualTo(1)
             .Because("an offline run is not evidence the advisory was withdrawn");
@@ -120,7 +120,7 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
         var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/App.csproj", isFrozen: false);
         var writer = _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Unavailable));
 
-        var result = await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+        var result = await writer.WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
 
         await Assert.That(result.NotChecked).IsEqualTo(1)
             .Because("otherwise an OSV outage would read as \"0 not checked\" across the floating packages");
@@ -140,7 +140,7 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
         var writer = _fixture.CreateWriter(provider);
 
         var result = await writer.WriteReportsAsync(
-            ReportWriteContext.WithoutTransitions(entry.Id, string.Empty),
+            ReportContexts.WithoutTransitions(entry.Id, string.Empty),
             CancellationToken.None);
 
         await Assert.That(result.NotChecked).IsEqualTo(1)
@@ -158,7 +158,7 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
         var provider = new FakeSecurityAdvisoryProvider(AdvisoryLookup.Found([new SecurityAdvisory("X", "HIGH", null, "", "", "")]));
         var writer = _fixture.CreateWriter(provider);
 
-        var result = await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+        var result = await writer.WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
 
         await Assert.That(result.Written).IsEqualTo(1);
         await Assert.That(result.Vulnerable).IsEqualTo(1);
@@ -178,7 +178,7 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
         await _fixture.SeedRowAsync(entry, "8.4.0", "8.4.0");
 
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
-        var result = await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+        var result = await writer.WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
 
         await Assert.That(result.Written).IsEqualTo(0);
         await Assert.That(result.Vulnerable).IsEqualTo(0);
@@ -193,7 +193,7 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
         var writer = _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(
             AdvisoryLookup.Found([new SecurityAdvisory("CVE-1", "LOW", null, "", "", "u")])));
 
-        await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+        await writer.WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
 
         await Assert.That((await _fixture.RowsAsync(entry.Id)).Single().Severity).IsEqualTo("Low")
             .Because("the row takes the advisory's own band, not a flat Critical");
@@ -209,7 +209,7 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
         var provider = new FakeSecurityAdvisoryProvider(AdvisoryLookup.Found([new SecurityAdvisory("X", "HIGH", null, "", "", "")]));
         var writer = _fixture.CreateWriter(provider);
 
-        var result = await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+        var result = await writer.WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
 
         await Assert.That(result.NotChecked).IsEqualTo(1);
         await Assert.That(result.Written).IsEqualTo(0);
@@ -224,7 +224,7 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
         var provider = new FakeSecurityAdvisoryProvider(AdvisoryLookup.Found([new SecurityAdvisory("X", "HIGH", null, "", "", "")]));
         var writer = _fixture.CreateWriter(provider);
 
-        var result = await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0") with { CheckAdvisories = false }, CancellationToken.None);
+        var result = await writer.WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0") with { Online = false }, CancellationToken.None);
 
         await Assert.That(result.NotChecked).IsEqualTo(1);
         await Assert.That(result.Written).IsEqualTo(0);
@@ -243,7 +243,7 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
         var advisory = new SecurityAdvisory("CVE-2026-2", "HIGH", null, "RCE.", "1.0.1", "https://osv.dev/vulnerability/CVE-2026-2");
         var writer = _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Found([advisory])));
 
-        await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "1.0.0"), CancellationToken.None);
+        await writer.WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "1.0.0"), CancellationToken.None);
 
         await Assert.That((await _fixture.RowsAsync(entry.Id)).Select(r => r.IsSuppressed)).IsEquivalentTo([false, false]);
         await Assert.That((await _fixture.RowsAsync(sibling.Id)).Single().IsSuppressed).IsTrue();
@@ -261,7 +261,7 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
             AdvisoryLookup.Found([new SecurityAdvisory("CVE-2026-9", "HIGH", null, "", "", "")]));
         var writer = _fixture.CreateWriter(provider);
 
-        var result = await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+        var result = await writer.WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
 
         await Assert.That(result.Vulnerable).IsEqualTo(1);
         await Assert.That(result.Overrides).IsEqualTo(0);
@@ -282,7 +282,7 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
             AdvisoryLookup.Found([new SecurityAdvisory("CVE-2026-10", "HIGH", null, "", "", "")]));
         var writer = _fixture.CreateWriter(provider);
 
-        await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+        await writer.WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
 
         var row = (await _fixture.RowsAsync(entry.Id)).Single();
         await Assert.That(row.FromVersion).IsEqualTo("8.4.0");
@@ -302,7 +302,7 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
         var advisory = new SecurityAdvisory("CVE-2026-3", "HIGH", null, "RCE.", "8.4.1", "https://osv.dev/vulnerability/CVE-2026-3");
         var writer = _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Found([advisory])));
 
-        var result = await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+        var result = await writer.WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
 
         await Assert.That(result.Written).IsEqualTo(1);
         await Assert.That((await _fixture.RowsAsync(entry.Id)).Select(r => (r.ToVersion, r.IsSuppressed)))
@@ -320,9 +320,9 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
         var advisory = new SecurityAdvisory("CVE-1", "HIGH", null, "", "", "u");
 
         await _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Found([advisory])))
-            .WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+            .WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
         var result = await _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Unavailable))
-            .WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+            .WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
 
         await Assert.That(result.Overrides).IsEqualTo(isFrozen ? 1 : 0).Because(overrideReason);
         await Assert.That(result.Vulnerable).IsEqualTo(1)
@@ -340,7 +340,7 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
         var writer = _fixture.CreateWriter(provider);
 
         var result = await writer.WriteReportsAsync(
-            ReportWriteContext.WithoutTransitions(Guid.NewGuid(), "1.0.0"), CancellationToken.None);
+            ReportContexts.WithoutTransitions(Guid.NewGuid(), "1.0.0"), CancellationToken.None);
 
         await Assert.That(result).IsEqualTo(ReportWriteResult.None);
         await Assert.That(provider.LastQuery).IsNull();
@@ -353,7 +353,7 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
         var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/App.csproj", isFrozen: true);
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
 
-        var result = await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+        var result = await writer.WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
 
         await Assert.That(result.Suppressed).IsEqualTo(0);
     }
@@ -367,7 +367,7 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
         var advisory = new SecurityAdvisory("CVE-2026-3", "HIGH", null, "RCE.", "8.4.1", "https://osv.dev/vulnerability/CVE-2026-3");
         var writer = _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Found([advisory])));
 
-        await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+        await writer.WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
 
         var row = (await _fixture.RowsAsync(entry.Id)).Single();
         await Assert.That(row.IsCurrentVersionReport).IsTrue();
@@ -382,7 +382,7 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
         var advisory = new SecurityAdvisory("CVE-2026-4", "HIGH", null, "RCE.", "8.4.1", "https://osv.dev/vulnerability/CVE-2026-4");
         var writer = _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(AdvisoryLookup.Found([advisory])));
 
-        await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+        await writer.WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
 
         await Assert.That((await _fixture.RowsAsync(entry.Id)).Single().Content.Report.Summary)
             .IsEqualTo("Security advisory affects the current version 8.4.0.");

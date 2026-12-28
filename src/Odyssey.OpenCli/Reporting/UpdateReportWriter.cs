@@ -25,7 +25,7 @@ internal sealed class UpdateReportWriter(
         ReportWriteContext context, IReadOnlyList<VersionDelta> newDeltas, Activity? activity, CancellationToken ct)
     {
         var inputs = await reader
-            .ReadAsync(context.IntegrationId, context.LatestKnownVersion, context.CheckAdvisories, ct)
+            .ReadAsync(context.IntegrationId, context.LatestKnownVersion, context.Online, ct)
             .ConfigureAwait(false);
         if (inputs is null)
         {
@@ -82,7 +82,7 @@ internal sealed class UpdateReportWriter(
         ReportWriteContext context, ChangeReportRecord open, IReadOnlyList<VersionDelta> deltas, CancellationToken ct)
     {
         var inputs = await reader
-            .ReadAsync(context.IntegrationId, context.LatestKnownVersion, context.CheckAdvisories, ct)
+            .ReadAsync(context.IntegrationId, context.LatestKnownVersion, context.Online, ct)
             .ConfigureAwait(false);
         if (inputs is null)
         {
