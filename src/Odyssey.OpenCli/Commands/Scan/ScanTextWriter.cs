@@ -125,22 +125,19 @@ internal static class ScanTextWriter
         WriteParkedSources(context, console, outcome.ParkedSources);
         WriteNotesGaps(console, outcome.NotesGaps);
 
-        var notesRecovered = outcome.Results.Sum(r => r.NotesRecovered);
-        if (notesRecovered > 0)
+        if (counts.NotesRecovered > 0)
         {
-            Note(context, console, $"Release notes found for {notesRecovered} stored version(s) that had none");
+            Note(context, console, $"Release notes found for {counts.NotesRecovered} stored version(s) that had none");
         }
 
-        var notesUpgraded = outcome.Results.Sum(r => r.NotesUpgraded);
-        if (notesUpgraded > 0)
+        if (counts.NotesUpgraded > 0)
         {
-            Note(context, console, $"Release notes improved for {notesUpgraded} stored version(s)");
+            Note(context, console, $"Release notes improved for {counts.NotesUpgraded} stored version(s)");
         }
 
-        var reportsUpdated = outcome.Results.Sum(r => r.ReportsUpdated);
-        if (reportsUpdated > 0)
+        if (counts.ReportsUpdated > 0)
         {
-            Line(console, $"Reports updated with newly read release notes, guides or API changes: {reportsUpdated}");
+            Line(console, $"Reports updated with newly read release notes, guides or API changes: {counts.ReportsUpdated}");
         }
 
         context.Out.Flush();
