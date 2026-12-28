@@ -101,9 +101,9 @@ A scan that can read release notes, migration guides or package files that an ea
 updates the open report and prints how many it updated (`summary.reportsUpdated` in `--json`). A compare link found
 later is added without being counted. Held-back reports of frozen packages are updated too, but not counted.
 
-- `--no-enrichment` skips looking online for missing release-note and changelog sources, and skips the
-  security advisory checks, for direct and transitive packages. Release-note sources found earlier are still
-  used. Leave it off when you need advisories.
+- `--no-enrichment` skips the security advisory checks, for direct and transitive packages, and does not look
+  online for missing release-note sources, migration guides, compare links or public API changes. Release-note
+  sources found earlier are still used. Leave it off when you need advisories.
 - `--allow-credential-host <host>` lets a host receive the registry credentials set in the scanned
   repository, for this run. Repeatable. See [security](security.md#granting-trust).
 

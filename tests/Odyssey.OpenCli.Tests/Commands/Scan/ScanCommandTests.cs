@@ -38,6 +38,15 @@ public sealed class ScanCommandTests : IDisposable
     }
 
     [Test]
+    public async Task Scan_HelpFlag_SaysNoEnrichmentSkipsTheAdvisoryChecks()
+    {
+        var (_, stdout, _) = await OdyCli.InvokeAsync("scan", "--help");
+
+        await Assert.That(string.Join(' ', stdout.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)))
+            .Contains("Skip the security advisory checks");
+    }
+
+    [Test]
     public async Task Scan_BlankIdentifier_ReturnsInvalidUsage()
     {
         var (exit, _, stderr) = await OdyCli.InvokeAsync("scan", "--path", _repoRoot, "--identifier", "");

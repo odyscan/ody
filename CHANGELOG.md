@@ -91,6 +91,7 @@ below, so add each change under Unreleased as it lands.
 
 ### Fixed
 
+- The help for `ody scan --no-enrichment` says that it also skips the security advisory checks.
 - `report show --full` lists the migration guides, as the digest does. Before, the longer report left them out.
 - When GitHub refuses to list a repository, such as at a rate limit, a report keeps the migration guide it had, and a
   major upgrade without one stays High. Before, the guide could disappear and the upgrade drop to Medium for a day.
