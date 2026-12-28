@@ -27,7 +27,8 @@ internal sealed class SdkProjectFileDiscoverer(ILogger<SdkProjectFileDiscoverer>
             var metadata = NuGetOccurrenceMetadata.Create(tfms);
             var packages = ParsePackageReferences(doc, tfms);
             var integrations = packages.Select(p => ToIntegration(p, filePath, metadata)).ToList();
-            return Task.FromResult(new DiscoveryResult(integrations, IsSupported: true));
+            return Task.FromResult(new DiscoveryResult(
+                integrations, IsSupported: true, Properties: MsBuildProperties.Read(doc)));
         }
         catch (Exception ex)
         {

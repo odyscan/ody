@@ -5,9 +5,11 @@ namespace Odyssey.Tests.Common;
 
 /// <summary>
 /// An in-memory <see cref="IDiscoveryFileProvider"/> keyed by repository-relative path. It counts reads
-/// per file, so a test can assert a shared file is read once.
+/// per file, so a test can assert a shared file is read once. Reading <c>unreadableFile</c> throws.
 /// </summary>
-public sealed class FakeDiscoveryFileProvider(IReadOnlyDictionary<string, string> files) : IDiscoveryFileProvider
+public sealed class FakeDiscoveryFileProvider(
+    IReadOnlyDictionary<string, string> files,
+    string? unreadableFile = null) : IDiscoveryFileProvider
 {
     private readonly ConcurrentDictionary<string, int> _readCounts = new(StringComparer.Ordinal);
 
@@ -19,6 +21,9 @@ public sealed class FakeDiscoveryFileProvider(IReadOnlyDictionary<string, string
     public Task<string> ReadAllTextAsync(string fileKey, CancellationToken ct = default)
     {
         _readCounts.AddOrUpdate(fileKey, 1, (_, n) => n + 1);
+        if (fileKey == unreadableFile)
+            throw new IOException($"Can't read '{fileKey}'.");
+
         return Task.FromResult(files.TryGetValue(fileKey, out var content) ? content : string.Empty);
     }
 

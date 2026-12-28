@@ -3,10 +3,10 @@ using Odyssey.Abstractions.Discovery;
 
 namespace Odyssey.NuGet.Discovery.Tests;
 
-public sealed class TargetFrameworkMonikerContextDiscovererTests
+public sealed class DirectoryBuildPropsDiscovererTests
 {
-    private static readonly TargetFrameworkMonikerContextDiscoverer Discoverer =
-        new(NullLogger<TargetFrameworkMonikerContextDiscoverer>.Instance);
+    private static readonly DirectoryBuildPropsDiscoverer Discoverer =
+        new(NullLogger<DirectoryBuildPropsDiscoverer>.Instance);
 
     [Test]
     public async Task Role_IsEnvironmentContext()

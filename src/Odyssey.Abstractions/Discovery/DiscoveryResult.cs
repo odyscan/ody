@@ -1,16 +1,17 @@
 namespace Odyssey.Abstractions.Discovery;
 
 /// <summary>
-/// The result of one project-file discovery pass, before consolidation across manifests.
-/// <c>EnvironmentContextValue</c> is set only for an environment-context file, such as the Node version in
+/// What one file gave. <c>EnvironmentContextValue</c> is set only for an environment-context file, such as
 /// <c>.nvmrc</c>. <c>ParseFailed</c> means <c>Integrations</c> says nothing: a failed lock file keeps the last good
-/// transitive packages, and a failed manifest stops its ecosystem's integrations being pruned.
+/// transitive packages, and a failed manifest stops its ecosystem's integrations being pruned. <c>Properties</c> are
+/// what the file sets that a version may name, in file order.
 /// </summary>
 public sealed record DiscoveryResult(
     IReadOnlyList<DiscoveredIntegration> Integrations,
     bool IsSupported,
     string? EnvironmentContextValue = null,
-    bool ParseFailed = false
+    bool ParseFailed = false,
+    IReadOnlyList<DeclaredProperty>? Properties = null
 )
 {
     internal static DiscoveryResult Unsupported { get; } = new([], IsSupported: false);
