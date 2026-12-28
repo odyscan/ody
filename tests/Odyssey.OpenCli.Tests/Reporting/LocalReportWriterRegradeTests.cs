@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using Odyssey.Abstractions.Advisories;
 using Odyssey.OpenCli.Store;
-using Odyssey.Orchestration.Scanning;
 using Odyssey.Reporting.Models;
+using Odyssey.Tests.Common.Orchestration;
 using static Odyssey.OpenCli.Tests.Reporting.LocalReportWriterSetup;
 
 namespace Odyssey.OpenCli.Tests.Reporting;
@@ -27,7 +27,7 @@ public sealed class LocalReportWriterRegradeTests : IDisposable
         var first = await writer.WriteReportsAsync(SingleDeltaContext(entry.Id, "8.4.0", "8.5.0"), CancellationToken.None);
         await Assert.That(first.Suppressed).IsEqualTo(1);
 
-        var rescanOfAKnownTransition = ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0");
+        var rescanOfAKnownTransition = ReportContexts.WithoutTransitions(entry.Id, "8.4.0");
         var second = await writer.WriteReportsAsync(rescanOfAKnownTransition, CancellationToken.None);
 
         await Assert.That(second.Suppressed).IsEqualTo(1);
@@ -43,7 +43,7 @@ public sealed class LocalReportWriterRegradeTests : IDisposable
         await _fixture.SeedRowAsync(entry, "8.4.0", "8.5.0", suppressed: true);
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
 
-        var result = await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+        var result = await writer.WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
 
         var row = (await _fixture.RowsAsync(entry.Id)).Single();
         await Assert.That((row.ToVersion, row.IsSuppressed, row.FreezeNote)).IsEqualTo(("8.5.0", false, string.Empty));
@@ -59,7 +59,7 @@ public sealed class LocalReportWriterRegradeTests : IDisposable
         await _fixture.SeedRowAsync(entry, "8.4.0", "8.5.0");
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
 
-        var result = await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+        var result = await writer.WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
 
         var row = (await _fixture.RowsAsync(entry.Id)).Single();
         await Assert.That((row.ToVersion, row.IsSuppressed)).IsEqualTo(("8.5.0", true));
@@ -189,7 +189,7 @@ public sealed class LocalReportWriterRegradeTests : IDisposable
         await _fixture.SeedRowAsync(entry, "8.3.0", "8.5.0", suppressed: true);
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
 
-        await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+        await writer.WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
 
         await Assert.That((await _fixture.RowsAsync(entry.Id)).Single().IsSuppressed).IsTrue();
     }
@@ -205,7 +205,7 @@ public sealed class LocalReportWriterRegradeTests : IDisposable
         await Assert.That((await _fixture.RowsAsync(entry.Id)).Single().FreezeNote).Contains("not vuln-checked");
 
         var onlineWriter = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
-        var result = await onlineWriter.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+        var result = await onlineWriter.WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
 
         await Assert.That(result.Suppressed).IsEqualTo(1);
         await Assert.That(result.NotChecked).IsEqualTo(0);
@@ -231,7 +231,7 @@ public sealed class LocalReportWriterRegradeTests : IDisposable
         await _fixture.Reports.UpsertAsync(stale, [], CancellationToken.None);
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
 
-        await writer.WriteReportsAsync(ReportWriteContext.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
+        await writer.WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
 
         await Assert.That((await _fixture.RowsAsync(entry.Id)).Single().FreezeNote).IsEqualTo(notChecked);
     }
@@ -260,7 +260,7 @@ public sealed class LocalReportWriterRegradeTests : IDisposable
 
     private async Task RescanAsync(Guid integrationId, AdvisoryLookup lookup) =>
         await _fixture.CreateWriter(new FakeSecurityAdvisoryProvider(lookup))
-            .WriteReportsAsync(ReportWriteContext.WithoutTransitions(integrationId, "8.4.0"), CancellationToken.None);
+            .WriteReportsAsync(ReportContexts.WithoutTransitions(integrationId, "8.4.0"), CancellationToken.None);
 
     private async Task<List<(string ToVersion, bool IsSuppressed)>> PlacedRowsAsync(Guid integrationId) =>
         [.. (await _fixture.RowsAsync(integrationId)).Select(r => (r.ToVersion, r.IsSuppressed))];

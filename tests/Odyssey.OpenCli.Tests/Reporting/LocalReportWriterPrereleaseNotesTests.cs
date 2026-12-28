@@ -3,10 +3,10 @@ using Odyssey.Abstractions.Scanner;
 using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.OpenCli.Reporting;
 using Odyssey.OpenCli.Store;
-using Odyssey.Orchestration.Scanning;
 using Odyssey.Orchestration.Scanning.Models;
 using Odyssey.Reporting.Digest;
 using Odyssey.Reporting.Models;
+using Odyssey.Tests.Common.Orchestration;
 
 namespace Odyssey.OpenCli.Tests.Reporting;
 
@@ -125,15 +125,15 @@ public sealed class LocalReportWriterPrereleaseNotesTests : IDisposable
             new("2.0.0", DateTime.UtcNow, [Release(stableNotes)], null),
         ];
         var context = rescan
-            ? ReportWriteContext.WithoutTransitions(entry.Id, from) with
+            ? ReportContexts.WithoutTransitions(entry.Id, from) with
             {
                 RecordedDeltas = found,
                 Standing = new Dictionary<string, RegistryStanding> { ["2.0.0"] = RegistryStanding.Offered },
             }
-            : new ReportWriteContext(entry.Id, from, found, found.ToDictionary(d => d.VersionString, _ => Guid.NewGuid()));
+            : ReportContexts.WithTransitions(entry.Id, from, found, found.ToDictionary(d => d.VersionString, _ => Guid.NewGuid()));
 
         await _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean).WriteReportsAsync(
-            context with { CheckAdvisories = online, Sources = [Source] }, CancellationToken.None);
+            context with { Online = online, Sources = [Source] }, CancellationToken.None);
 
         return (await _fixture.RowsAsync(entry.Id)).Single();
     }

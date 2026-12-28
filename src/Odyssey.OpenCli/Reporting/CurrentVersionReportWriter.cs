@@ -18,7 +18,7 @@ internal sealed class CurrentVersionReportWriter(
     {
         var version = context.LatestKnownVersion;
 
-        var read = await reader.ReadAsync(context.IntegrationId, version, context.CheckAdvisories, ct).ConfigureAwait(false);
+        var read = await reader.ReadAsync(context.IntegrationId, version, context.Online, ct).ConfigureAwait(false);
         if (read is null)
         {
             return ReportWriteResult.None;

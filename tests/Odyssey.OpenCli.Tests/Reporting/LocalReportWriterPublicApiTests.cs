@@ -9,6 +9,7 @@ using Odyssey.OpenCli.Store;
 using Odyssey.Orchestration.Scanning;
 using Odyssey.Orchestration.Scanning.Models;
 using Odyssey.Reporting.Models;
+using Odyssey.Tests.Common.Orchestration;
 using static Odyssey.OpenCli.Tests.Reporting.LocalReportWriterSetup;
 
 namespace Odyssey.OpenCli.Tests.Reporting;
@@ -138,7 +139,7 @@ public sealed class LocalReportWriterPublicApiTests : IDisposable
     {
         var entry = await SeedAsync();
 
-        await WriteAsync(First(entry, "2.0.0") with { CheckAdvisories = false });
+        await WriteAsync(First(entry, "2.0.0") with { Online = false });
 
         await Assert.That(_fixture.PublicApis.Asked).IsEmpty();
         var row = await RowAsync(entry);
@@ -199,7 +200,7 @@ public sealed class LocalReportWriterPublicApiTests : IDisposable
         NewVersions(entry.Id, From, to) with { Sources = Registry(entry) };
 
     private static ReportWriteContext Rescan(InventoryEntry entry, string to) =>
-        ReportWriteContext.WithoutTransitions(entry.Id, From) with
+        ReportContexts.WithoutTransitions(entry.Id, From) with
         {
             RecordedDeltas = NewVersions(entry.Id, From, to).VersionDeltas,
             Standing = Standing(to, RegistryStanding.Offered),

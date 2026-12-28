@@ -9,6 +9,7 @@ using Odyssey.OpenCli.Reporting;
 using Odyssey.OpenCli.Store;
 using Odyssey.Orchestration.Scanning;
 using Odyssey.Orchestration.Scanning.Models;
+using Odyssey.Tests.Common.Orchestration;
 
 namespace Odyssey.OpenCli.Tests.Reporting;
 
@@ -188,7 +189,7 @@ public sealed class LocalReportWriterUnresolvedTests : IDisposable
         var entry = await SeedAsync();
         await WriteAsync(First(entry, Version("1.1.0") with { UnreadNotesPage = "", HasReadGap = true }));
 
-        await WriteAsync(ReportWriteContext.WithoutTransitions(entry.Id, From) with
+        await WriteAsync(ReportContexts.WithoutTransitions(entry.Id, From) with
         {
             RecordedDeltas = [Version("1.1.0")],
             Standing = new Dictionary<string, RegistryStanding> { ["1.1.0"] = RegistryStanding.Offered },
@@ -208,7 +209,7 @@ public sealed class LocalReportWriterUnresolvedTests : IDisposable
             row with { Content = row.Content with { UnreadNotesPages = null, Homepage = "" } }, [], CancellationToken.None);
         await Assert.That(Strings(Json(await RowAsync(entry)), "candidateUrls")).IsEquivalentTo([Changelog, Releases]);
 
-        var result = await WriteAsync(ReportWriteContext.WithoutTransitions(entry.Id, From) with
+        var result = await WriteAsync(ReportContexts.WithoutTransitions(entry.Id, From) with
         {
             RecordedDeltas = [Version("1.1.0")],
             Standing = new Dictionary<string, RegistryStanding> { ["1.1.0"] = RegistryStanding.Offered },
@@ -240,7 +241,7 @@ public sealed class LocalReportWriterUnresolvedTests : IDisposable
         };
 
     private static ReportWriteContext First(InventoryEntry entry, params VersionDelta[] versions) =>
-        new(entry.Id, From, versions, versions.ToDictionary(v => v.VersionString, _ => Guid.NewGuid()));
+        ReportContexts.WithTransitions(entry.Id, From, versions, versions.ToDictionary(v => v.VersionString, _ => Guid.NewGuid()));
 
     private Task SaveSourcesAsync(InventoryEntry entry) =>
         _fixture.LocalStore.SaveEnrichmentSourcesAsync(

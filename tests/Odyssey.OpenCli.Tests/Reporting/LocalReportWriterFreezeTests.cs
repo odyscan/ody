@@ -160,7 +160,7 @@ public sealed class LocalReportWriterFreezeTests : IDisposable
         var provider = new FakeSecurityAdvisoryProvider(AdvisoryLookup.Clean);
         var writer = _fixture.CreateWriter(provider);
 
-        var noEnrichment = SingleDeltaContext(entry.Id, "8.4.0", "8.5.0") with { CheckAdvisories = false };
+        var noEnrichment = SingleDeltaContext(entry.Id, "8.4.0", "8.5.0") with { Online = false };
         var result = await writer.WriteReportsAsync(noEnrichment, CancellationToken.None);
 
         await Assert.That(result.Suppressed).IsEqualTo(1);

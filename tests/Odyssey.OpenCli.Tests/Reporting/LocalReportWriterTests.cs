@@ -7,12 +7,12 @@ using Odyssey.Npm;
 using Odyssey.Npm.Scanner;
 using Odyssey.OpenCli.Reporting;
 using Odyssey.OpenCli.Store;
-using Odyssey.Orchestration.Scanning;
 using Odyssey.Orchestration.Scanning.MigrationGuides;
 using Odyssey.Orchestration.Scanning.Models;
 using Odyssey.Reporting.Digest;
 using Odyssey.Reporting.Generators;
 using Odyssey.Reporting.Models;
+using Odyssey.Tests.Common.Orchestration;
 using static Odyssey.OpenCli.Tests.Reporting.LocalReportWriterSetup;
 
 namespace Odyssey.OpenCli.Tests.Reporting;
@@ -82,13 +82,13 @@ public sealed class LocalReportWriterTests : IDisposable
             [new VersionEnrichment(ScanSourceType.GitHubReleases, "- Added faster mapping.")], Metadata: null);
 
         await _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean).WriteReportsAsync(
-            new ReportWriteContext(
+            ReportContexts.WithTransitions(
                 entry.Id,
-                LatestKnownVersion: "12.0.1",
-                VersionDeltas: [delta],
-                VersionToTransitionId: new Dictionary<string, Guid> { ["13.0.0"] = Guid.NewGuid() })
+                latestKnownVersion: "12.0.1",
+                versionDeltas: [delta],
+                versionToTransitionId: new Dictionary<string, Guid> { ["13.0.0"] = Guid.NewGuid() }) with
             {
-                CheckAdvisories = guide is not null,
+                Online = guide is not null,
             },
             CancellationToken.None);
 
@@ -102,10 +102,10 @@ public sealed class LocalReportWriterTests : IDisposable
         var entry = await _fixture.SeedAsync("nuget", "FluentValidation", "12.1.1", "src/App.csproj");
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
 
-        var context = new ReportWriteContext(
+        var context = ReportContexts.WithTransitions(
             entry.Id,
-            LatestKnownVersion: "12.1.1",
-            VersionDeltas: new[]
+            latestKnownVersion: "12.1.1",
+            versionDeltas: new[]
             {
                 new VersionDelta(
                     "12.3.0",
@@ -113,7 +113,7 @@ public sealed class LocalReportWriterTests : IDisposable
                     new[] { new VersionEnrichment(ScanSourceType.NuGet, "Added Validator-level NotEmpty rules.") },
                     Metadata: null),
             },
-            VersionToTransitionId: new Dictionary<string, Guid> { ["12.3.0"] = Guid.NewGuid() });
+            versionToTransitionId: new Dictionary<string, Guid> { ["12.3.0"] = Guid.NewGuid() });
 
         var written = await writer.WriteReportsAsync(context, CancellationToken.None);
 
@@ -143,7 +143,7 @@ public sealed class LocalReportWriterTests : IDisposable
         ];
 
         await writer.WriteReportsAsync(
-            new ReportWriteContext(
+            ReportContexts.WithTransitions(
                 entry.Id,
                 "4.21.0",
                 [new VersionDelta("5.0.0", DateTime.UtcNow, notes, null), new VersionDelta("5.0.1", DateTime.UtcNow, [], null)],
@@ -167,7 +167,7 @@ public sealed class LocalReportWriterTests : IDisposable
         ];
 
         await writer.WriteReportsAsync(
-            new ReportWriteContext(
+            ReportContexts.WithTransitions(
                 entry.Id, "35.5.0", [new VersionDelta("35.5.1", DateTime.UtcNow, notes, null)],
                 new Dictionary<string, Guid> { ["35.5.1"] = Guid.NewGuid() }),
             CancellationToken.None);
@@ -197,7 +197,7 @@ public sealed class LocalReportWriterTests : IDisposable
         };
 
         await writer.WriteReportsAsync(
-            new ReportWriteContext(
+            ReportContexts.WithTransitions(
                 entry.Id,
                 "4.1.2",
                 [new VersionDelta("4.1.3", DateTime.UtcNow, [], target)],
@@ -249,14 +249,14 @@ public sealed class LocalReportWriterTests : IDisposable
         var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/App.csproj");
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
 
-        var context = new ReportWriteContext(
+        var context = ReportContexts.WithTransitions(
             entry.Id,
-            LatestKnownVersion: "8.4.0",
-            VersionDeltas: new[]
+            latestKnownVersion: "8.4.0",
+            versionDeltas: new[]
             {
                 new VersionDelta("8.3.0", DateTime.UtcNow, Array.Empty<VersionEnrichment>(), null),
             },
-            VersionToTransitionId: new Dictionary<string, Guid>());
+            versionToTransitionId: new Dictionary<string, Guid>());
 
         var written = await writer.WriteReportsAsync(context, CancellationToken.None);
 
@@ -284,16 +284,16 @@ public sealed class LocalReportWriterTests : IDisposable
         var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/App.csproj");
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
 
-        var context = new ReportWriteContext(
+        var context = ReportContexts.WithTransitions(
             entry.Id,
-            LatestKnownVersion: "8.4.0",
-            VersionDeltas: new[]
+            latestKnownVersion: "8.4.0",
+            versionDeltas: new[]
             {
                 new VersionDelta("8.4.1", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), Array.Empty<VersionEnrichment>(), null),
                 new VersionDelta("8.5.0", new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc), Array.Empty<VersionEnrichment>(), null),
                 new VersionDelta("8.6.0", new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc), Array.Empty<VersionEnrichment>(), null),
             },
-            VersionToTransitionId: new Dictionary<string, Guid>
+            versionToTransitionId: new Dictionary<string, Guid>
             {
                 ["8.5.0"] = Guid.NewGuid(),
                 ["8.6.0"] = Guid.NewGuid(),
@@ -313,10 +313,10 @@ public sealed class LocalReportWriterTests : IDisposable
         var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/App.csproj");
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
 
-        var context = new ReportWriteContext(
+        var context = ReportContexts.WithTransitions(
             entry.Id,
-            LatestKnownVersion: "8.4.0",
-            VersionDeltas: new[]
+            latestKnownVersion: "8.4.0",
+            versionDeltas: new[]
             {
                 new VersionDelta(
                     "8.5.0",
@@ -334,7 +334,7 @@ public sealed class LocalReportWriterTests : IDisposable
                     new[] { new VersionEnrichment(ScanSourceType.NuGet, "feat: hedging strategy.") },
                     null),
             },
-            VersionToTransitionId: new Dictionary<string, Guid>
+            versionToTransitionId: new Dictionary<string, Guid>
             {
                 ["8.5.0"] = Guid.NewGuid(),
                 ["8.6.0"] = Guid.NewGuid(),
@@ -366,10 +366,10 @@ public sealed class LocalReportWriterTests : IDisposable
         var entry = await _fixture.SeedAsync("nuget", "TUnit", "1.0.0", "src/App.csproj");
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
 
-        var context = new ReportWriteContext(
+        var context = ReportContexts.WithTransitions(
             entry.Id,
-            LatestKnownVersion: "1.0.0",
-            VersionDeltas: new[]
+            latestKnownVersion: "1.0.0",
+            versionDeltas: new[]
             {
                 new VersionDelta("1.1.0", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), [], null)
                 {
@@ -381,7 +381,7 @@ public sealed class LocalReportWriterTests : IDisposable
                     new[] { new VersionEnrichment(ScanSourceType.GitHubReleases, "fix: null guard.") },
                     null),
             },
-            VersionToTransitionId: new Dictionary<string, Guid>
+            versionToTransitionId: new Dictionary<string, Guid>
             {
                 ["1.1.0"] = Guid.NewGuid(),
                 ["1.2.0"] = Guid.NewGuid(),
@@ -400,10 +400,10 @@ public sealed class LocalReportWriterTests : IDisposable
         var entry = await _fixture.SeedAsync("nuget", "TUnit", "1.0.0", "src/App.csproj");
         var writer = _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean);
 
-        var context = new ReportWriteContext(
+        var context = ReportContexts.WithTransitions(
             entry.Id,
-            LatestKnownVersion: "1.0.0",
-            VersionDeltas: new[]
+            latestKnownVersion: "1.0.0",
+            versionDeltas: new[]
             {
                 new VersionDelta(
                     "1.1.0",
@@ -415,7 +415,7 @@ public sealed class LocalReportWriterTests : IDisposable
                     },
                     null),
             },
-            VersionToTransitionId: new Dictionary<string, Guid> { ["1.1.0"] = Guid.NewGuid() });
+            versionToTransitionId: new Dictionary<string, Guid> { ["1.1.0"] = Guid.NewGuid() });
 
         await writer.WriteReportsAsync(context, CancellationToken.None);
 
@@ -437,10 +437,10 @@ public sealed class LocalReportWriterTests : IDisposable
             new(ScanSourceType.GitHubReleases, release, Kind: EnrichmentKind.PublishedRelease),
         ];
 
-        var context = new ReportWriteContext(
+        var context = ReportContexts.WithTransitions(
             entry.Id,
-            LatestKnownVersion: "13.1.0",
-            VersionDeltas: new[]
+            latestKnownVersion: "13.1.0",
+            versionDeltas: new[]
             {
                 new VersionDelta(
                     "14.0.0",
@@ -457,7 +457,7 @@ public sealed class LocalReportWriterTests : IDisposable
                         "### Added\n- `cmd.helpGroup()` ([@abe])"),
                     null),
             },
-            VersionToTransitionId: new Dictionary<string, Guid>
+            versionToTransitionId: new Dictionary<string, Guid>
             {
                 ["14.0.0"] = Guid.NewGuid(),
                 ["15.0.0"] = Guid.NewGuid(),
@@ -484,8 +484,8 @@ public sealed class LocalReportWriterTests : IDisposable
         var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/App.csproj", isFrozen: false);
         var provider = new FakeSecurityAdvisoryProvider(AdvisoryLookup.Found([new SecurityAdvisory("X", "HIGH", null, "", "", "")]));
         var writer = _fixture.CreateWriter(provider);
-        var backportOnly = new ReportWriteContext(
-            entry.Id, "8.4.0", VersionDeltas: [], VersionToTransitionId: new Dictionary<string, Guid> { ["7.9.1"] = Guid.NewGuid() });
+        var backportOnly = ReportContexts.WithTransitions(
+            entry.Id, "8.4.0", versionDeltas: [], versionToTransitionId: new Dictionary<string, Guid> { ["7.9.1"] = Guid.NewGuid() });
 
         var result = await writer.WriteReportsAsync(backportOnly, CancellationToken.None);
 

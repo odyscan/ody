@@ -6,8 +6,8 @@ namespace Odyssey.Orchestration.Scanning;
 
 /// <summary>
 /// What an <see cref="IReportWriter"/> writes reports from. Reports are written against
-/// <paramref name="LatestKnownVersion"/>, the scan floor. <paramref name="VersionToTransitionId"/> maps each version
-/// string to its transition.
+/// <paramref name="LatestKnownVersion"/>, the scan floor; when it is empty, none was resolved and the version is not
+/// checkable. <paramref name="VersionToTransitionId"/> maps each version string to its transition.
 /// </summary>
 public sealed record ReportWriteContext(
     Guid IntegrationId,
@@ -17,10 +17,10 @@ public sealed record ReportWriteContext(
 )
 {
     /// <summary>
-    /// <c>false</c> for an offline run (<c>--no-enrichment</c>): the writer then marks a frozen integration
-    /// as not checked instead of looking up advisories online.
+    /// Whether the writer may look things up: advisories, guides, more notes. An offline scan
+    /// (<c>--no-enrichment</c>) still asks the registry for versions and reads the sources it already knows.
     /// </summary>
-    public bool CheckAdvisories { get; init; } = true;
+    public required bool Online { get; init; }
 
     /// <summary>
     /// Where the registry stands on each version this scan concluded on, by version string. Every conclusion,
@@ -46,19 +46,11 @@ public sealed record ReportWriteContext(
     public IReadOnlyList<VersionDelta> RecordedDeltas { get; init; } = [];
 
     /// <summary>The scan's sources, for a writer that looks up more notes.</summary>
-    public IReadOnlyList<ConfiguredSource> Sources { get; init; } = [];
+    public required IReadOnlyList<ConfiguredSource> Sources { get; init; }
 
     /// <summary>
     /// Whether the scan created a transition. Without one, the writer grades only the version each project
     /// runs. Only both lists empty means none, so a delta is never dropped.
     /// </summary>
     public bool HasTransitions => VersionDeltas.Count > 0 || VersionToTransitionId.Count > 0;
-
-    /// <summary>
-    /// The context of a scan that created no transition: it found no new version, or every transition it
-    /// found already existed. <paramref name="latestKnownVersion"/> is the scan floor to grade;
-    /// <see cref="string.Empty"/> means none was resolved, and the writer treats the version as not checkable.
-    /// </summary>
-    public static ReportWriteContext WithoutTransitions(Guid integrationId, string latestKnownVersion) =>
-        new(integrationId, latestKnownVersion, [], ReadOnlyDictionary<string, Guid>.Empty);
 }

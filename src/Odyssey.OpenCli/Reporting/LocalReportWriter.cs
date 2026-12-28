@@ -53,7 +53,7 @@ internal sealed class LocalReportWriter(
     private async Task<ReportWriteResult> RefreshOpenUpdateAsync(
         ReportWriteContext context, ChangeReportRecord? open, List<VersionDelta> newDeltas, CancellationToken ct)
     {
-        var rescanned = context.CheckAdvisories ? UpdateDeltas(context, context.RecordedDeltas) : [];
+        var rescanned = context.Online ? UpdateDeltas(context, context.RecordedDeltas) : [];
         var deltas = newDeltas.Count > 0 ? newDeltas : rescanned;
         return IsSameUpgrade(open, deltas)
             ? await updates.RefreshAsync(context, open, deltas, ct).ConfigureAwait(false)

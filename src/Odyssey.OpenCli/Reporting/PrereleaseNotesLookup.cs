@@ -32,7 +32,7 @@ internal sealed class PrereleaseNotesLookup(IPrereleaseNotesReader reader)
             return PrereleaseNotesAnswer.None;
         }
 
-        if (!context.CheckAdvisories)
+        if (!context.Online)
         {
             return PrereleaseNotesAnswer.NotLookedUp;
         }

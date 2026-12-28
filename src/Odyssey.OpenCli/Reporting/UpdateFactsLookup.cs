@@ -13,7 +13,7 @@ internal sealed class UpdateFactsLookup(
     /// <summary>The facts for <paramref name="plan"/>; offline, only kept ones, with the rest marked for a later scan.</summary>
     public async Task<UpdateFacts> ForAsync(UpdateReportPlan plan, ReportWriteContext context, CancellationToken ct)
     {
-        var online = context.CheckAdvisories;
+        var online = context.Online;
         var guides = await migrationGuides
             .ForAsync(plan.Inputs.Entry, plan.FromVersion, plan.Deltas, online, ct)
             .ConfigureAwait(false);

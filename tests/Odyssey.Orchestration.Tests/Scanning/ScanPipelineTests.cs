@@ -107,9 +107,9 @@ public sealed class ScanPipelineTests
         var reportWriter = new RecordingReportWriter();
         var scanner = findsNewVersion ? FakeIntegrationScanner.Returning(Delta("2.0.0")) : FakeIntegrationScanner.Returning();
 
-        await CreatePipeline(store, scanner, reportWriter).ExecuteScanAsync(store.Target.Id, checkAdvisories: online);
+        await CreatePipeline(store, scanner, reportWriter).ExecuteScanAsync(store.Target.Id, online: online);
 
-        await Assert.That(reportWriter.LastContext!.CheckAdvisories).IsEqualTo(online);
+        await Assert.That(reportWriter.LastContext!.Online).IsEqualTo(online);
     }
 
     [Test]
