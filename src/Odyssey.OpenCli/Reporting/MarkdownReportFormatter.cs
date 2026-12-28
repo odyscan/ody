@@ -44,8 +44,6 @@ internal static class MarkdownReportFormatter
 
     private const int MaxHeadingLevel = MarkdownDeepestHeading - HeadingsBelowTitle;
 
-    private static readonly DateTime NoReleaseDate = DateTime.MinValue;
-
     /// <summary>
     /// Each section is written only when it has an entry, so a minor upgrade with nothing to note is just a
     /// header and a summary.
@@ -66,7 +64,7 @@ internal static class MarkdownReportFormatter
         return sb.ToString();
     }
 
-    /// <summary>What both views open with: the header, the findings and the summary.</summary>
+    /// <summary>What both views open with: the header, the findings, the summary and the migration guides.</summary>
     internal static StringBuilder Top(ChangeReportRecord row, int headingLevel)
     {
         ArgumentNullException.ThrowIfNull(row);
@@ -132,6 +130,8 @@ internal static class MarkdownReportFormatter
             AppendTransitiveFixSection(sb, sectionLevel, row);
         }
 
+        AppendBulletSection(sb, sectionLevel, "Migration guides", content.MigrationGuides, guide => guide.ToMarkdown());
+
         return sb;
     }
 
@@ -167,13 +167,17 @@ internal static class MarkdownReportFormatter
 
     private static void AppendReleased(StringBuilder sb, DateTime releasedAt)
     {
-        if (releasedAt != NoReleaseDate)
+        if (releasedAt != ChangeReportContent.NoReleaseDate)
         {
             sb.Append("Released: ").Append(releasedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).AppendLine();
         }
     }
 
-    private static void AppendBulletSection(StringBuilder sb, int level, string title, IReadOnlyList<string>? items)
+    private static void AppendBulletSection(StringBuilder sb, int level, string title, IReadOnlyList<string>? items) =>
+        AppendBulletSection(sb, level, title, items, item => item.EscapeMarkdownInline());
+
+    private static void AppendBulletSection<T>(
+        StringBuilder sb, int level, string title, IReadOnlyList<T>? items, Func<T, string> toMarkdown)
     {
         if (items is null || items.Count == 0)
         {
@@ -184,7 +188,7 @@ internal static class MarkdownReportFormatter
         sb.Append(Heading(level)).AppendLine(title);
         foreach (var item in items)
         {
-            sb.Append("- ").AppendLine(item.EscapeMarkdownInline());
+            sb.Append("- ").AppendLine(toMarkdown(item));
         }
     }
 

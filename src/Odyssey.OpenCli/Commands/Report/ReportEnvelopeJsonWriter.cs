@@ -38,6 +38,10 @@ internal static class ReportEnvelopeJsonWriter
             var item = Row(report);
             if (body != ReportBody.None)
             {
+                item["freezeNote"] = report.FreezeNote;
+                item["releasedAt"] = ReleasedAt(report);
+                item["manifestPaths"] = new JsonArray([.. (report.Content.ManifestPaths ?? []).Select(path => (JsonNode)path)]);
+                item["licenseChange"] = LicenseChange(report);
                 item["removedApis"] = RemovedApis(report);
                 item["unresolved"] = Unresolved(UnresolvedUpgrade.Of(report), versions => new JsonArray([.. versions.Select(v => (JsonNode)v)]));
             }
@@ -128,6 +132,16 @@ internal static class ReportEnvelopeJsonWriter
             ["versions"] = g.Versions,
         })]),
     };
+
+    private static string? ReleasedAt(ChangeReportRecord report) =>
+        report.Content.ReleasedAt == ChangeReportContent.NoReleaseDate
+            ? null
+            : report.Content.ReleasedAt.ToString("o", CultureInfo.InvariantCulture);
+
+    private static JsonObject? LicenseChange(ChangeReportRecord report) =>
+        report.Content.Report.Metadata.LicenseChange is { } license
+            ? new JsonObject { ["from"] = license.From, ["to"] = license.To }
+            : null;
 
     /// <summary>Every type or import path that lost names, where the text shows only the first. No members means all of it.</summary>
     private static JsonArray RemovedApis(ChangeReportRecord report) =>
