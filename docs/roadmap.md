@@ -1,6 +1,6 @@
 # Roadmap
 
-What `ody` does now, what is being built, and what is planned.
+What `ody` does now, and what is planned.
 
 **This roadmap is a plan, not a promise.** Items may change, move or be dropped, and none has a date.
 
@@ -44,13 +44,9 @@ Not in a release yet:
   (odyscan/ody#57).
 - **Your coding agent picks up where ody stops**: reports list what ody could not find, with the links it came
   across (odyscan/ody#58).
-- **A list of repositories** for packages that name none or the wrong one, open to pull requests (odyscan/ody#55).
-
-## Being built: more and better release notes
-
-The epic is odyscan/ody#60. What is left:
-
-- **Changelog web pages** in the list of known sources, for packages with no notes on GitHub (odyscan/ody#55).
+- **A list of known sources**, open to pull requests: repositories for packages that name none or the wrong one,
+  and changelog web pages for packages with no notes on GitHub (odyscan/ody#55).
+- **Faster scans**: several packages at once, and a repeat scan reuses the release notes it already found.
 
 `ody` stays deterministic: it calls no AI model, and works fully without one.
 
@@ -59,3 +55,4 @@ The epic is odyscan/ody#60. What is left:
 - **More ecosystems**: Maven and Gradle, PyPI, Go.
 - **More places to read**: GitLab, Bitbucket and other forges; commit history when there are no notes;
   upgrade tools a package declares, such as Angular's `ng update` migrations (odyscan/ody#59).
+- **The changelog inside a NuGet package**, for versions with no notes anywhere else (odyscan/ody#129).
