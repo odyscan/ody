@@ -1,8 +1,8 @@
 ﻿namespace Odyssey.Abstractions.Scanner;
 
 /// <summary>
-/// What kind of text a <see cref="VersionEnrichment"/> holds, not how good it is. The order is the precedence: the
-/// scan pipeline keeps the notes with <c>MaxBy(e =&gt; e.Kind)</c>, so renumbering reorders every stored choice.
+/// What kind of text a <see cref="VersionEnrichment"/> holds, not how good it is. The order is the precedence: a
+/// version keeps the notes of the highest kind, so renumbering reorders every stored choice.
 /// </summary>
 public enum EnrichmentKind
 {
