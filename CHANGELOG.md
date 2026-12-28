@@ -91,6 +91,8 @@ below, so add each change under Unreleased as it lands.
 
 ### Fixed
 
+- For a NuGet package whose registry entry has an empty repository field, such as `Ardalis.Result`, ody uses the GitHub
+  repository its project link names. Before, the lookup failed, so its reports missed what GitHub has about it.
 - The help for `ody scan --no-enrichment` says that it also skips the security advisory checks.
 - `report show --full` lists the migration guides, as the digest does. Before, the longer report left them out.
 - When GitHub refuses to list a repository, such as at a rate limit, a report keeps the migration guide it had, and a

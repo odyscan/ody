@@ -95,6 +95,24 @@ public sealed class NuGetEnrichmentSourceDiscovererRegistrationTests
     }
 
     [Test]
+    [Arguments("\"\"")]
+    [Arguments("[]")]
+    [Arguments("null")]
+    public async Task DiscoverAsync_LeafRepositoryIsNotAnObject_EmitsProjectCandidate(string repositoryJson)
+    {
+        const string leafUrl = "https://api.nuget.org/v3/catalog0/data/2026.01.01.00.00.00/ardalis.result.10.1.0.json";
+        var (discoverer, handler) = Create();
+        handler.AddResponse(FeedUrl, ServiceIndexJson(RegistrationBaseUrl));
+        handler.AddResponse("ardalis.result/index.json", RegistrationIndexWithSummaryLeaf(leafUrl));
+        handler.AddResponse("catalog0/data", $$"""{ "repository": {{repositoryJson}}, "projectUrl": "{{GitHubUrl}}" }""");
+
+        var result = await discoverer.DiscoverAsync("Ardalis.Result", FeedUrl, AuthCredential.None, CancellationToken.None);
+
+        await Assert.That(result).IsNotNull();
+        await Assert.That(result!.Candidates.Single()).IsEqualTo(new UrlCandidate(GitHubUrl, UrlKind.Project));
+    }
+
+    [Test]
     public async Task DiscoverAsync_NewestLeafDereferencesToNoUrls_FallsBackToAnEarlierLeaf()
     {
         const string leafUrl = "https://api.nuget.org/v3/catalog0/data/2026.01.01.00.00.00/empty.2.0.0.json";
