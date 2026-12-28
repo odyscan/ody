@@ -60,7 +60,7 @@ public sealed class EnrichmentProberWiringTests
     {
         using var provider = BuildProvider();
         provider.GetRequiredService<RateLimitedHosts>().Limit(
-            "raw.githubusercontent.com", new HttpResponseMessage(HttpStatusCode.TooManyRequests));
+            new HttpRequestMessage(HttpMethod.Get, "https://raw.githubusercontent.com/"), new HttpResponseMessage(HttpStatusCode.TooManyRequests));
         using var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient(ClientName);
 
         await Assert.That(async () => await client.GetAsync("https://raw.githubusercontent.com/owner/repo/HEAD/CHANGELOG.md"))

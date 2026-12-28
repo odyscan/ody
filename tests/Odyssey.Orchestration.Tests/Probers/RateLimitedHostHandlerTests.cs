@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using Odyssey.Abstractions.Scanner;
@@ -35,6 +36,76 @@ public sealed class RateLimitedHostHandlerTests
         await Assert.That(async () => await client.GetAsync(RawUrl)).Throws<HostRateLimitedException>();
 
         await Assert.That(_mock.GetMatchCount(limited)).IsEqualTo(1);
+    }
+
+    [Test]
+    [Arguments("X-RateLimit-Remaining", "0")]
+    [Arguments("Retry-After", "120")]
+    public async Task SendAsync_AfterA403ForARateLimit_SendsThatHostNothingMore(string header, string value)
+    {
+        var limited = _mock.When(RawUrl).Respond(_ => Forbidden((header, value)));
+        var client = CreateClient(new RateLimitedHosts(_clock));
+        await Assert.That(async () => await client.GetAsync(RawUrl)).Throws<HostRateLimitedException>();
+
+        await Assert.That(async () => await client.GetAsync(RawUrl)).Throws<HostRateLimitedException>();
+
+        await Assert.That(_mock.GetMatchCount(limited)).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task SendAsync_AfterAPlain403_StillAsksTheHost()
+    {
+        var refused = _mock.When(RawUrl).Respond(_ => Forbidden(("X-RateLimit-Remaining", "42")));
+        var client = CreateClient(new RateLimitedHosts(_clock));
+
+        using var first = await client.GetAsync(RawUrl);
+        using var second = await client.GetAsync(RawUrl);
+
+        await Assert.That(second.StatusCode).IsEqualTo(HttpStatusCode.Forbidden);
+        await Assert.That(_mock.GetMatchCount(refused)).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task SendAsync_AnotherSitesHomepageAnswers403_ReturnsTheAnswer()
+    {
+        _mock.When("https://example.com/").Respond(_ => Forbidden(("Retry-After", "120")));
+        var client = CreateClient(new RateLimitedHosts(_clock));
+
+        using var response = await client.GetAsync("https://example.com/");
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Forbidden)
+            .Because("a bot blocker's 403 must not fail the lookup of the package's other sources");
+    }
+
+    [Test]
+    public async Task SendAsync_TheQuotaWithoutATokenIsSpent_StillSendsRequestsWithAToken()
+    {
+        const string apiUrl = "https://api.github.com/repos/owner/repo/git/trees/HEAD";
+        _mock.When(apiUrl).WithHeaders("Authorization", "Bearer token").Respond(HttpStatusCode.OK);
+        _mock.When(apiUrl).Respond(_ => Forbidden(("X-RateLimit-Remaining", "0")));
+        var client = CreateClient(new RateLimitedHosts(_clock));
+        await Assert.That(async () => await client.GetAsync(apiUrl)).Throws<HostRateLimitedException>();
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, apiUrl);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "token");
+        using var response = await client.SendAsync(request);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK)
+            .Because("GitHub counts requests with and without a token separately");
+    }
+
+    [Test]
+    [Arguments(29, true)]
+    [Arguments(31, false)]
+    public async Task Limit_ASpentQuota_IsKeptUntilItsReset(int minutesLater, bool limited)
+    {
+        var reset = _clock.GetUtcNow().AddMinutes(30).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+        var hosts = new RateLimitedHosts(_clock);
+        hosts.Limit(Request(), Forbidden(("X-RateLimit-Remaining", "0"), ("X-RateLimit-Reset", reset)));
+
+        _clock.Advance(TimeSpan.FromMinutes(minutesLater));
+
+        await Assert.That(hosts.IsLimited(Request())).IsEqualTo(limited);
     }
 
     [Test]
@@ -84,29 +155,40 @@ public sealed class RateLimitedHostHandlerTests
     public async Task Limit_TheStatedWait_IsKeptBetweenAMinuteAndAnHour(int statedSeconds, int secondsLater, bool limited)
     {
         var hosts = new RateLimitedHosts(_clock);
-        hosts.Limit(Host, TooManyRequests(TimeSpan.FromSeconds(statedSeconds)));
+        hosts.Limit(Request(), TooManyRequests(TimeSpan.FromSeconds(statedSeconds)));
 
         _clock.Advance(TimeSpan.FromSeconds(secondsLater));
 
-        await Assert.That(hosts.IsLimited(Host)).IsEqualTo(limited);
+        await Assert.That(hosts.IsLimited(Request())).IsEqualTo(limited);
     }
 
     [Test]
     public async Task Limit_AShorterWaitAfterALongerOne_KeepsTheLonger()
     {
         var hosts = new RateLimitedHosts(_clock);
-        hosts.Limit(Host, TooManyRequests(TimeSpan.FromMinutes(50)));
-        hosts.Limit(Host, TooManyRequests(TimeSpan.FromMinutes(2)));
+        hosts.Limit(Request(), TooManyRequests(TimeSpan.FromMinutes(50)));
+        hosts.Limit(Request(), TooManyRequests(TimeSpan.FromMinutes(2)));
 
         _clock.Advance(TimeSpan.FromMinutes(10));
 
-        await Assert.That(hosts.IsLimited(Host)).IsTrue();
+        await Assert.That(hosts.IsLimited(Request())).IsTrue();
     }
 
-    private const string Host = "raw.githubusercontent.com";
+    private static HttpRequestMessage Request() => new(HttpMethod.Get, RawUrl);
 
     private static HttpResponseMessage TooManyRequests(TimeSpan retryAfter) =>
         new(HttpStatusCode.TooManyRequests) { Headers = { RetryAfter = new RetryConditionHeaderValue(retryAfter) } };
+
+    private static HttpResponseMessage Forbidden(params (string Name, string Value)[] headers)
+    {
+        var response = new HttpResponseMessage(HttpStatusCode.Forbidden);
+        foreach (var (name, value) in headers)
+        {
+            response.Headers.Add(name, value);
+        }
+
+        return response;
+    }
 
     private HttpClient CreateClient(RateLimitedHosts hosts) =>
         new(new RateLimitedHostHandler(hosts) { InnerHandler = _mock });
