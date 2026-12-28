@@ -97,6 +97,22 @@ public sealed class ScanPipelineTests
     }
 
     [Test]
+    [Arguments(true, true)]
+    [Arguments(true, false)]
+    [Arguments(false, true)]
+    [Arguments(false, false)]
+    public async Task ExecuteScan_OnlineOrNot_TellsTheWriter(bool online, bool findsNewVersion)
+    {
+        var store = new InMemoryScanStore { Target = Target([Source()]) };
+        var reportWriter = new RecordingReportWriter();
+        var scanner = findsNewVersion ? FakeIntegrationScanner.Returning(Delta("2.0.0")) : FakeIntegrationScanner.Returning();
+
+        await CreatePipeline(store, scanner, reportWriter).ExecuteScanAsync(store.Target.Id, checkAdvisories: online);
+
+        await Assert.That(reportWriter.LastContext!.CheckAdvisories).IsEqualTo(online);
+    }
+
+    [Test]
     public async Task ExecuteScan_WithNewVersions_ReportsEachStageWithItsCounts()
     {
         var store = new InMemoryScanStore { Target = Target([Source()]) };
