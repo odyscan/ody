@@ -102,9 +102,9 @@ internal static class ScanJsonWriter
             ["pruned"] = outcome.PrunedReports,
             ["failed"] = counts.Failed,
             ["credentialDenied"] = counts.CredentialDenied,
-            ["notesRecovered"] = outcome.Results.Sum(r => r.NotesRecovered),
-            ["notesUpgraded"] = outcome.Results.Sum(r => r.NotesUpgraded),
-            ["reportsUpdated"] = outcome.Results.Sum(r => r.ReportsUpdated),
+            ["notesRecovered"] = counts.NotesRecovered,
+            ["notesUpgraded"] = counts.NotesUpgraded,
+            ["reportsUpdated"] = counts.ReportsUpdated,
         };
     }
 }
