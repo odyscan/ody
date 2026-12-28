@@ -84,7 +84,7 @@ public class InMemoryScanStore : IScanStore
     {
         _notesClaims++;
         IReadOnlyDictionary<string, NotesAwaitingRetry> result = Versions
-            .Where(v => Outranks(kindBelow, v.ReleaseNotes, v.ReleaseNotesKind))
+            .Where(v => kindBelow.Outranks(v.ReleaseNotes, v.ReleaseNotesKind))
             .Where(v => VersionNormalizer.IsReported(v.Version, includePrerelease))
             .DistinctBy(v => v.Version, StringComparer.Ordinal)
             .OrderBy(v => _notesClaimedAt.GetValueOrDefault(v.Id))
@@ -152,7 +152,7 @@ public class InMemoryScanStore : IScanStore
             }
 
             if (restatement.ReleaseNotes.Length > 0
-                && Outranks(restatement.ReleaseNotesKind, Versions[index].ReleaseNotes, Versions[index].ReleaseNotesKind))
+                && restatement.ReleaseNotesKind.Outranks(Versions[index].ReleaseNotes, Versions[index].ReleaseNotesKind))
             {
                 Versions[index] = Versions[index] with
                 {
@@ -181,7 +181,4 @@ public class InMemoryScanStore : IScanStore
         AddedSources.AddRange(added);
         return Task.CompletedTask;
     }
-
-    private static bool Outranks(EnrichmentKind kind, string? storedNotes, EnrichmentKind storedKind) =>
-        string.IsNullOrEmpty(storedNotes) || storedKind < kind;
 }

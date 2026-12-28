@@ -1,3 +1,4 @@
+using Odyssey.Abstractions.Scanner;
 using Odyssey.OpenCli.Store;
 
 namespace Odyssey.OpenCli.Reporting;
@@ -86,5 +87,7 @@ internal sealed record ReportRefresh(ChangeReportContent Open, ChangeReportConte
     /// <summary>Notes beat none, and a higher kind beats a lower one when both kinds are known.</summary>
     private static bool IsBetter(
         ChangeReportContent.IntermediateVersion version, ChangeReportContent.IntermediateVersion? than) =>
-        version.HasNotes && (than is null || !than.HasNotes || version.NotesKind > than.NotesKind);
+        version.HasNotes
+        && (than is not { HasNotes: true }
+            || (version.NotesKind is { } kind && than.NotesKind is { } otherKind && kind.Outranks(otherKind)));
 }

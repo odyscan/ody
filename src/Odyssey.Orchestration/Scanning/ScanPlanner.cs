@@ -16,8 +16,6 @@ public sealed class ScanPlanner(
     private static readonly TimeSpan NotesRetryWindow = TimeSpan.FromDays(7);
     private const int NotesRetryLimit = 20;
 
-    private const EnrichmentKind NotesUpgradableBelow = EnrichmentKind.ChangelogSection;
-
     private readonly List<IPreScanStep> _preScanSteps = [.. preScanSteps];
     private readonly IReadOnlyDictionary<string, IVersionMetadataComparer> _metadataComparers = metadataComparers.ByEcosystem();
 
@@ -86,7 +84,7 @@ public sealed class ScanPlanner(
         ScanTarget target, List<ConfiguredSource> sourceDescriptors, CancellationToken ct)
     {
         var awaitingNotes = await store.ClaimVersionsAwaitingNotesAsync(
-            target.Id, DateTime.UtcNow - NotesRetryWindow, NotesUpgradableBelow, target.TracksPrerelease,
+            target.Id, DateTime.UtcNow - NotesRetryWindow, EnrichmentKindExtensions.WeakBelow, target.TracksPrerelease,
             NotesRetryLimit, ct);
         var runVersions = target.RunVersionsWithFloor;
         var awaitingMetadata = await VersionsAwaitingMetadataAsync(target, runVersions, ct);

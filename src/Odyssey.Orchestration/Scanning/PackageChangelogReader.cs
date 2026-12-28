@@ -37,7 +37,7 @@ internal sealed class PackageChangelogReader(
             return versions;
 
         VersionAnswer[] all = [.. versions];
-        int[] without = [.. all.Index().Where(v => !v.Item.Notes.Any(n => n.Kind >= EnrichmentKind.ChangelogSection)).Select(v => v.Index)];
+        int[] without = [.. all.Index().Where(v => !v.Item.Notes.Any(n => !n.Kind.IsWeak)).Select(v => v.Index)];
         for (var read = 0; read < without.Length;)
         {
             var batch = without.AsSpan(read, Math.Min(BatchSize(read), without.Length - read)).ToArray();

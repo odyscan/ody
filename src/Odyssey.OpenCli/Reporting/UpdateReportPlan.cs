@@ -101,7 +101,7 @@ internal sealed record UpdateReportPlan
         return new VersionChangelog(
             delta.VersionString, delta.ReleaseDate, [.. notes.Select(n => n.Text)], delta.Metadata)
         {
-            WeakNotes = notes.Count(n => n.Kind <= EnrichmentKind.RegistryMetadata),
+            WeakNotes = notes.Count(n => n.Kind.IsWeak),
             NotesUrl = notes.FirstOrDefault()?.Url ?? string.Empty,
         };
     }
