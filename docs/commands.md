@@ -150,8 +150,8 @@ as one), a higher Node minimum, dropped peer majors and dropped .NET target fram
 package, ody also downloads both versions and lists the types and members that are gone, up to 20 types, and what is newly
 marked `[Obsolete]`. The packages' code is never run. `Compare:` at the top links the GitHub page
 with every commit between the two versions, when the repository has both.
-`--full` prints every version with its release notes instead. Name the package as `npm:aws-sdk`, as a bare
-name for every ecosystem, or with `-i` and `-e`; the name may be a glob.
+`--full` prints every version with its release notes instead, under the same advisories and migration guides.
+Name the package as `npm:aws-sdk`, as a bare name for every ecosystem, or with `-i` and `-e`; the name may be a glob.
 
 ## handoff
 

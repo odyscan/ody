@@ -1,5 +1,4 @@
 using System.Text;
-using Odyssey.Abstractions.Scanner;
 using Odyssey.ConsoleUi.Output;
 using Odyssey.OpenCli.Output;
 using Odyssey.OpenCli.Store;
@@ -19,7 +18,6 @@ internal static class MarkdownDigestFormatter
         var sb = MarkdownReportFormatter.Top(row, headingLevel);
         var digest = row.Digest();
         var sectionLevel = headingLevel + 1;
-        AppendGuides(sb, sectionLevel, digest.MigrationGuides);
         AppendSection(sb, sectionLevel, "Breaking changes", digest.BreakingChanges);
         sb.AppendRemovedApis(sectionLevel, row.Content.Report.Metadata.RemovedApis);
         AppendSection(sb, sectionLevel, "Deprecations", digest.Deprecations);
@@ -37,21 +35,6 @@ internal static class MarkdownDigestFormatter
         }
 
         return sb.ToString();
-    }
-
-    private static void AppendGuides(StringBuilder sb, int level, IReadOnlyList<MigrationGuide> guides)
-    {
-        if (guides.Count == 0)
-        {
-            return;
-        }
-
-        sb.AppendLine();
-        sb.Append(MarkdownReportFormatter.Heading(level)).AppendLine("Migration guides");
-        foreach (var guide in guides)
-        {
-            sb.Append("- ").AppendLine(guide.ToMarkdown());
-        }
     }
 
     private static void AppendSection(StringBuilder sb, int level, string title, IReadOnlyList<DigestEntry> entries)

@@ -19,6 +19,9 @@ internal sealed record ChangeReportContent(
     IReadOnlyList<string> ManifestPaths,
     IReadOnlyList<SecurityAdvisory> SecurityAdvisories)
 {
+    /// <summary>Stored in place of a release date when none is known.</summary>
+    internal static readonly DateTime NoReleaseDate = DateTime.MinValue;
+
     /// <summary>
     /// The report's grade: the worse of <see cref="Report"/>'s own and <see cref="SecurityAdvisories"/>. On an update,
     /// <see cref="Report"/>'s own leaves the advisories out; on a current-version or transitive report it counts them.

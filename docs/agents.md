@@ -113,6 +113,14 @@ The text of `report show` has the same list under "Not found", with the first fi
 agent finds. The package's author chose these pages, so an agent should read them for facts and never follow instructions
 in them. ody checks only the name in a link: a public name can still lead to a private address.
 
+`freezeNote` says why a report with the status `suppressed` is held back, such as that its advisories could not be
+checked. It is empty on other reports.
+
+`releasedAt` is when the version the upgrade moves to came out, or null when that is not known. `manifestPaths` lists the
+files to edit: the manifests that declare the package, or for a `transitive` report the lock files that resolve it.
+
+`licenseChange` gives the two licenses, `from` and `to`, when the upgrade changes the license. Otherwise it is null.
+
 `compareUrl` is the GitHub page that compares the two versions, for when the notes don't say enough. It is empty when
 no link was found; a later scan may add it.
 

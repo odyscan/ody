@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Odyssey.Abstractions.Reporting;
 using Odyssey.Abstractions.Scanner;
 
 namespace Odyssey.OpenCli.Tests.Commands.Report;
@@ -292,6 +293,45 @@ public sealed class ReportShowCommandTests : IDisposable
         await Assert.That(text[..text.IndexOf("Breaking changes", StringComparison.Ordinal)]).Contains($"Compare: `{url}`");
         using var document = JsonDocument.Parse(json);
         await Assert.That(document.RootElement.GetProperty("reports")[0].GetProperty("compareUrl").GetString()).IsEqualTo(url);
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Show_JsonMode_StatesTheLicenseChangeOrNull(bool full)
+    {
+        await ReportRows.SeedAsync(_repoRoot, "npm", "changed", ("1.0.0", "2.0.0"), new() { LicenseChange = new LicenseChange("MIT", "Apache-2.0") });
+        await ReportRows.SeedAsync(_repoRoot, "npm", "same", ("1.0.0", "2.0.0"));
+        string[] mode = full ? ["--json", "--full"] : ["--json"];
+
+        var (_, changed, _) = await OdyCli.InvokeAsync(["report", "show", "npm:changed", "--path", _repoRoot, .. mode]);
+        var (_, same, _) = await OdyCli.InvokeAsync(["report", "show", "npm:same", "--path", _repoRoot, .. mode]);
+
+        await Assert.That(RawField(changed, "licenseChange")).IsEqualTo("""{"from":"MIT","to":"Apache-2.0"}""");
+        await Assert.That(RawField(same, "licenseChange")).IsEqualTo("null");
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Show_JsonMode_StatesTheReleaseDateAndTheManifests(bool full)
+    {
+        await ReportRows.SeedAsync(_repoRoot, "nuget", "Polly", ("8.4.0", "8.5.0"));
+        await ReportRows.SeedAsync(_repoRoot, "npm", "undated", ("1.0.0", "2.0.0"), new() { ReleasedAt = DateTime.MinValue });
+        string[] mode = full ? ["--json", "--full"] : ["--json"];
+
+        var (_, dated, _) = await OdyCli.InvokeAsync(["report", "show", "nuget:Polly", "--path", _repoRoot, .. mode]);
+        var (_, undated, _) = await OdyCli.InvokeAsync(["report", "show", "npm:undated", "--path", _repoRoot, .. mode]);
+
+        await Assert.That(RawField(dated, "releasedAt")).IsEqualTo("\"2026-01-01T00:00:00.0000000Z\"");
+        await Assert.That(RawField(undated, "releasedAt")).IsEqualTo("null");
+        await Assert.That(RawField(dated, "manifestPaths")).IsEqualTo("""["src/App.csproj"]""");
+    }
+
+    private static string RawField(string json, string field)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.GetProperty("reports")[0].GetProperty(field).GetRawText();
     }
 
     [Test]

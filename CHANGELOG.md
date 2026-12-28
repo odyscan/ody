@@ -64,6 +64,9 @@ below, so add each change under Unreleased as it lands.
 - A collapsible section on a release notes page, such as "Upgrade notes", counts as a section, so its items are listed as
   migration steps.
 - The deprecation note of a NuGet package names the package its registry suggests instead.
+- `report show --json` has four facts that only the text said before: `licenseChange`, the two licenses when an upgrade
+  changes the license; `releasedAt`, when the new version came out; `manifestPaths`, the files that declare the package;
+  and `freezeNote`, why a report is held back.
 
 ### Changed
 
@@ -88,6 +91,7 @@ below, so add each change under Unreleased as it lands.
 
 ### Fixed
 
+- `report show --full` lists the migration guides, as the digest does. Before, the longer report left them out.
 - When GitHub refuses to list a repository, such as at a rate limit, a report keeps the migration guide it had, and a
   major upgrade without one stays High. Before, the guide could disappear and the upgrade drop to Medium for a day.
   When GitHub rejects the token itself, such as an expired one, ody asks again without it.

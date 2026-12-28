@@ -1,5 +1,6 @@
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Advisories;
+using Odyssey.Abstractions.Reporting;
 using Odyssey.Abstractions.Scanner;
 using Odyssey.OpenCli.Store;
 using Odyssey.Reporting.Models;
@@ -41,11 +42,11 @@ internal static class ReportRows
             FreezeNote = row.Suppressed ? "no security advisory — held out of routine update reports" : string.Empty,
             GeneratedAt = row.GeneratedAt ?? now,
             Content = new ChangeReportContent(
-                new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+                row.ReleasedAt,
                 new ChangeReportResult(
                     row.Summary,
                     Enum.Parse<Severity>(row.Severity),
-                    new ChangeReportMetadata(["removed legacy API"], [], row.NewFeatures, [])),
+                    new ChangeReportMetadata(["removed legacy API"], [], row.NewFeatures, []) { LicenseChange = row.LicenseChange }),
                 [],
                 row.Transitive ? ["package-lock.json"] : ["src/App.csproj"],
                 row.Advisories ?? [])
@@ -81,5 +82,9 @@ internal static class ReportRows
         public IReadOnlyList<MigrationGuide> MigrationGuides { get; init; } = [];
 
         public string CompareUrl { get; init; } = string.Empty;
+
+        public LicenseChange? LicenseChange { get; init; }
+
+        public DateTime ReleasedAt { get; init; } = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
     }
 }
