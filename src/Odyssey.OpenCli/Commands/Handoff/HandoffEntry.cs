@@ -56,10 +56,8 @@ internal sealed class HandoffEntry
     /// since the last line can't warn about it.
     /// </summary>
     public bool CanShrink =>
-        BreakingChanges == 0
-        && RemovedApis == 0
-        && Report.TypedPackage is not null
-        && !Report.CarriesAdvisory
+        Report.TypedPackage is not null
+        && !Report.CarriesKnownProblem
         && !Report.CarriesStanding
         && !Report.CarriesDeprecation
         && !Report.IsCurrentVersionReport;
