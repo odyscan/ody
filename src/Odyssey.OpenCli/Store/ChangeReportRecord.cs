@@ -82,6 +82,15 @@ internal sealed partial record ChangeReportRecord
     public bool CarriesDeprecation => Content.Deprecation.Length > 0;
 
     /// <summary>
+    /// The report has an advisory, a breaking change or a removed public name. A registry standing is not counted: the
+    /// scan table and the handoff treat a delisted version differently.
+    /// </summary>
+    public bool CarriesKnownProblem =>
+        CarriesAdvisory
+        || Content.Report.Metadata.BreakingChanges.Length > 0
+        || Content.Report.Metadata.RemovedApis.Length > 0;
+
+    /// <summary>
     /// A report on <paramref name="version"/> itself: no release date, no versions in between, no changelog
     /// findings. A caller with a freeze sets suppression and its note with <c>with</c>.
     /// </summary>
