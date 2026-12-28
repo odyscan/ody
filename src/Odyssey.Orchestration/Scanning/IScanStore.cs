@@ -36,8 +36,8 @@ public interface IScanStore
     /// <summary>
     /// Up to <paramref name="limit"/> held versions, prereleases only with <paramref name="includePrerelease"/>,
     /// whose notes are empty or below <paramref name="kindBelow"/>, stored after <paramref name="storedSince"/>.
-    /// The CLI's store also returns older ones, once, when the integration's sources were found after they were stored.
-    /// Never-claimed rows first, then the least recently claimed, oldest first; each is stamped as claimed.
+    /// Older ones are returned too, once, when sources were found after they were stored; they come last.
+    /// Within each group, never-claimed rows first, then the least recently claimed, oldest first. Each is stamped as claimed.
     /// </summary>
     Task<IReadOnlyDictionary<string, NotesAwaitingRetry>> ClaimVersionsAwaitingNotesAsync(
         Guid integrationId, DateTime storedSince, EnrichmentKind kindBelow, bool includePrerelease, int limit,

@@ -130,6 +130,25 @@ public sealed class LocalScanStoreReleaseNotesTests : IDisposable
     }
 
     [Test]
+    public async Task ClaimVersionsAwaitingNotesAsync_OldRowsAfterNewSources_ComeAfterRecentOnes()
+    {
+        var entry = await PersistVersionsAsync(("1.0.0", ""), ("2.0.0", ""));
+        await SetCreatedAtAsync(entry.Id, "1.0.0", DateTime.UtcNow.AddDays(-90));
+        await SetCreatedAtAsync(entry.Id, "2.0.0", DateTime.UtcNow.AddDays(-2));
+        await _fixture.LocalStore.SaveEnrichmentSourcesAsync(
+            entry.Id,
+            [new DiscoveredEnrichmentSource(ScanSourceType.GitHubReleases, "https://api.github.com/repos/some/repo/releases", "", "", false)],
+            DateTime.UtcNow.AddDays(-1),
+            CancellationToken.None);
+
+        var awaiting = await _fixture.ScanStore.ClaimVersionsAwaitingNotesAsync(
+            entry.Id, DateTime.UtcNow.AddDays(-7), KindBelow, includePrerelease: true, 1, CancellationToken.None);
+
+        await Assert.That(awaiting.Keys).IsEquivalentTo(["2.0.0"])
+            .Because("a recent row's window closes, and an old row keeps its one retry until it is claimed");
+    }
+
+    [Test]
     public async Task ApplyRestatementsAsync_RecoveredNotes_FillOnlyNotesStillEmpty()
     {
         var entry = await PersistVersionsAsync(("1.0.0", ""), ("1.1.0", "notes we already had"));

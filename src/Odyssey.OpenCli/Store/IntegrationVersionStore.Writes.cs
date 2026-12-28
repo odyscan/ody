@@ -154,7 +154,7 @@ internal sealed partial class IntegrationVersionStore
                            WHERE id = $integration_id
                              AND EXISTS (SELECT 1 FROM enrichment_sources WHERE integration_id = $integration_id)))
                   AND ($include_prerelease OR NOT is_prerelease(version))
-                ORDER BY notes_claimed_at NULLS FIRST, created_at
+                ORDER BY created_at <= $stored_since, notes_claimed_at NULLS FIRST, created_at
                 LIMIT $limit)
             RETURNING id, version, release_notes = '', release_notes_kind, released_at;
             """;
