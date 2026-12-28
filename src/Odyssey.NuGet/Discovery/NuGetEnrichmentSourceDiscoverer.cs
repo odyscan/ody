@@ -1,4 +1,5 @@
-﻿using System.Text.Json.Serialization;
+﻿using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using NuGet.Versioning;
 using Odyssey.Abstractions.Security.CredentialTrust;
@@ -143,8 +144,26 @@ internal sealed partial class NuGetEnrichmentSourceDiscoverer(
         [property: JsonPropertyName("@id")] string? Id,
         [property: JsonPropertyName("version")] string? Version,
         [property: JsonPropertyName("projectUrl")] string? ProjectUrl,
-        [property: JsonPropertyName("repository")] NuGetRepository? Repository);
+        [property: JsonPropertyName("repository"), JsonConverter(typeof(ObjectOrMissingRepositoryConverter))]
+        NuGetRepository? Repository);
 
     private sealed record NuGetRepository(
         [property: JsonPropertyName("url")] string? Url);
+
+    /// <summary>NuGet's catalog sends an empty string for some packages that name no repository.</summary>
+    private sealed class ObjectOrMissingRepositoryConverter : JsonConverter<NuGetRepository>
+    {
+        public override NuGetRepository? Read(
+            ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            if (reader.TokenType == JsonTokenType.StartObject)
+                return JsonSerializer.Deserialize<NuGetRepository>(ref reader, options);
+
+            reader.Skip();
+            return null;
+        }
+
+        public override void Write(Utf8JsonWriter writer, NuGetRepository value, JsonSerializerOptions options) =>
+            throw new NotSupportedException();
+    }
 }
