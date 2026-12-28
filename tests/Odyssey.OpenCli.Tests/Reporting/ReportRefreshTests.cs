@@ -67,6 +67,16 @@ public sealed class ReportRefreshTests
         await Assert.That(new ReportRefresh(AllRead, found).Improves).IsEqualTo(improves);
     }
 
+    [Test]
+    public async Task Improves_NotesOfAnUnknownKind_AreNeitherBetterNorWorse()
+    {
+        var known = AllRead with { IntermediateVersions = [Version("- Added a browser build")] };
+        var unknown = AllRead with { IntermediateVersions = [Version("- Fixed a typo") with { NotesKind = null }] };
+
+        await Assert.That(new ReportRefresh(unknown, known).Improves).IsFalse();
+        await Assert.That(new ReportRefresh(known, unknown).Improves).IsFalse();
+    }
+
     private static ChangeReportContent Without(ReportFact fact) => fact switch
     {
         ReportFact.NotesOrGuides => AllRead with { HasUnreadNotes = true },

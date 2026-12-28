@@ -233,6 +233,19 @@ public sealed class ScanPipelineNotesRetryTests
     }
 
     [Test]
+    [Arguments(EnrichmentKind.ChangelogSection)]
+    [Arguments(EnrichmentKind.PublishedRelease)]
+    public async Task ExecuteScan_AVersionWithNotesOfItsOwn_IsNotRetried(EnrichmentKind kind)
+    {
+        var store = Store(("1.0.0", "its own notes", kind));
+        var scanner = new FakeIntegrationScanner();
+
+        await ScanPipelineBuilder.BuildPipeline(store, scanner).ExecuteScanAsync(store.Target!.Id);
+
+        await Assert.That(scanner.LastRequest!.VersionsAwaitingNotes).IsEmpty();
+    }
+
+    [Test]
     public async Task ExecuteScan_RetriedNotes_AreCountedByResult()
     {
         var store = Store(
