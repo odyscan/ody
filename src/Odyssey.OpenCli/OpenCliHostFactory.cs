@@ -34,7 +34,10 @@ internal static class OpenCliHostFactory
     /// engines' fail-closed empty default does not win.
     /// </summary>
     public static ServiceProvider Build(
-        string repositoryRoot, RunLog? log = null, IReadOnlyList<string>? allowedCredentialHosts = null)
+        string repositoryRoot,
+        RunLog? log = null,
+        IReadOnlyList<string>? allowedCredentialHosts = null,
+        Action? onStoreReset = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(repositoryRoot);
 
@@ -43,7 +46,7 @@ internal static class OpenCliHostFactory
                 allowedCredentialHosts,
                 sp.GetService<ILoggerFactory>()?.CreateLogger(typeof(CredentialHostAllowlist))))
             .AddOpenCliEngines(log)
-            .AddOpenCliStore(repositoryRoot)
+            .AddOpenCliStore(repositoryRoot, onStoreReset)
             .AddOpenCliWorkspaceCommands()
             .AddOpenCliRegistryCommands();
         HostConfigurationHook?.Invoke(services);

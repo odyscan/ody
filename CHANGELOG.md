@@ -9,7 +9,8 @@ below, so add each change under Unreleased as it lands.
 ### Breaking
 
 - The first `ody` command after the update empties the workspace database, `.ody/ody.db`, because its format changed.
-  Run `ody discover`, then `ody scan`, to fill it again. Packages you chose not to track stay that way.
+  Run `ody discover`, then `ody scan`, to fill it again. Packages you chose not to track stay that way. The command says
+  so when it happens.
 - The npm package no longer reads `ODY_VERSION`, `ODY_REPO`, `ODY_RELEASE_PREFIX` and `ODY_INSTALL_DIR`. For another
   version, run `npm install -g @odyscan/ody@<version>`. The install scripts still read them.
 - The npm package no longer falls back to GitHub, so an install without optional dependencies, or from a mirror without
