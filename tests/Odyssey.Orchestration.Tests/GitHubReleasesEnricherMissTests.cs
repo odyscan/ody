@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using static Odyssey.Orchestration.Enrichers.Tests.GitHubReleasesEnricherSetup;
 
 namespace Odyssey.Orchestration.Enrichers.Tests;
@@ -18,6 +19,19 @@ public sealed class GitHubReleasesEnricherMissTests
         await enricher.EnrichVersionAsync(MakeSource(), "2.0.0", null, CancellationToken.None);
 
         await Assert.That(logger.Infos.SingleOrDefault()).IsNotNull().And.Contains("owner/repo");
+    }
+
+    [Test]
+    public async Task EnrichVersionAsync_NotesFound_LogsNothingAboveDebug()
+    {
+        var (enricher, handler, logger) = CreateEnricherWithLogger();
+        handler.AddResponse(ListUrl, MakeReleaseListJson("1.0.0"));
+
+        var result = await enricher.EnrichVersionAsync(MakeSource(), "1.0.0", null, CancellationToken.None);
+
+        await Assert.That(result).IsNotNull();
+        await Assert.That(logger.Entries.Where(e => e.Level > LogLevel.Debug)).IsEmpty()
+            .Because("a scan reads many versions, so a line for each would fill the log");
     }
 
     /// <summary>Releases exist but none reads as a version: a tag convention this enricher cannot read yet.</summary>

@@ -94,7 +94,7 @@ internal sealed partial class GitHubReleasesEnricher(
                 return null;
             }
 
-            logger.LogInformation("Found GitHub release notes for {Version} at {Owner}/{Repo}", version, owner, repoName);
+            logger.LogDebug("Found GitHub release notes for {Version} at {Owner}/{Repo}", version, owner, repoName);
             activity?.SetStatus(ActivityStatusCode.Ok);
             return await NotesOfAsync(
                 new GitHubRepo(owner, repoName), source.Credential, release, normalizedVersion, cancellationToken);
