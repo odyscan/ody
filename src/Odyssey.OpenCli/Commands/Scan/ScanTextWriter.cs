@@ -137,7 +137,7 @@ internal static class ScanTextWriter
 
         if (counts.ReportsUpdated > 0)
         {
-            Line(console, $"Reports updated with newly read release notes, guides or API changes: {counts.ReportsUpdated}");
+            Line(console, $"Reports updated with new advisories, release notes, guides or API changes: {counts.ReportsUpdated}");
         }
 
         context.Out.Flush();

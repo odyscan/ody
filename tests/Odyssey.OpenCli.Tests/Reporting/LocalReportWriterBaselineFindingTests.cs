@@ -120,8 +120,8 @@ public sealed class LocalReportWriterBaselineFindingTests : IDisposable
         var result = await writer.WriteReportsAsync(context, CancellationToken.None);
 
         await Assert.That(result.Written).IsEqualTo(2);
-        await Assert.That(result.Overrides).IsEqualTo(2)
-            .Because("the advisory pierces the freeze, and the removal is an override in its own right");
+        await Assert.That(result.Overrides).IsEqualTo(1)
+            .Because("one frozen package is one lifted freeze, whatever its reports state");
 
         var rows = await _fixture.RowsAsync(entry.Id);
         var update = rows.Single(r => !r.IsCurrentVersionReport);

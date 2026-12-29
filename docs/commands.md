@@ -98,8 +98,9 @@ upgrades, the frozen integrations with an upgrade held back, those with a notice
 and those up to date. `ody report list` shows every open report, and `scan --json` lists every integration.
 
 A scan that can read release notes, migration guides or package files that an earlier one could not, such as after a rate limit,
-updates the open report and prints how many it updated (`summary.reportsUpdated` in `--json`). A compare link found
-later is added without being counted. Held-back reports of frozen packages are updated too, but not counted.
+updates the open report and prints how many it updated (`summary.reportsUpdated` in `--json`). A newly published
+advisory is added to the open report and counted the same way. A compare link found later is added without being
+counted. Held-back reports of frozen packages are updated too, but not counted.
 
 - `--no-enrichment` skips the security advisory checks, for direct and transitive packages, and does not look
   online for missing release-note sources, migration guides, compare links or public API changes. Release-note

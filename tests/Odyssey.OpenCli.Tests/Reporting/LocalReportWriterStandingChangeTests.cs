@@ -166,7 +166,7 @@ public sealed class LocalReportWriterStandingChangeTests : IDisposable
     }
 
     [Test]
-    public async Task WriteReportsAsync_RescansOfAFrozenVulnerableIntegration_KeepTheUpdateBesideTheNotice()
+    public async Task WriteReportsAsync_RescansOfAFrozenVulnerableIntegration_KeepTheUpdate()
     {
         var (entry, _) = await SeedAsync(isFrozen: true);
         var advisory = new SecurityAdvisory("GHSA-new", "HIGH", null, "fresh", "8.4.1", "");
@@ -180,7 +180,7 @@ public sealed class LocalReportWriterStandingChangeTests : IDisposable
 
             var rows = await _fixture.RowsAsync(entry.Id);
             await Assert.That(rows.Select(r => (r.ToVersion, r.IsSuppressed)))
-                .IsEquivalentTo([("8.4.0", false), ("8.5.0", false)]);
+                .IsEquivalentTo([("8.5.0", false)]);
         }
     }
 

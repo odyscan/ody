@@ -163,14 +163,15 @@ internal sealed record UpdateReportPlan
     }
 
     /// <summary>
-    /// Grades the baseline this update moves off. An update report says nothing about where the registry
-    /// stands, so a standing finding takes its own row beside it; on a scan with deltas only this reports it.
+    /// Grades the baseline this update moves off, whose standing the update does not state. An advisory on the update
+    /// already lifted the freeze, so the baseline row is neither hidden nor counted as lifted.
     /// </summary>
     /// <param name="concludedStanding">The standing this scan concluded on the baseline, or null.</param>
     /// <param name="deprecation">The registry's deprecation note on the baseline, or empty.</param>
     public CurrentVersionVerdict GradeBaseline(RegistryStanding? concludedStanding, string deprecation) =>
         FreezeSuppressionPolicy.GradeCurrentVersion(Inputs.FactsOn(FromVersion, concludedStanding, deprecation) with
         {
+            FrozenState = Update.StatedAdvisories == StatedAdvisories.None ? Inputs.Frozen : FrozenState.None,
             AdvisoryAlreadyAccounted = true,
             UpdateCarriedStatedAdvisories = Inputs.StatedCurrentVersionAdvisories(FromVersion)
                 .All(a => Carried.Any(c => string.Equals(c.Id, a.Id, StringComparison.Ordinal))),

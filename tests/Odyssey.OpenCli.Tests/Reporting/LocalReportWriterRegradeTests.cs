@@ -154,7 +154,7 @@ public sealed class LocalReportWriterRegradeTests : IDisposable
     }
 
     [Test]
-    public async Task WriteReportsAsync_AdvisoryFoundOverASuppressedUpdate_RevealsItBesideTheNotice()
+    public async Task WriteReportsAsync_AdvisoryFoundOverASuppressedUpdate_RevealsItWithoutANotice()
     {
         await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
         var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/App.csproj", isFrozen: true);
@@ -162,7 +162,7 @@ public sealed class LocalReportWriterRegradeTests : IDisposable
 
         await RescanAsync(entry.Id, AdvisoryLookup.Found([Advisory]));
 
-        await Assert.That(await PlacedRowsAsync(entry.Id)).IsEquivalentTo([("8.4.0", false), ("8.5.0", false)]);
+        await Assert.That(await PlacedRowsAsync(entry.Id)).IsEquivalentTo([("8.5.0", false)]);
     }
 
     /// <summary>An unavailable lookup is no evidence the advisory is gone; a clean one is.</summary>
@@ -175,7 +175,7 @@ public sealed class LocalReportWriterRegradeTests : IDisposable
         await RescanAsync(entry.Id, AdvisoryLookup.Found([Advisory]));
 
         await RescanAsync(entry.Id, AdvisoryLookup.Unavailable);
-        await Assert.That(await PlacedRowsAsync(entry.Id)).IsEquivalentTo([("8.4.0", false), ("8.5.0", false)]);
+        await Assert.That(await PlacedRowsAsync(entry.Id)).IsEquivalentTo([("8.5.0", false)]);
 
         await RescanAsync(entry.Id, AdvisoryLookup.Clean);
         await Assert.That(await PlacedRowsAsync(entry.Id)).IsEquivalentTo([("8.5.0", true)]);

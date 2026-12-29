@@ -32,18 +32,28 @@ internal sealed class LocalReportWriter(
         var open = await OpenUpdateAsync(context, ct).ConfigureAwait(false);
         var newDeltas = UpdateDeltas(
             context, context.VersionDeltas.Where(d => context.VersionToTransitionId.ContainsKey(d.VersionString)));
-        var movesTo = newDeltas.Count == 0
-            ? await ReconcileOpenUpdateAsync(context, open, ct).ConfigureAwait(false)
-            : newDeltas;
+        var (movesTo, withdrawn) = newDeltas.Count == 0 ? ReconcileOpenUpdate(context, open) : (newDeltas, null);
         if (movesTo.Count > 0 && !IsSameUpgrade(open, movesTo))
         {
             return await updates.WriteAsync(context, movesTo, activity, ct).ConfigureAwait(false);
         }
 
         var refreshed = await RefreshOpenUpdateAsync(context, open, newDeltas, ct).ConfigureAwait(false);
-        return refreshed + await new CurrentVersionReportWriter(reader, reports, logger)
-            .WriteAsync(context, activity, ct)
+        var result = await new CurrentVersionReportWriter(reader, reports, logger)
+            .WriteAsync(context, refreshed, withdrawn, activity, ct)
             .ConfigureAwait(false);
+        await RetireAsync(withdrawn, ct).ConfigureAwait(false);
+        return result;
+    }
+
+    /// <summary>Runs after the current-version write, so a scan stopped in between loses no advisory.</summary>
+    private async Task RetireAsync(ChangeReportRecord? withdrawn, CancellationToken ct)
+    {
+        if (withdrawn is not null)
+        {
+            await reports.UpsertAsync([], [withdrawn], ct).ConfigureAwait(false);
+            logger.LogRetired([withdrawn], "withdrawn target");
+        }
     }
 
     /// <summary>
@@ -71,11 +81,11 @@ internal sealed class LocalReportWriter(
 
     /// <summary>
     /// On a rescan, moves the open update report when the registry's standing changed under it: its target was
-    /// withdrawn, or a newer version is offered again. Retires it when no target is left.
+    /// withdrawn, or a newer version is offered again.
     /// </summary>
-    /// <returns>The versions the update moves to, or empty when it stays or was retired.</returns>
-    private async Task<List<VersionDelta>> ReconcileOpenUpdateAsync(
-        ReportWriteContext context, ChangeReportRecord? open, CancellationToken ct)
+    /// <returns>The versions the update moves to, or empty, and the open report when no target is left for it.</returns>
+    private static (List<VersionDelta> MovesTo, ChangeReportRecord? Withdrawn) ReconcileOpenUpdate(
+        ReportWriteContext context, ChangeReportRecord? open)
     {
         var deltas = UpdateDeltas(context, context.RecordedDeltas);
         var target = deltas.Count > 0 ? deltas[^1].VersionString : null;
@@ -84,23 +94,17 @@ internal sealed class LocalReportWriter(
 
         if (open is null)
         {
-            return targetOffered ? deltas : [];
+            return (targetOffered ? deltas : [], null);
         }
 
         var openTargetWithdrawn = RegistryStandingGrade.IsFinding(context.ConcludedStanding(open.ToVersion));
         var newerTargetOffered = targetOffered && target is not null && VersionNormalizer.IsNewerThan(target, open.ToVersion);
         if (!openTargetWithdrawn && !newerTargetOffered)
         {
-            return [];
+            return ([], null);
         }
 
-        if (target is null)
-        {
-            await reports.UpsertAsync([], [open], ct).ConfigureAwait(false);
-            logger.LogRetired([open], "withdrawn target");
-        }
-
-        return deltas;
+        return (deltas, target is null ? open : null);
     }
 
     /// <summary>
