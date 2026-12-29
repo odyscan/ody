@@ -14,13 +14,15 @@ internal sealed class NuGetEcosystemDiscoverer(
     ILogger<NuGetEcosystemDiscoverer> logger)
     : EcosystemDiscovererBase(discoverers, NuGetTelemetry.Source, NuGetTelemetry.DiscoverSpanName, logger)
 {
+    private readonly ILogger<NuGetEcosystemDiscoverer> _logger = logger;
+
     public override string Ecosystem => NuGetEcosystem.Key;
 
     /// <inheritdoc />
     protected override IReadOnlyList<DiscoveredIntegration> ResolveDeclarations(
         IReadOnlyList<DiscoveredIntegration> declarations,
         IReadOnlyDictionary<string, IReadOnlyList<DeclaredProperty>?> propertiesByFile) =>
-        MsBuildProperties.ResolveVersions(declarations, propertiesByFile);
+        MsBuildProperties.ResolveDeclarations(declarations, propertiesByFile, _logger);
 
     /// <summary>
     /// Gives each SDK project occurrence without its own target framework the one from the nearest ancestor

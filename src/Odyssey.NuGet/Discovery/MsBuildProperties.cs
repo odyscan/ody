@@ -1,10 +1,11 @@
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Microsoft.Extensions.Logging;
 using Odyssey.Abstractions.Discovery;
 
 namespace Odyssey.NuGet.Discovery;
 
-/// <summary>Fills in versions kept in MSBuild properties, such as <c>$(AspNetVersion)</c>.</summary>
+/// <summary>Fills in package names and versions kept in MSBuild properties, such as <c>$(AspNetVersion)</c>.</summary>
 /// <remarks>
 /// Imports are not followed. A central version uses what <c>Directory.Packages.props</c> sees, not what one project
 /// below it overrides.
@@ -37,14 +38,16 @@ internal static partial class MsBuildProperties
     internal static bool HasReference(string? text) => text?.Contains("$(", StringComparison.Ordinal) == true;
 
     /// <summary>
-    /// Fills in each version that names a property, with the values the nearest <c>Directory.Build.props</c>, the
-    /// nearest <c>Directory.Packages.props</c> and its own file set, in that order. Unknown versions become null.
+    /// Fills in each name and version that uses a property, with the values the nearest <c>Directory.Build.props</c>,
+    /// the nearest <c>Directory.Packages.props</c> and its own file set, in that order. An unknown version becomes
+    /// null; a package with an unknown name is left out.
     /// </summary>
-    internal static IReadOnlyList<DiscoveredIntegration> ResolveVersions(
+    internal static IReadOnlyList<DiscoveredIntegration> ResolveDeclarations(
         IReadOnlyList<DiscoveredIntegration> declarations,
-        IReadOnlyDictionary<string, IReadOnlyList<DeclaredProperty>?> propertiesByFile)
+        IReadOnlyDictionary<string, IReadOnlyList<DeclaredProperty>?> propertiesByFile,
+        ILogger logger)
     {
-        if (!declarations.Any(d => HasReference(d.Constraint)))
+        if (!declarations.Any(NeedsResolving))
             return declarations;
 
         var inherited = InheritedFilesStrongestLast
@@ -54,7 +57,7 @@ internal static partial class MsBuildProperties
 
         IEnumerable<DiscoveredIntegration> ResolveFile(IGrouping<string, DiscoveredIntegration> file)
         {
-            if (!file.Any(d => HasReference(d.Constraint)))
+            if (!file.Any(NeedsResolving))
                 return file;
 
             var values = Evaluate(inherited
@@ -63,8 +66,32 @@ internal static partial class MsBuildProperties
                 .OfType<string>()
                 .Distinct()
                 .Select(propertiesByFile.GetValueOrDefault));
-            return file.Select(d => HasReference(d.Constraint) ? ResolveVersion(d, values) : d);
+            return file
+                .Select(d => HasExpression(d.Identifier) ? ResolveName(d, values, logger) : d)
+                .OfType<DiscoveredIntegration>()
+                .Select(d => HasReference(d.Constraint) ? ResolveVersion(d, values) : d);
         }
+    }
+
+    private static bool NeedsResolving(DiscoveredIntegration declaration) =>
+        HasExpression(declaration.Identifier) || HasReference(declaration.Constraint);
+
+    private static bool HasExpression(string name) =>
+        HasReference(name)
+        || name.Contains("@(", StringComparison.Ordinal)
+        || name.Contains("%(", StringComparison.Ordinal);
+
+    private static DiscoveredIntegration? ResolveName(
+        DiscoveredIntegration declaration, IReadOnlyDictionary<string, string?> values, ILogger logger)
+    {
+        var name = Expand(declaration.Identifier, values);
+        if (!string.IsNullOrWhiteSpace(name) && !HasExpression(name) && !name.Contains(';'))
+            return declaration with { Identifier = name };
+
+        logger.LogInformation(
+            "Can't tell which package '{Expression}' names in '{FilePath}'; leaving it out.",
+            declaration.Identifier, declaration.SourceFilePath);
+        return null;
     }
 
     private static DiscoveredIntegration ResolveVersion(
