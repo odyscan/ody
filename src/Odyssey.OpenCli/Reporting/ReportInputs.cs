@@ -17,7 +17,22 @@ internal sealed record ReportInputs(
     bool AdvisoryUnavailable,
     IReadOnlyList<ChangeReportRecord> Existing)
 {
+    /// <summary>The advisories an update report states that this scan retires because its target was withdrawn.</summary>
+    private IReadOnlyList<SecurityAdvisory> Orphaned { get; init; } = [];
+
     public bool HasAdvisory => Advisories.Count > 0;
+
+    /// <summary>
+    /// The inputs once <paramref name="withdrawn"/> is retired. Its advisories count as stated on the current version,
+    /// so a check that cannot run keeps them.
+    /// </summary>
+    /// <param name="withdrawn">The open update report whose target was withdrawn.</param>
+    public ReportInputs Without(ChangeReportRecord withdrawn) =>
+        this with
+        {
+            Existing = [.. Existing.Where(r => !r.HasSameKey(withdrawn))],
+            Orphaned = withdrawn.Content.SecurityAdvisories,
+        };
 
     public ChangeReportRecord? OpenCurrentVersionReport(string version) =>
         Existing.FirstOrDefault(r => r.IsCurrentVersionReport
@@ -28,7 +43,29 @@ internal sealed record ReportInputs(
         Existing.FirstOrDefault(r => r.CarriesAdvisory && r.IsUpdateFrom(version))?.Content.SecurityAdvisories ?? [];
 
     public IReadOnlyList<SecurityAdvisory> StatedCurrentVersionAdvisories(string version) =>
-        OpenCurrentVersionReport(version)?.Content.SecurityAdvisories ?? [];
+        [.. (OpenCurrentVersionReport(version)?.Content.SecurityAdvisories ?? []).UnionBy(Orphaned, a => a.Id)];
+
+    /// <summary>
+    /// Whether an open update report from <paramref name="version"/> states every advisory known on it: those this run
+    /// found or, when its check could not run, those the open current-version report states.
+    /// </summary>
+    /// <param name="version">The version the workspace runs.</param>
+    public bool UpdateStatesAdvisories(string version)
+    {
+        var known = AdvisoryUnavailable ? StatedCurrentVersionAdvisories(version) : Advisories;
+        var stated = CarriedAdvisories(version).Select(a => a.Id).ToHashSet(StringComparer.Ordinal);
+        return stated.Count > 0 && known.All(a => stated.Contains(a.Id));
+    }
+
+    /// <summary>Whether the open update report states an advisory no open row stated in <paramref name="before"/>.</summary>
+    /// <param name="before">The inputs as this scan read them.</param>
+    /// <param name="version">The version the workspace runs.</param>
+    public bool UpdateStatesMoreThan(ReportInputs before, string version) =>
+        CarriedAdvisories(version)
+            .ExceptBy(
+                before.CarriedAdvisories(version).Concat(before.StatedCurrentVersionAdvisories(version)).Select(a => a.Id),
+                a => a.Id)
+            .Any();
 
     /// <summary>Whether no open row has <paramref name="row"/>'s key, so writing it creates a report.</summary>
     /// <param name="row">The row about to be written.</param>
@@ -49,7 +86,7 @@ internal sealed record ReportInputs(
             AdvisoryUnavailable = AdvisoryUnavailable,
             ConcludedStanding = concludedStanding,
             StatedStanding = open?.Content.Standing,
-            HasStatedAdvisory = open?.CarriesAdvisory == true,
+            HasStatedAdvisory = StatedCurrentVersionAdvisories(version).Count > 0 || CarriedAdvisories(version).Count > 0,
             Deprecation = deprecation,
         };
     }

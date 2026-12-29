@@ -245,12 +245,12 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
 
         await writer.WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "1.0.0"), CancellationToken.None);
 
-        await Assert.That((await _fixture.RowsAsync(entry.Id)).Select(r => r.IsSuppressed)).IsEquivalentTo([false, false]);
+        await Assert.That((await _fixture.RowsAsync(entry.Id)).Select(r => r.IsSuppressed)).IsEquivalentTo([false]);
         await Assert.That((await _fixture.RowsAsync(sibling.Id)).Single().IsSuppressed).IsTrue();
     }
 
     [Test]
-    public async Task WriteReportsAsync_FloatingVulnerable_KeepsLiveUpdateReport()
+    public async Task WriteReportsAsync_AdvisoryPublishedBesideAnOpenUpdate_AddsItToTheUpdateAndCountsItUpdated()
     {
         await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
         var entry = await _fixture.SeedAsync("nuget", "Polly", "8.4.0", "src/App.csproj", isFrozen: false);
@@ -265,9 +265,11 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
 
         await Assert.That(result.Vulnerable).IsEqualTo(1);
         await Assert.That(result.Overrides).IsEqualTo(0);
-        var rows = await _fixture.RowsAsync(entry.Id);
-        await Assert.That(rows.Select(r => r.ToVersion)).IsEquivalentTo(["8.4.0", "8.6.0"])
-            .Because("the live update is the upgrade to act on, so a floating advisory must not delete it");
+        await Assert.That((result.Written, result.Updated)).IsEqualTo((0, 1))
+            .Because("the open report says something new, and no report was added");
+        var row = (await _fixture.RowsAsync(entry.Id)).Single();
+        await Assert.That(row.ToVersion).IsEqualTo("8.6.0");
+        await Assert.That(row.Content.SecurityAdvisories.Select(a => a.Id)).IsEquivalentTo(["CVE-2026-9"]);
     }
 
     [Test]
@@ -304,9 +306,9 @@ public sealed class LocalReportWriterWithoutTransitionsTests : IDisposable
 
         var result = await writer.WriteReportsAsync(ReportContexts.WithoutTransitions(entry.Id, "8.4.0"), CancellationToken.None);
 
-        await Assert.That(result.Written).IsEqualTo(1);
+        await Assert.That((result.Written, result.Updated, result.Overrides)).IsEqualTo((0, 1, 1));
         await Assert.That((await _fixture.RowsAsync(entry.Id)).Select(r => (r.ToVersion, r.IsSuppressed)))
-            .IsEquivalentTo([("8.4.0", false), ("8.5.0", false)]);
+            .IsEquivalentTo([("8.5.0", false)]);
     }
 
     [Test]

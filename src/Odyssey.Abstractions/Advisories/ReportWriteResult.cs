@@ -38,7 +38,9 @@ public sealed record ReportWriteResult
     /// </summary>
     public int Vulnerable { get; }
 
-    /// <summary>Reports users act on that say something new because this run read what an earlier one could not.</summary>
+    /// <summary>
+    /// Open reports users act on that say something new: a new advisory, or what an earlier run could not read.
+    /// </summary>
     public int Updated { get; private init; }
 
     public static readonly ReportWriteResult None = new(0, 0, 0, 0);

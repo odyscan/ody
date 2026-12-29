@@ -111,7 +111,14 @@ below, so add each change under Unreleased as it lands.
   the version.
 - An open upgrade report states the advisories the last check found. Before, it kept an advisory that was withdrawn, with
   the severity it gave, until a newer version of the package came out, and a pinned package's report stayed in the list.
-  A newly published advisory is added to it too. When the check cannot run, such as with `--no-enrichment`, nothing changes.
+  A newly published advisory is added to it too, and counts as an updated report. When the check cannot run, such as
+  with `--no-enrichment`, nothing changes. If the registry withdraws the last version to upgrade to while the check
+  cannot run, the advisories move to a report on the version in use.
+- A repeat `ody scan` no longer adds a report on the version in use that repeats the advisories of the open upgrade
+  report. `report list` and `handoff` listed such a package twice. That report is now only for what the upgrade report
+  does not say, such as a deprecated version, or an advisory on a package without an upgrade.
+- A package pinned to an exact version with a security advisory also shows its deprecated or delisted notice. Before, the
+  notice was hidden with a note that there was no advisory. `scan` now counts such a package as one security override.
 
 ## [0.3.0] - 2026-12-24
 
