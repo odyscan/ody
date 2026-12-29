@@ -9,8 +9,8 @@ ody reads files. It never builds, restores or runs anything from the repository.
 | File | What ody takes from it |
 |---|---|
 | `*.csproj`, `*.fsproj`, `*.vbproj` | `PackageReference` entries |
-| `Directory.Packages.props` | Central package versions, and properties that versions use |
-| `Directory.Build.props` | The target frameworks its projects inherit, and properties that versions use |
+| `Directory.Packages.props` | Central package versions, and properties that names and versions use |
+| `Directory.Build.props` | The target frameworks its projects inherit, and properties that names and versions use |
 | `packages.config` | Packages of older projects |
 | `packages.lock.json` | The versions restore picked |
 | `.config/dotnet-tools.json` | .NET local tools |
@@ -25,6 +25,9 @@ under a condition, or uses a property function. Two cases can give another versi
 
 - Imports are not followed, so ody misses a property that an imported file or `Directory.Build.targets` changes.
 - A version in `Directory.Packages.props` doesn't see a property that a single project below it overrides.
+
+A package name can use properties the same way, such as `$(JsonPackage)`. ody leaves the package out when it can't tell
+the name, as for a list of items such as `@(SharedPackages)`.
 
 ### npm (`npm`)
 

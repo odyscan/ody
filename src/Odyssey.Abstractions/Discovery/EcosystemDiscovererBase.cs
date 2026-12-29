@@ -120,7 +120,7 @@ public abstract class EcosystemDiscovererBase : IEcosystemDiscoverer
     }
 
     /// <summary>
-    /// Fills in versions that name a property another file may set, before packages are merged.
+    /// Fills in names and versions that use a property another file may set, before packages are merged.
     /// <paramref name="propertiesByFile"/> is keyed by relative path; null for a file that could not be read.
     /// Returns the input unchanged by default.
     /// </summary>
@@ -167,7 +167,7 @@ public abstract class EcosystemDiscovererBase : IEcosystemDiscoverer
         public void MarkFailed(ManifestRole role)
         {
             LockFileFailed |= role == ManifestRole.ResolutionSnapshot;
-            ManifestFailed |= role == ManifestRole.DeclarationManifest;
+            ManifestFailed |= role != ManifestRole.ResolutionSnapshot;
         }
 
         public void Add(ManifestRole role, string relativePath, DiscoveryResult result)

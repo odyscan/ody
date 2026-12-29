@@ -3,8 +3,8 @@ namespace Odyssey.Abstractions.Discovery;
 /// <summary>
 /// What one file gave. <c>EnvironmentContextValue</c> is set only for an environment-context file, such as
 /// <c>.nvmrc</c>. <c>ParseFailed</c> means <c>Integrations</c> says nothing: a failed lock file keeps the last good
-/// transitive packages, and a failed manifest stops its ecosystem's integrations being pruned. <c>Properties</c> are
-/// what the file sets that a version may name, in file order.
+/// transitive packages, and any other failed file stops its ecosystem's integrations being pruned. <c>Properties</c>
+/// are what the file sets that a name or version may use, in file order.
 /// </summary>
 public sealed record DiscoveryResult(
     IReadOnlyList<DiscoveredIntegration> Integrations,

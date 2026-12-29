@@ -1,32 +1,11 @@
-using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.Abstractions.Discovery;
 using Odyssey.Tests.Common;
+using static Odyssey.NuGet.Discovery.Tests.NuGetEcosystemDiscovererSetup;
 
 namespace Odyssey.NuGet.Discovery.Tests;
 
 public sealed class NuGetEcosystemDiscovererTests
 {
-    private static NuGetEcosystemDiscoverer CreateDiscoverer()
-    {
-        IProjectFileDiscoverer[] discoverers =
-        [
-            new SdkProjectFileDiscoverer(NullLogger<SdkProjectFileDiscoverer>.Instance),
-            new PackagesConfigDiscoverer(NullLogger<PackagesConfigDiscoverer>.Instance),
-            new DirectoryPackagesPropsDiscoverer(NullLogger<DirectoryPackagesPropsDiscoverer>.Instance),
-            new DotnetToolsManifestDiscoverer(NullLogger<DotnetToolsManifestDiscoverer>.Instance),
-            new PackagesLockDiscoverer(NullLogger<PackagesLockDiscoverer>.Instance),
-            new DirectoryBuildPropsDiscoverer(NullLogger<DirectoryBuildPropsDiscoverer>.Instance),
-        ];
-        return new NuGetEcosystemDiscoverer(discoverers, NullLogger<NuGetEcosystemDiscoverer>.Instance);
-    }
-
-    private static async Task<IReadOnlyList<ConsolidatedIntegration>> DiscoverAsync(
-        IReadOnlyDictionary<string, string> files)
-    {
-        var provider = new FakeDiscoveryFileProvider(files);
-        return (await CreateDiscoverer().DiscoverAsync([.. files.Keys], provider, CancellationToken.None)).Integrations;
-    }
-
     [Test]
     public async Task DiscoverAsync_Csproj_ProducesConsolidatedIntegrationKeyedByEcosystemAndName()
     {

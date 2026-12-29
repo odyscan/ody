@@ -98,6 +98,9 @@ below, so add each change under Unreleased as it lands.
   holds. ody looks in the same file, then in the nearest `Directory.Packages.props` and `Directory.Build.props`. When it
   can't tell, as for a property set under a condition, the version is unknown. Before, the version was the property's
   name, so reports couldn't tell which changes apply.
+- A NuGet package whose name is kept in an MSBuild property, such as `Include="$(JsonPackage)"`, is listed under its real
+  name. When ody can't tell the name, as for `Include="@(SharedPackages)"`, it leaves the package out. Before,
+  `ody discover` listed the expression itself as a package.
 - The help for `ody scan --no-enrichment` says that it also skips the security advisory checks.
 - `report show --full` lists the migration guides, as the digest does. Before, the longer report left them out.
 - When GitHub refuses to list a repository, such as at a rate limit, a report keeps the migration guide it had, and a
