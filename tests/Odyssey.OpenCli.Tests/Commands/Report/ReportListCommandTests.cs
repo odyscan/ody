@@ -49,6 +49,38 @@ public sealed class ReportListCommandTests : IDisposable
     }
 
     [Test]
+    [Arguments("--no-color")]
+    [Arguments("--json")]
+    public async Task List_DatabaseInAnotherFormat_SaysOnceOnStderrThatItWasEmptied(string flag)
+    {
+        await ReportRows.SeedAsync(_repoRoot, "nuget", "Polly", ("8.4.0", "8.5.0"));
+        await _temp.LowerSchemaVersionAsync();
+
+        var (exit, stdout, stderr) = await OdyCli.InvokeAsync("report", "list", "--path", _repoRoot, flag);
+        var (_, _, secondStderr) = await OdyCli.InvokeAsync("report", "list", "--path", _repoRoot, flag);
+
+        await Assert.That(exit).IsEqualTo(ExitCodes.Success);
+        await Assert.That(stderr).Contains("ody report list: emptied the workspace database");
+        await Assert.That(stderr).Contains("ody discover --path");
+        await Assert.That(stderr).Contains("ody scan --path");
+        await Assert.That(stdout).DoesNotContain("emptied");
+        await Assert.That(secondStderr).DoesNotContain("emptied");
+    }
+
+    [Test]
+    public async Task Discover_DatabaseInAnotherFormat_SuggestsOnlyTheScanThatFollows()
+    {
+        await ReportRows.SeedAsync(_repoRoot, "nuget", "Polly", ("8.4.0", "8.5.0"));
+        await _temp.LowerSchemaVersionAsync();
+
+        var (_, _, stderr) = await OdyCli.InvokeAsync("discover", "--path", _repoRoot, "--no-color");
+
+        await Assert.That(stderr).Contains("ody discover: emptied the workspace database");
+        await Assert.That(stderr).Contains("ody scan --path");
+        await Assert.That(stderr).DoesNotContain("ody discover --path");
+    }
+
+    [Test]
     public async Task List_NoWorkspaceYet_JsonShowsZeroReports()
     {
         var (exit, stdout, _) = await OdyCli.InvokeAsync("report", "list", "--path", _repoRoot, "--json");

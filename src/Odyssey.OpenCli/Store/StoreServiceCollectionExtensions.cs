@@ -15,15 +15,17 @@ internal static class StoreServiceCollectionExtensions
         /// and version stores as singletons over one connection to <paramref name="repositoryRoot"/>'s database,
         /// and <see cref="IScanStore"/> as scoped, matching the scope <c>ScanCommandHandler</c> builds per integration.
         /// </summary>
-        /// <param name="repositoryRoot">Absolute or relative path to the repository root.</param>
-        public IServiceCollection AddOpenCliStore(string repositoryRoot)
+        public IServiceCollection AddOpenCliStore(string repositoryRoot, Action? onReset = null)
         {
             ArgumentNullException.ThrowIfNull(services);
             ArgumentException.ThrowIfNullOrWhiteSpace(repositoryRoot);
 
             services.AddSingleton(new OdysseyWorkspace(repositoryRoot));
             services.AddSingleton(provider => new SqliteWorkspaceConnection(
-                provider.GetRequiredService<OdysseyWorkspace>()));
+                provider.GetRequiredService<OdysseyWorkspace>())
+            {
+                OnReset = onReset ?? (static () => { }),
+            });
             services.AddSingleton<ILocalStore>(provider =>
                 new SqliteLocalStore(provider.GetRequiredService<SqliteWorkspaceConnection>()));
             services.AddSingleton<AdvisoryStore>();

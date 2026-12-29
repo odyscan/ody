@@ -4,6 +4,7 @@ using Odyssey.Abstractions.Discovery;
 using Odyssey.ConsoleUi.Discovery;
 using Odyssey.ConsoleUi.Logging;
 using Odyssey.ConsoleUi.Output;
+using Odyssey.OpenCli.Commands.Discover;
 using Odyssey.OpenCli.Logging;
 using Odyssey.OpenCli.Output;
 
@@ -157,7 +158,8 @@ internal sealed class CommandHost
                     context,
                     log,
                     () => workspace
-                        ? OpenCliHostFactory.Build(repositoryRoot, log, credentialHosts?.Invoke(parseResult))
+                        ? OpenCliHostFactory.Build(
+                            repositoryRoot, log, credentialHosts?.Invoke(parseResult), () => WriteStoreReset(context, label))
                         : OpenCliHostFactory.BuildEngines(log));
                 return await run(invocation, parseResult, cancellationToken).ConfigureAwait(false);
             }
@@ -166,6 +168,17 @@ internal sealed class CommandHost
                 WriteClosingLine(log, context.Error);
             }
         });
+    }
+
+    private static void WriteStoreReset(OutputContext context, string label)
+    {
+        var scan = context.QuotedStderrSuggestion("scan");
+        var refill = label == DiscoverCommand.Name
+            ? $"run {scan} next"
+            : $"run {context.QuotedStderrSuggestion("discover")}, then {scan}";
+        context.Error.WriteLine(
+            $"{context.StderrInvocation(label)}: emptied the workspace database, because this version of ody uses another "
+            + $"format. Untracked packages stay untracked. To fill it again, {refill}.");
     }
 
     /// <summary>

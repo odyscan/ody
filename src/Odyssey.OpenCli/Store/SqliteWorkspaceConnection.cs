@@ -16,6 +16,9 @@ internal sealed class SqliteWorkspaceConnection(OdysseyWorkspace workspace)
     private readonly SemaphoreSlim _schemaGate = new(1, 1);
     private volatile bool _schemaApplied;
 
+    /// <summary>Called once, after a database in another format was emptied.</summary>
+    public Action OnReset { get; init; } = static () => { };
+
     /// <summary>
     /// The connection string for a workspace's database, for clearing its pool or opening it directly.
     /// Stores go through <see cref="OpenAsync"/> instead.
@@ -65,6 +68,10 @@ internal sealed class SqliteWorkspaceConnection(OdysseyWorkspace workspace)
             activity?.SetTag("reset", reset);
 
             _schemaApplied = true;
+            if (reset)
+            {
+                OnReset();
+            }
         }
         finally
         {
