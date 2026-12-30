@@ -58,16 +58,18 @@ public abstract class EcosystemDiscovererBase : IEcosystemDiscoverer
                 }
             }
 
+            var declarations = ResolveDeclarations(found.Declarations, found.PropertiesByFile);
             var consolidated = EnrichOrKeep(
-                OccurrenceConsolidator.Consolidate(
-                    ResolveDeclarations(found.Declarations, found.PropertiesByFile), found.Snapshots, IdentifierComparer),
-                found);
-            var transitive = TransitivePackages.Of(consolidated, found.Snapshots, IdentifierComparer);
+                OccurrenceConsolidator.Consolidate(declarations, found.Snapshots, IdentifierComparer), found);
+            var trustedDeclarations = found.LockFileFailed ? [.. declarations.Where(d => d.IsFrozen)] : declarations;
+            var transitive = TransitivePackages.Of(consolidated, trustedDeclarations, found.Snapshots, IdentifierComparer);
 
             activity?.SetTag("integration.count", consolidated.Count);
             activity?.SetTag("transitive.count", transitive.Count);
-            return new EcosystemDiscovery(
-                consolidated, transitive, found.HasLockFile, found.LockFileFailed, found.ManifestFailed);
+            return new EcosystemDiscovery(consolidated, transitive, found.HasLockFile, found.LockFileFailed)
+            {
+                FailedManifests = found.FailedManifests,
+            };
         }
         catch (Exception ex)
         {
@@ -94,7 +96,7 @@ public abstract class EcosystemDiscovererBase : IEcosystemDiscoverer
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogWarning(ex, "Failed to read '{FilePath}'; skipping.", relativePath);
-            found.MarkFailed(discoverer.Role);
+            found.MarkFailed(discoverer.Role, relativePath);
             return;
         }
 
@@ -107,13 +109,13 @@ public abstract class EcosystemDiscovererBase : IEcosystemDiscoverer
         {
             _logger.LogWarning(ex, "Discoverer '{Discoverer}' failed on '{FilePath}'; skipping.",
                 discoverer.GetType().Name, relativePath);
-            found.MarkFailed(discoverer.Role);
+            found.MarkFailed(discoverer.Role, relativePath);
             return;
         }
 
         if (result.ParseFailed)
         {
-            found.MarkFailed(discoverer.Role);
+            found.MarkFailed(discoverer.Role, relativePath);
         }
 
         if (result.IsSupported)
@@ -165,12 +167,18 @@ public abstract class EcosystemDiscovererBase : IEcosystemDiscoverer
         public Dictionary<string, IReadOnlyList<DeclaredProperty>?> PropertiesByFile { get; } = [];
         public bool HasLockFile { get; private set; }
         public bool LockFileFailed { get; private set; }
-        public bool ManifestFailed { get; private set; }
+        public List<string> FailedManifests { get; } = [];
 
-        public void MarkFailed(ManifestRole role)
+        public void MarkFailed(ManifestRole role, string relativePath)
         {
-            LockFileFailed |= role == ManifestRole.ResolutionSnapshot;
-            ManifestFailed |= role != ManifestRole.ResolutionSnapshot;
+            if (role == ManifestRole.ResolutionSnapshot)
+            {
+                LockFileFailed = true;
+            }
+            else
+            {
+                FailedManifests.Add(relativePath);
+            }
         }
 
         public void Add(ManifestRole role, string relativePath, DiscoveryResult result)

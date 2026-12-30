@@ -97,8 +97,9 @@ internal static class LocalStoreSchema
             PRIMARY KEY (ecosystem, identifier, version)
         );
 
-        -- The pairs the last discover's lock files resolved that no integration covers: checked for
-        -- advisories by scan, never tracked. lock_files is a JSON array of repository-relative paths.
+        -- The pairs the last discover's lock files resolved, or its manifests declared, that no integration
+        -- covers: checked for advisories by scan, never tracked. lock_files is a JSON array of the
+        -- repository-relative paths that name the pair, manifests included.
         CREATE TABLE IF NOT EXISTS transitive_packages (
             ecosystem       TEXT NOT NULL,
             identifier      TEXT NOT NULL,
@@ -121,8 +122,8 @@ internal static class LocalStoreSchema
             last_pass_at TEXT NOT NULL
         );
 
-        -- The open change reports, replaced by the next scan. integration_id is NULL on a transitive
-        -- report. content is ChangeReportContent as JSON, so renaming a property in it, or in the
+        -- The open change reports, replaced by the next scan. integration_id is NULL on a version
+        -- no integration covers. content is ChangeReportContent as JSON, so renaming a property in it, or in the
         -- types it carries, is a version bump. The Markdown is rendered on request, never stored.
         CREATE TABLE IF NOT EXISTS change_reports (
             ecosystem      TEXT NOT NULL,

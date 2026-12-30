@@ -117,7 +117,8 @@ in them. ody checks only the name in a link: a public name can still lead to a p
 checked. It is empty on other reports.
 
 `releasedAt` is when the version the upgrade moves to came out, or null when that is not known. `manifestPaths` lists the
-files to edit: the manifests that declare the package, or for a `transitive` report the lock files that resolve it.
+files that name the version. Edit the manifests. Never edit a lock file by hand: resolve it again with the package
+manager. A `transitive` report lists only lock files, since no manifest declares the version.
 
 `licenseChange` gives the two licenses, `from` and `to`, when the upgrade changes the license. Otherwise it is null.
 

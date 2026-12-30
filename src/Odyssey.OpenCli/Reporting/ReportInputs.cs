@@ -17,6 +17,11 @@ internal sealed record ReportInputs(
     bool AdvisoryUnavailable,
     IReadOnlyList<ChangeReportRecord> Existing)
 {
+    /// <summary>
+    /// The manifests that run the integration's version. <see cref="ManifestPaths"/> also has those that declare another.
+    /// </summary>
+    public required IReadOnlyList<string> CurrentVersionPaths { get; init; }
+
     /// <summary>The advisories an update report states that this scan retires because its target was withdrawn.</summary>
     private IReadOnlyList<SecurityAdvisory> Orphaned { get; init; } = [];
 

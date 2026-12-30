@@ -1,6 +1,8 @@
 using Odyssey.Abstractions;
 using Odyssey.Abstractions.Advisories;
+using Odyssey.Abstractions.Discovery;
 using Odyssey.OpenCli.Reporting;
+using Odyssey.OpenCli.Store;
 using Odyssey.Tests.Common.Orchestration;
 using static Odyssey.OpenCli.Tests.Reporting.LocalReportWriterSetup;
 
@@ -39,6 +41,34 @@ public sealed class LocalReportWriterCurrentVersionFindingTests : IDisposable
         await Assert.That(row.Content.Standing).IsEqualTo(RegistryStanding.Removed);
         await Assert.That(row.ToMarkdown()).Contains("Version 1.3.0 is no longer available from its registry.");
         await Assert.That(row.ToMarkdown()).Contains("## ⚠ Registry standing — version removed");
+    }
+
+    [Test]
+    public async Task WriteReportsAsync_AProjectOnAnotherVersion_IsNotNamedOnTheCurrentVersionReport()
+    {
+        await _fixture.LocalStore.InitializeAsync(CancellationToken.None);
+        var entry = await _fixture.SeedAsync("nuget", "Newtonsoft.Json", "13.0.3", "a/a.csproj");
+        await _fixture.LocalStore.ReplaceOccurrencesAsync(
+            entry.Id,
+            [Occurrence("a/a.csproj", "13.0.3"), Occurrence("b/b.csproj", "13.0.1"), Occurrence("c/c.csproj", "12.0.1")],
+            CancellationToken.None);
+        await _fixture.OtherVersions.ReplaceAsync(
+            DiscoveryFilter.None,
+            [new TransitivePackageRecord("nuget", "newtonsoft.json", "13.0.1", ["b/b.csproj"], string.Empty)],
+            ["nuget"],
+            UnreadSources.None,
+            CancellationToken.None);
+
+        await _fixture.CreateWriter(FakeSecurityAdvisoryProvider.Clean).WriteReportsAsync(
+            ReportContexts.WithoutTransitions(entry.Id, "13.0.3") with { Standing = Standing("13.0.3", RegistryStanding.Removed) },
+            CancellationToken.None);
+
+        var row = (await _fixture.RowsAsync(entry.Id)).Single();
+        await Assert.That(row.Content.ManifestPaths).IsEquivalentTo(["a/a.csproj", "c/c.csproj"])
+            .Because("the lock file of c resolves the current version, so its minimum is not another version");
+
+        OccurrenceRecord Occurrence(string path, string version) =>
+            new() { IntegrationId = entry.Id, ManifestPath = path, ResolvedVersion = version, IsFrozen = false };
     }
 
     [Test]

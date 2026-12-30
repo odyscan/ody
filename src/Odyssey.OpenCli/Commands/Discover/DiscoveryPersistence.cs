@@ -101,13 +101,13 @@ internal sealed class DiscoveryPersistence(
         FeedResolver feeds,
         CancellationToken cancellationToken)
     {
-        var packages = discovery.TransitivePackages
+        var packages = feeds.ResolveUncovered(discovery)
             .Select(p => new TransitivePackageRecord(
-                p.Ecosystem, p.Identifier, p.Version, p.LockFiles, feeds.Resolve(p.Ecosystem, p.Identifier, p.LockFiles)))
+                p.Package.Ecosystem, p.Package.Identifier, p.Package.Version, p.Package.Files, p.FeedUrl))
             .ToList();
 
-        await transitivePackages.ReplaceAsync(
-                filter, packages, discovery.LockedEcosystems, discovery.FailedLockEcosystems, cancellationToken)
+        var unread = new UnreadSources(discovery.FailedLockEcosystems, discovery.FailedManifests);
+        await transitivePackages.ReplaceAsync(filter, packages, discovery.LockedEcosystems, unread, cancellationToken)
             .ConfigureAwait(false);
     }
 }

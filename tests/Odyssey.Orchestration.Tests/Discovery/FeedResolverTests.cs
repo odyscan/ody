@@ -1,9 +1,12 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Odyssey.Abstractions.Discovery;
 using Odyssey.Npm;
 using Odyssey.Npm.Discovery;
 using Odyssey.NuGet;
 using Odyssey.NuGet.Discovery;
+using Odyssey.Orchestration.Discovery.Models;
 using Odyssey.Tests.Common;
+using TUnit.Assertions.Enums;
 
 namespace Odyssey.Orchestration.Discovery.Tests;
 
@@ -35,6 +38,31 @@ public sealed class FeedResolverTests
         var feed = Resolver(files).Resolve("npm", "@acme/ui", ["web/package.json"]);
 
         await Assert.That(feed).IsEqualTo(AcmeNpm);
+    }
+
+    [Test]
+    public async Task ResolveUncovered_APackageAnotherProjectGetsFromAPrivateFeed_IsPrivateAtEveryVersion()
+    {
+        var files = new FakeFileSystem(new Dictionary<string, string>
+        {
+            ["repo/services/nuget.config"] = NuGetConfig("https://nuget.acme.test/v3/index.json"),
+        });
+        var discovery = new RepositoryDiscovery(
+            [
+                new ConsolidatedIntegration("nuget", "Acme.Internal", "2.0.0",
+                    [new IntegrationOccurrence("services/x.csproj", null, "2.0.0", IsFrozen: false)]),
+            ],
+            [
+                new TransitivePackage("nuget", "acme.internal", "1.0.0", ["tools/t.csproj"]),
+                new TransitivePackage("nuget", "Serilog", "2.12.0", ["tools/t.csproj"]),
+            ],
+            []);
+
+        var feeds = Resolver(files).ResolveUncovered(discovery);
+
+        await Assert.That(feeds.Select(f => f.FeedUrl))
+            .IsEquivalentTo(["https://nuget.acme.test/v3/index.json", NuGetEcosystem.DefaultRegistryUrl], CollectionOrdering.Matching)
+            .Because("a private package name must never reach a public advisory service");
     }
 
     [Test]

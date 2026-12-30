@@ -45,7 +45,7 @@ public sealed class ScanCommandHandlerTransitiveTests : IDisposable
                 new TransitivePackageRecord("npm", "@acme/internal", "2.0.0", ["package-lock.json"], "https://npm.acme.internal/"),
             ],
             ["npm"],
-            [],
+            UnreadSources.None,
             CancellationToken.None);
 
         var (exit, json, _) = await InvokeAsync(OutputFormat.Json);
@@ -67,7 +67,7 @@ public sealed class ScanCommandHandlerTransitiveTests : IDisposable
             DiscoveryFilter.None,
             [new TransitivePackageRecord("nuget", "polly", "8.4.0", ["packages.lock.json"], "https://api.nuget.org/v3/index.json")],
             ["nuget"],
-            [],
+            UnreadSources.None,
             CancellationToken.None);
 
         var (_, json, _) = await InvokeAsync(OutputFormat.Json);
@@ -89,7 +89,7 @@ public sealed class ScanCommandHandlerTransitiveTests : IDisposable
             DiscoveryFilter.None,
             [new TransitivePackageRecord("npm", "jsonstream", "1.0.3", ["package-lock.json"], "https://registry.npmjs.org/")],
             ["npm"],
-            [],
+            UnreadSources.None,
             CancellationToken.None);
 
         var (_, json, _) = await InvokeAsync(OutputFormat.Json);

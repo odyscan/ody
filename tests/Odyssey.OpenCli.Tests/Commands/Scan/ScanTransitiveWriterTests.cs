@@ -19,8 +19,8 @@ public sealed class ScanTransitiveWriterTests
         var text = TextFor(new TransitiveScanSummary(
             new TransitiveScanResult(Checked: 1, Vulnerable: 0, Written: 0, NotChecked: 5, PrivateFeed: 2), []));
 
-        await Assert.That(text).Contains("2 transitive package(s) on a private feed not checked for advisories");
-        await Assert.That(text).Contains("advisory check unavailable — 3 transitive package(s) not checked");
+        await Assert.That(text).Contains("2 transitive or other declared version(s) on a private feed not checked for advisories");
+        await Assert.That(text).Contains("advisory check unavailable — 3 transitive or other declared version(s) not checked");
     }
 
     [Test]

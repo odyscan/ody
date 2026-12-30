@@ -24,6 +24,8 @@ This is step two of the **discover → scan → remediate** loop.
 - Checks every **transitive package** — a version the lock files resolve that no manifest declares —
   for security advisories, and records a **transitive report** for each vulnerable one (`report list`
   marks it `(transitive)`). Transitive packages are never tracked and never get upgrade reports.
+- Checks every **other declared version** too, when projects declare one package at different versions. A
+  vulnerable one gets its own report, which names the manifests that declare it.
 - Says what it could **not** check: an ecosystem with no lock file (most .NET repositories — set
   `RestorePackagesWithLockFile` to write `packages.lock.json`), a package on a private feed (never sent
   to OSV), or an advisory lookup that failed. None of these means clean.

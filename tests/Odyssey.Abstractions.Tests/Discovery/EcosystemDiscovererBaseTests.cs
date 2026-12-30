@@ -223,6 +223,7 @@ public sealed class EcosystemDiscovererBaseTests
             ["packages/a/package.json", "packages/b/package.json"], EmptyProvider());
 
         await Assert.That(result.ManifestFailed).IsTrue();
+        await Assert.That(result.FailedManifests).IsEquivalentTo(["packages/a/package.json", "packages/b/package.json"]);
     }
 
     [Test]

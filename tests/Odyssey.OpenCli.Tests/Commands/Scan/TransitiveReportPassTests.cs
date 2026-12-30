@@ -68,6 +68,24 @@ public sealed class TransitiveReportPassTests : IDisposable
     }
 
     [Test]
+    public async Task RunAsync_AVulnerableDeclaredVersion_WritesAReportOnTheManifestsAndRetiresItOnceGone()
+    {
+        var declared = Package("minimist", "1.2.5") with { Files = ["b/package.json"] };
+        await CheckedAsync(declared, Advisory("GHSA-crit", "CRITICAL"));
+
+        await RunAsync([declared]);
+
+        var report = (await _reports.ListAsync(CancellationToken.None)).Single();
+        await Assert.That(report.IsTransitive).IsFalse().Because("a manifest declares the version");
+        await Assert.That(report.Content.ManifestPaths).IsEquivalentTo(["b/package.json"]);
+        await Assert.That(report.Content.Report.Summary).DoesNotContain("through another dependency");
+
+        await RunAsync([]);
+
+        await Assert.That(await _reports.ListAsync(CancellationToken.None)).IsEmpty();
+    }
+
+    [Test]
     public async Task RunAsync_ACleanPair_WritesNothing()
     {
         var debug = Package("debug", "4.3.4");

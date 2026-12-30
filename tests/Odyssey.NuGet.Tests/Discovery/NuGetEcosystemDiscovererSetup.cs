@@ -23,9 +23,8 @@ internal static class NuGetEcosystemDiscovererSetup
     }
 
     internal static async Task<IReadOnlyList<ConsolidatedIntegration>> DiscoverAsync(
-        IReadOnlyDictionary<string, string> files)
-    {
-        var provider = new FakeDiscoveryFileProvider(files);
-        return (await CreateDiscoverer().DiscoverAsync([.. files.Keys], provider, CancellationToken.None)).Integrations;
-    }
+        IReadOnlyDictionary<string, string> files) => (await DiscoverAllAsync(files)).Integrations;
+
+    internal static Task<EcosystemDiscovery> DiscoverAllAsync(IReadOnlyDictionary<string, string> files) =>
+        CreateDiscoverer().DiscoverAsync([.. files.Keys], new FakeDiscoveryFileProvider(files), CancellationToken.None);
 }

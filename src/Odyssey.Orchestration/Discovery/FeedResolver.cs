@@ -4,6 +4,7 @@ using Odyssey.Npm;
 using Odyssey.Npm.Discovery;
 using Odyssey.NuGet;
 using Odyssey.NuGet.Discovery;
+using Odyssey.Orchestration.Discovery.Models;
 
 namespace Odyssey.Orchestration.Discovery;
 
@@ -61,6 +62,30 @@ public sealed class FeedResolver
         if (ecosystem.IsEcosystem(NpmEcosystem.Key))
             return _resolveNpm(identifier, files);
         return string.Empty;
+    }
+
+    /// <summary>
+    /// Each package version no integration covers, with its feed. The feed comes from every file that names the
+    /// package at any version: a private feed set up beside one project makes the name private everywhere.
+    /// </summary>
+    public IReadOnlyList<(TransitivePackage Package, string FeedUrl)> ResolveUncovered(RepositoryDiscovery discovery)
+    {
+        ArgumentNullException.ThrowIfNull(discovery);
+
+        var declared = discovery.Integrations.SelectMany(
+            i => i.Occurrences, (i, o) => (Key: Key(i.Ecosystem, i.Identifier), Path: o.ManifestPath));
+        var named = discovery.TransitivePackages.SelectMany(
+            p => p.Files, (p, path) => (Key: Key(p.Ecosystem, p.Identifier), Path: path));
+        var filesByPackage = declared.Concat(named).ToLookup(f => f.Key, f => f.Path);
+
+        return
+        [
+            .. discovery.TransitivePackages.Select(p => (p, Resolve(
+                p.Ecosystem, p.Identifier, [.. filesByPackage[Key(p.Ecosystem, p.Identifier)].Distinct(StringComparer.Ordinal)]))),
+        ];
+
+        static (string Ecosystem, string Identifier) Key(string ecosystem, string identifier) =>
+            (ecosystem.ToUpperInvariant(), identifier.ToUpperInvariant());
     }
 
     /// <summary>

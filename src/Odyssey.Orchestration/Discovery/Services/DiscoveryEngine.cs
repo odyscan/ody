@@ -96,6 +96,8 @@ public sealed class DiscoveryEngine(
 
         public List<string> FailedManifestEcosystems { get; } = [];
 
+        public List<string> FailedManifests { get; } = [];
+
         public void Add(string ecosystem, EcosystemDiscovery found)
         {
             Integrations.AddRange(found.Integrations);
@@ -104,6 +106,7 @@ public sealed class DiscoveryEngine(
                 LockedEcosystems.Add(ecosystem);
             if (found.LockFileFailed)
                 FailedLockEcosystems.Add(ecosystem);
+            FailedManifests.AddRange(found.FailedManifests);
             if (found.ManifestFailed)
                 FailedManifestEcosystems.Add(ecosystem);
         }
@@ -127,6 +130,7 @@ public sealed class DiscoveryEngine(
             {
                 FailedLockEcosystems = FailedLockEcosystems,
                 FailedManifestEcosystems = FailedManifestEcosystems,
+                FailedManifests = FailedManifests,
             };
         }
     }

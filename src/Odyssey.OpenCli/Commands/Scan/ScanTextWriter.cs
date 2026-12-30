@@ -179,18 +179,18 @@ internal static class ScanTextWriter
         var result = transitive.Result;
         if (result.Checked > 0)
         {
-            Note(context, console, $"Transitive: {result.Checked} checked, {result.Vulnerable} with a security advisory");
+            Note(context, console, $"Transitive and other declared versions: {result.Checked} checked, {result.Vulnerable} with a security advisory");
         }
 
         if (result.PrivateFeed > 0)
         {
-            Warn(context, console, $"⚠ {result.PrivateFeed} transitive package(s) on a private feed", " not checked for advisories");
+            Warn(context, console, $"⚠ {result.PrivateFeed} transitive or other declared version(s) on a private feed", " not checked for advisories");
         }
 
         var unavailable = result.NotChecked - result.PrivateFeed;
         if (unavailable > 0)
         {
-            Warn(context, console, "⚠ advisory check unavailable", $" — {unavailable} transitive package(s) not checked");
+            Warn(context, console, "⚠ advisory check unavailable", $" — {unavailable} transitive or other declared version(s) not checked");
         }
 
         if (transitive.NoLockFile.Count > 0)

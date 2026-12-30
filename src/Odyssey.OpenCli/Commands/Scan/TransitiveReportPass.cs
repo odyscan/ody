@@ -10,9 +10,9 @@ using Odyssey.Reporting.Models;
 namespace Odyssey.OpenCli.Commands.Scan;
 
 /// <summary>
-/// Writes and retires the transitive reports: one per vulnerable pair the lock files resolve, graded by its worst
-/// advisory, from what the <see cref="AdvisoryScanPass"/> just stored. A clean check or a pair the lock no longer
-/// resolves retires its report. A check that could not run keeps the report it stated before: unavailable is never
+/// Writes and retires the transitive reports: one per vulnerable pair no integration covers, graded by its worst
+/// advisory, from what the <see cref="AdvisoryScanPass"/> just stored. A clean check or a pair no file names any
+/// longer retires its report. A check that could not run keeps the report it stated before: unavailable is never
 /// clean.
 /// </summary>
 internal sealed class TransitiveReportPass(
@@ -68,7 +68,7 @@ internal sealed class TransitiveReportPass(
         DiscoveryFilter scope,
         CancellationToken cancellationToken) =>
         (await reports.ListAsync(cancellationToken).ConfigureAwait(false))
-            .Where(r => r.IsTransitive && scope.Matches(r.Ecosystem, r.Identifier))
+            .Where(r => r.IsOnUncoveredVersion && scope.Matches(r.Ecosystem, r.Identifier))
             .ToDictionary(r => (r.Ecosystem, r.Identifier, r.FromVersion));
 
     /// <summary>
@@ -175,8 +175,8 @@ internal sealed class TransitiveReportPass(
             package.Identifier,
             package.Version,
             new CurrentVersionContent(
-                TransitiveReportSummary.Build(package.Identifier, package.Version, found.Count),
+                TransitiveReportSummary.Build(package.Identifier, package.Version, package.Files, found.Count),
                 Severity.Low.GradedBy(found),
-                package.LockFiles,
+                package.Files,
                 found));
 }
