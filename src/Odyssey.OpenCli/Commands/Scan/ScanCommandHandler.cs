@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Logging;
+using Odyssey.Abstractions;
 using Odyssey.Abstractions.Discovery;
 using Odyssey.OpenCli.Output;
 using Odyssey.OpenCli.Store;
@@ -24,7 +25,8 @@ internal sealed class ScanCommandHandler(
     TransitiveReportPass transitivePass,
     IEnumerable<IEcosystemDiscoverer> ecosystemDiscoverers,
     TrackedIntegrationScan trackedScan,
-    ChangeReportStore changeReports)
+    ChangeReportStore changeReports,
+    Ecosystems ecosystems)
 {
     public async Task<int> RunAsync(
         bool noEnrichment,
@@ -146,13 +148,13 @@ internal sealed class ScanCommandHandler(
     private static List<InventoryEntry> ScanTargets(IReadOnlyList<InventoryEntry> inventory, DiscoveryFilter filter) =>
         [.. inventory.Where(e => e.IsTracked && filter.Matches(e.Ecosystem, e.Identifier))];
 
-    private static List<TransitivePackageRecord> UncoveredTransitive(
+    private List<TransitivePackageRecord> UncoveredTransitive(
         IReadOnlyList<TransitivePackageRecord> all, IReadOnlyList<InventoryEntry> inventory, DiscoveryFilter filter)
     {
         var covered = inventory
             .Where(e => e.IsTracked && !string.IsNullOrEmpty(e.ResolvedVersion))
             .Select(e => (e.Ecosystem, e.Identifier, e.ResolvedVersion!))
-            .ToHashSet(TransitivePackages.KeyComparer);
+            .ToHashSet(TransitivePackages.KeyComparer(ecosystems.IdentifierComparer));
 
         return [.. all.Where(p => filter.Matches(p.Ecosystem, p.Identifier) && !covered.Contains((p.Ecosystem, p.Identifier, p.Version)))];
     }

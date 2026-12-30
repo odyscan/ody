@@ -101,6 +101,12 @@ below, so add each change under Unreleased as it lands.
 - A NuGet package whose name is kept in an MSBuild property, such as `Include="$(JsonPackage)"`, is listed under its real
   name. When ody can't tell the name, as for `Include="@(SharedPackages)"`, it leaves the package out. Before,
   `ody discover` listed the expression itself as a package.
+- NuGet package names that differ only in letter case, such as `Newtonsoft.Json` and `newtonsoft.json`, are one package,
+  and its lock file version is found whatever the spelling. Before, `ody discover` listed each spelling and `ody scan`
+  checked both. The list shows the spelling of the first file by path, or the one it showed before, so a package keeps
+  its history and stays untracked if you chose that.
+- An npm package that another one brings in is checked for advisories even when a direct dependency has the same name in
+  another letter case and the same version, such as `jsonstream` next to `JSONStream`.
 - The help for `ody scan --no-enrichment` says that it also skips the security advisory checks.
 - `report show --full` lists the migration guides, as the digest does. Before, the longer report left them out.
 - When GitHub refuses to list a repository, such as at a rate limit, a report keeps the migration guide it had, and a

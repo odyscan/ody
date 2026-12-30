@@ -31,6 +31,9 @@ public abstract class EcosystemDiscovererBase : IEcosystemDiscoverer
     /// <inheritdoc />
     public abstract string Ecosystem { get; }
 
+    /// <summary>Decides whether two spellings name the same package. Case-sensitive by default.</summary>
+    protected virtual StringComparer IdentifierComparer => StringComparer.Ordinal;
+
     /// <inheritdoc />
     public async Task<EcosystemDiscovery> DiscoverAsync(
         IReadOnlyList<string> fileKeys,
@@ -57,9 +60,9 @@ public abstract class EcosystemDiscovererBase : IEcosystemDiscoverer
 
             var consolidated = EnrichOrKeep(
                 OccurrenceConsolidator.Consolidate(
-                    ResolveDeclarations(found.Declarations, found.PropertiesByFile), found.Snapshots),
+                    ResolveDeclarations(found.Declarations, found.PropertiesByFile), found.Snapshots, IdentifierComparer),
                 found);
-            var transitive = TransitivePackages.Of(consolidated, found.Snapshots);
+            var transitive = TransitivePackages.Of(consolidated, found.Snapshots, IdentifierComparer);
 
             activity?.SetTag("integration.count", consolidated.Count);
             activity?.SetTag("transitive.count", transitive.Count);

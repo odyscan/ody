@@ -14,27 +14,37 @@ internal static class OccurrenceConsolidator
     /// </summary>
     /// <param name="declarations">Integrations from declaration manifests, which are tracked.</param>
     /// <param name="snapshots">Integrations from lock files, which only supply versions.</param>
+    /// <param name="identifierComparer">Decides which spellings name one package; the first one found is kept.</param>
     public static IReadOnlyList<ConsolidatedIntegration> Consolidate(
         IReadOnlyList<DiscoveredIntegration> declarations,
-        IReadOnlyList<DiscoveredIntegration> snapshots)
+        IReadOnlyList<DiscoveredIntegration> snapshots,
+        StringComparer identifierComparer)
     {
         ArgumentNullException.ThrowIfNull(declarations);
         ArgumentNullException.ThrowIfNull(snapshots);
+        ArgumentNullException.ThrowIfNull(identifierComparer);
 
-        var lockVersions = BuildVersionMap(snapshots);
+        var keyComparer = KeyComparer(identifierComparer);
+        var lockVersions = BuildVersionMap(snapshots, keyComparer);
 
         return declarations
-            .GroupBy(d => (d.Ecosystem, d.Identifier))
+            .GroupBy(d => (d.Ecosystem, d.Identifier), keyComparer)
             .Select(group => BuildIntegration(group.Key.Ecosystem, group.Key.Identifier, group, lockVersions))
             .OrderBy(i => i.Ecosystem, StringComparer.Ordinal)
             .ThenBy(i => i.Identifier, StringComparer.Ordinal)
             .ToList();
     }
 
-    private static Dictionary<(string, string), string> BuildVersionMap(
-        IReadOnlyList<DiscoveredIntegration> snapshots)
+    private static EqualityComparer<(string Ecosystem, string Identifier)> KeyComparer(StringComparer identifierComparer) =>
+        EqualityComparer<(string Ecosystem, string Identifier)>.Create(
+            (x, y) => x.Ecosystem == y.Ecosystem && identifierComparer.Equals(x.Identifier, y.Identifier),
+            key => HashCode.Combine(key.Ecosystem, identifierComparer.GetHashCode(key.Identifier)));
+
+    private static Dictionary<(string Ecosystem, string Identifier), string> BuildVersionMap(
+        IReadOnlyList<DiscoveredIntegration> snapshots,
+        IEqualityComparer<(string Ecosystem, string Identifier)> keyComparer)
     {
-        var map = new Dictionary<(string, string), string>();
+        var map = new Dictionary<(string Ecosystem, string Identifier), string>(keyComparer);
         foreach (var snapshot in snapshots)
         {
             if (string.IsNullOrEmpty(snapshot.Version))
@@ -49,7 +59,7 @@ internal static class OccurrenceConsolidator
         string ecosystem,
         string identifier,
         IEnumerable<DiscoveredIntegration> group,
-        IReadOnlyDictionary<(string, string), string> lockVersions)
+        IReadOnlyDictionary<(string Ecosystem, string Identifier), string> lockVersions)
     {
         var occurrences = DistinctOccurrences(group)
             .Select(ToOccurrence)

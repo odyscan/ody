@@ -100,6 +100,26 @@ public sealed class SqliteLocalStoreSchemaTests : IDisposable
     }
 
     [Test]
+    [Arguments("nuget", "Newtonsoft.Json", "newtonsoft.json", 0)]
+    [Arguments("npm", "JSONStream", "jsonstream", 1)]
+    public async Task InitializeAsync_SchemaBump_ForgetsAnUntrackedSpellingOfATrackedPackage(
+        string ecosystem, string tracked, string untracked, int kept)
+    {
+        var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
+        await store.UpsertIntegrationAsync(
+            SampleIntegration(tracked, "1.0.0") with { Ecosystem = ecosystem }, CancellationToken.None);
+        var other = await store.UpsertIntegrationAsync(
+            SampleIntegration(untracked, "1.0.0") with { Id = Guid.NewGuid(), Ecosystem = ecosystem }, CancellationToken.None);
+        await store.SetTrackingAsync([other.Id], tracked: false, CancellationToken.None);
+        await _temp.LowerSchemaVersionAsync();
+
+        var upgraded = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));
+
+        await Assert.That(await upgraded.ListIntegrationsAsync(CancellationToken.None)).Count().IsEqualTo(kept)
+            .Because("a NuGet package listed twice was still tracked, so the next discover must not leave it untracked");
+    }
+
+    [Test]
     public async Task InitializeAsync_SchemaBump_TrackedRowsAreNotReseeded()
     {
         var store = new SqliteLocalStore(new SqliteWorkspaceConnection(_temp.Workspace));

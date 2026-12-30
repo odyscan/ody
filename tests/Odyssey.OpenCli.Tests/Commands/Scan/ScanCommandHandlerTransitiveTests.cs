@@ -81,6 +81,24 @@ public sealed class ScanCommandHandlerTransitiveTests : IDisposable
     }
 
     [Test]
+    public async Task Run_TransitiveNpmPackageNamedLikeATrackedOneInAnotherLetterCase_IsChecked()
+    {
+        await _localStore.InitializeAsync(CancellationToken.None);
+        await SeedAsync("npm", "JSONStream", "1.0.3", feedUrl: "https://registry.npmjs.org/");
+        await _fixture.TransitivePackages.ReplaceAsync(
+            DiscoveryFilter.None,
+            [new TransitivePackageRecord("npm", "jsonstream", "1.0.3", ["package-lock.json"], "https://registry.npmjs.org/")],
+            ["npm"],
+            [],
+            CancellationToken.None);
+
+        var (_, json, _) = await InvokeAsync(OutputFormat.Json);
+
+        using var document = JsonDocument.Parse(json);
+        await Assert.That(document.RootElement.GetProperty("transitive").GetProperty("checked").GetInt32()).IsEqualTo(1);
+    }
+
+    [Test]
     public async Task Run_TransitiveReportsCannotBeWritten_FailsTheRun()
     {
         await _localStore.InitializeAsync(CancellationToken.None);

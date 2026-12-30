@@ -3,7 +3,7 @@ namespace Odyssey.Abstractions.Tests;
 public sealed class EcosystemsTests
 {
     private static readonly Ecosystems Facts = new([
-        new StubEcosystem("indexed", "Indexed", ["indexed.example"], StringComparer.OrdinalIgnoreCase),
+        new StubEcosystem("indexed", "Indexed", ["indexed.example"], StringComparer.OrdinalIgnoreCase, StringComparer.OrdinalIgnoreCase),
         new StubEcosystem("unindexed", null, ["unindexed.example"]),
     ]);
 
@@ -41,8 +41,19 @@ public sealed class EcosystemsTests
             .Because("a REST API registers no facts, yet its scans still compare versions");
     }
 
+    [Test]
+    public async Task IdentifierComparer_IsTheEngines_OrExactForAnUnregisteredEcosystem()
+    {
+        await Assert.That(Facts.IdentifierComparer("indexed")).IsEqualTo(StringComparer.OrdinalIgnoreCase);
+        await Assert.That(Facts.IdentifierComparer("unregistered")).IsEqualTo(StringComparer.Ordinal);
+    }
+
     private sealed class StubEcosystem(
-        string key, string? osvName, IReadOnlyList<string> domains, StringComparer? versionComparer = null) : IEcosystem
+        string key,
+        string? osvName,
+        IReadOnlyList<string> domains,
+        StringComparer? versionComparer = null,
+        StringComparer? identifierComparer = null) : IEcosystem
     {
         public string Ecosystem => key;
 
@@ -55,5 +66,7 @@ public sealed class EcosystemsTests
         public string RegistrySourceName => $"{key} Registry";
 
         public StringComparer VersionComparer => versionComparer ?? StringComparer.Ordinal;
+
+        public StringComparer IdentifierComparer => identifierComparer ?? StringComparer.Ordinal;
     }
 }

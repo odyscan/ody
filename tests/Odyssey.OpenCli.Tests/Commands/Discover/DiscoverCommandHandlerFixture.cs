@@ -11,6 +11,7 @@ using Odyssey.OpenCli.Output;
 using Odyssey.OpenCli.Store;
 using Odyssey.Orchestration.Discovery.Services;
 using Odyssey.Tests.Common;
+using Odyssey.Tests.Common.Orchestration;
 
 namespace Odyssey.OpenCli.Tests.Commands.Discover;
 
@@ -59,7 +60,8 @@ internal sealed class DiscoverCommandHandlerFixture : IDisposable
             engine,
             [new FakeEcosystemDiscoverer("nuget"), new FakeEcosystemDiscoverer("npm")],
             new TrackingReviewPresenter(prompt ?? new FakeTrackingReviewPrompt(), Store, Workspace),
-            persistence);
+            persistence,
+            BuiltInEcosystems.Facts);
 
         return await handler.RunAsync(
             new DiscoverOptions(prune, untrackAbsent),

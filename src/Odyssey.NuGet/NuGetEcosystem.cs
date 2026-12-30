@@ -23,6 +23,10 @@ public sealed class NuGetEcosystem : IEcosystem
 
     public StringComparer VersionComparer => StringComparer.OrdinalIgnoreCase;
 
+    StringComparer IEcosystem.IdentifierComparer => IdentifierComparer;
+
+    internal static StringComparer IdentifierComparer => StringComparer.OrdinalIgnoreCase;
+
     /// <summary>
     /// The spelling the registry stores a version under (<c>4.0</c> → <c>4.0.0</c>, <c>1.0.0.0</c> →
     /// <c>1.0.0</c>). A string that is not a version comes back as written. Case is kept: NuGet and every

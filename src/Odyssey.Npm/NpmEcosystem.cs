@@ -27,4 +27,7 @@ public sealed class NpmEcosystem : IEcosystem
 
     /// <summary>Prerelease tags are case-sensitive: <c>1.0.0-Beta</c> and <c>1.0.0-beta</c> are two versions.</summary>
     public StringComparer VersionComparer => StringComparer.Ordinal;
+
+    /// <summary>Some old packages have capital letters: <c>JSONStream</c> and <c>jsonstream</c> are two packages.</summary>
+    public StringComparer IdentifierComparer => StringComparer.Ordinal;
 }
