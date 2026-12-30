@@ -34,12 +34,7 @@ internal sealed class PackageJsonDiscoverer(
             using var doc = JsonDocument.Parse(fileContent, ManifestBounds.Json);
             var root = doc.RootElement;
 
-            var seen = new HashSet<string>(StringComparer.Ordinal);
-            var integrations = new List<DiscoveredIntegration>();
-
-            CollectDependencies(root, filePath, seen, integrations);
-
-            return Task.FromResult(new DiscoveryResult(integrations, IsSupported: true));
+            return Task.FromResult(new DiscoveryResult(CollectDependencies(root, filePath), IsSupported: true));
         }
         catch (Exception ex)
         {
@@ -48,12 +43,15 @@ internal sealed class PackageJsonDiscoverer(
         }
     }
 
-    private static void CollectDependencies(
-        JsonElement root,
-        string sourceFilePath,
-        HashSet<string> seen,
-        List<DiscoveredIntegration> integrations)
+    /// <summary>
+    /// Each package as its first section declares it, plus any other exact version a later section declares. A later
+    /// range names no version to check, and would unfreeze a package pinned by the first.
+    /// </summary>
+    private static List<DiscoveredIntegration> CollectDependencies(JsonElement root, string sourceFilePath)
     {
+        var integrations = new List<DiscoveredIntegration>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var seenVersions = new HashSet<(string Name, string? Version)>();
         foreach (var key in DependencyKeys)
         {
             if (!root.TryGetProperty(key, out var section))
@@ -63,15 +61,19 @@ internal sealed class PackageJsonDiscoverer(
 
             foreach (var dep in section.EnumerateObject())
             {
-                if (!seen.Add(dep.Name))
-                    continue;
-
                 var spec = dep.Value.GetString();
                 var (resolvedVersion, constraint, isFrozen) = NpmVersionConstraintResolver.Resolve(spec);
+                var isFirst = seen.Add(dep.Name);
+                var isNewVersion = seenVersions.Add((dep.Name, resolvedVersion));
+                if (!isFirst && (resolvedVersion is null || !isNewVersion))
+                    continue;
+
                 integrations.Add(new DiscoveredIntegration(
                     dep.Name, resolvedVersion, NpmEcosystem.Key, string.Empty, sourceFilePath, constraint, isFrozen,
                     metadata));
             }
         }
+
+        return integrations;
     }
 }
