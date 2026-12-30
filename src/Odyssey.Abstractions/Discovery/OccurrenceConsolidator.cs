@@ -26,10 +26,14 @@ internal static class OccurrenceConsolidator
 
         var keyComparer = KeyComparer(identifierComparer);
         var lockVersions = BuildVersionMap(snapshots, keyComparer);
+        var lockFiles = snapshots.ToLookup(s => (s.Ecosystem, s.Identifier), s => s.SourceFilePath, keyComparer);
 
         return declarations
             .GroupBy(d => (d.Ecosystem, d.Identifier), keyComparer)
-            .Select(group => BuildIntegration(group.Key.Ecosystem, group.Key.Identifier, group, lockVersions))
+            .Select(group => BuildIntegration(group.Key.Ecosystem, group.Key.Identifier, group, lockVersions) with
+            {
+                LockFiles = [.. lockFiles[group.Key].Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
+            })
             .OrderBy(i => i.Ecosystem, StringComparer.Ordinal)
             .ThenBy(i => i.Identifier, StringComparer.Ordinal)
             .ToList();

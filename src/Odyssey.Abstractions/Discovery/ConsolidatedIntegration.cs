@@ -13,4 +13,8 @@ public sealed record ConsolidatedIntegration(
     string Identifier,
     string? ResolvedVersion,
     IReadOnlyList<IntegrationOccurrence> Occurrences,
-    JsonObject? Metadata = null);
+    JsonObject? Metadata = null)
+{
+    /// <summary>The repository-relative lock files that resolve the package, at any version.</summary>
+    public IReadOnlyList<string> LockFiles { get; init; } = [];
+}

@@ -72,11 +72,12 @@ public sealed class FeedResolver
     {
         ArgumentNullException.ThrowIfNull(discovery);
 
-        var declared = discovery.Integrations.SelectMany(
-            i => i.Occurrences, (i, o) => (Key: Key(i.Ecosystem, i.Identifier), Path: o.ManifestPath));
+        var tracked = discovery.Integrations.SelectMany(
+            i => i.Occurrences.Select(o => o.ManifestPath).Concat(i.LockFiles),
+            (i, path) => (Key: Key(i.Ecosystem, i.Identifier), Path: path));
         var named = discovery.TransitivePackages.SelectMany(
             p => p.Files, (p, path) => (Key: Key(p.Ecosystem, p.Identifier), Path: path));
-        var filesByPackage = declared.Concat(named).ToLookup(f => f.Key, f => f.Path);
+        var filesByPackage = tracked.Concat(named).ToLookup(f => f.Key, f => f.Path);
 
         return
         [
