@@ -115,6 +115,9 @@ below, so add each change under Unreleased as it lands.
   ody ignored it, so that version was not checked for security advisories.
 - An npm package that one `package.json` lists in two sections at different exact versions is checked for security
   advisories at both. Before, only the first was read.
+- A security report on a transitive NuGet package stays when only the letter case of its name changes in the lock file.
+  Before, `ody scan` counted it as a new report, and dropped it when the advisory check could not run, such as with
+  `--no-enrichment`.
 - The help for `ody scan --no-enrichment` says that it also skips the security advisory checks.
 - `report show --full` lists the migration guides, as the digest does. Before, the longer report left them out.
 - When GitHub refuses to list a repository, such as at a rate limit, a report keeps the migration guide it had, and a

@@ -29,6 +29,7 @@ public sealed class TransitiveReportPassTests : IDisposable
             new OsvAdvisoryGate(
                 new PersistedAdvisoryProvider(_advisories, BuiltInEcosystems.Facts, NullLogger<PersistedAdvisoryProvider>.Instance),
                 BuiltInEcosystems.Facts),
+            BuiltInEcosystems.Facts,
             NullLogger<TransitiveReportPass>.Instance);
     }
 
@@ -36,6 +37,13 @@ public sealed class TransitiveReportPassTests : IDisposable
 
     private static TransitivePackageRecord Package(string identifier, string version, string feed = PublicNpm) =>
         new("npm", identifier, version, ["web/package-lock.json"], feed);
+
+    private static TransitivePackageRecord NuGet(string identifier) =>
+        new("nuget", identifier, "8.0.0", ["App/packages.lock.json"], "https://api.nuget.org/v3/index.json");
+
+    private static ChangeReportRecord StoredReport(string identifier) => ChangeReportRecord.OnCurrentVersion(
+        integrationId: null, "nuget", identifier, "8.0.0",
+        new CurrentVersionContent("vulnerable", Severity.High, ["App/packages.lock.json"], [Advisory("GHSA-high", "HIGH")]));
 
     private static SecurityAdvisory Advisory(string id, string severity) =>
         new(id, severity, null, "Prototype pollution.", "1.2.6", $"https://osv.dev/{id}");
@@ -81,6 +89,56 @@ public sealed class TransitiveReportPassTests : IDisposable
         await Assert.That(report.Content.Report.Summary).DoesNotContain("through another dependency");
 
         await RunAsync([]);
+
+        await Assert.That(await _reports.ListAsync(CancellationToken.None)).IsEmpty();
+    }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task RunAsync_ANuGetNameInAnotherLetterCase_KeepsItsReport(bool checkAdvisories)
+    {
+        await CheckedAsync(NuGet("System.Text.Json"), Advisory("GHSA-high", "HIGH"));
+        await RunAsync([NuGet("System.Text.Json")]);
+
+        await CheckedAsync(NuGet("system.text.json"), Advisory("GHSA-high", "HIGH"));
+        var result = await RunAsync([NuGet("system.text.json")], checkAdvisories);
+
+        var report = (await _reports.ListAsync(CancellationToken.None)).Single();
+        await Assert.That(report.Identifier).IsEqualTo("System.Text.Json");
+        await Assert.That(result.Written).IsEqualTo(0).Because("the package had its report already");
+    }
+
+    [Test]
+    public async Task RunAsync_ANuGetNameInAnotherLetterCaseThatIsCleanNow_RetiresTheReport()
+    {
+        await CheckedAsync(NuGet("System.Text.Json"), Advisory("GHSA-high", "HIGH"));
+        await RunAsync([NuGet("System.Text.Json")]);
+
+        await CheckedAsync(NuGet("system.text.json"));
+        await RunAsync([NuGet("system.text.json")]);
+
+        await Assert.That(await _reports.ListAsync(CancellationToken.None)).IsEmpty();
+    }
+
+    [Test]
+    public async Task RunAsync_TwoStoredSpellingsOfOnePackage_KeepsOneReport()
+    {
+        await _reports.UpsertAsync([StoredReport("System.Text.Json"), StoredReport("system.text.json")], [], CancellationToken.None);
+
+        await RunAsync([NuGet("System.Text.Json")], checkAdvisories: false);
+
+        await Assert.That((await _reports.ListAsync(CancellationToken.None)).Select(r => r.Identifier))
+            .IsEquivalentTo(["System.Text.Json"]);
+    }
+
+    [Test]
+    public async Task RunAsync_AnNpmNameInAnotherLetterCase_IsAnotherPackage()
+    {
+        await CheckedAsync(Package("JSONStream", "1.0.3"), Advisory("GHSA-high", "HIGH"));
+        await RunAsync([Package("JSONStream", "1.0.3")]);
+
+        await RunAsync([Package("jsonstream", "1.0.3")], checkAdvisories: false);
 
         await Assert.That(await _reports.ListAsync(CancellationToken.None)).IsEmpty();
     }
