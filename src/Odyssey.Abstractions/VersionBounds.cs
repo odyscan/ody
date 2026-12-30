@@ -4,6 +4,12 @@ namespace Odyssey.Abstractions;
 public static class VersionBounds
 {
     /// <summary>
+    /// Longest version a scan records; a longer one is skipped whole. It is the longest npm's own parser accepts.
+    /// Stored column widths match it.
+    /// </summary>
+    public const int MaxVersionLength = 256;
+
+    /// <summary>
     /// Longest release notes kept for a version; the rest is dropped. A stored column width matches it, so
     /// change both together.
     /// </summary>

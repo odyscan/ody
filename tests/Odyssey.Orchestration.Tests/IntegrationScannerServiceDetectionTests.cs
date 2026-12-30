@@ -1,20 +1,23 @@
 using NSubstitute;
+using Odyssey.Abstractions;
 using Odyssey.Abstractions.Scanner;
 using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.NuGet;
 using Odyssey.Npm;
 using Odyssey.Orchestration.Scanning.Models;
+using Odyssey.Tests.Common;
 
 namespace Odyssey.Orchestration.Scanning.Tests;
 
 public sealed class IntegrationScannerServiceDetectionTests
 {
     private readonly FakeScannerRegistrations _registrations = new();
+    private readonly CapturingLogger<IntegrationScannerService> _logger = new();
     private readonly IIntegrationScanner _scanner;
 
     public IntegrationScannerServiceDetectionTests()
     {
-        _scanner = _registrations.CreateScanner();
+        _scanner = _registrations.CreateScanner(_logger);
     }
 
     [Test]
@@ -57,7 +60,7 @@ public sealed class IntegrationScannerServiceDetectionTests
         var first = new DateTime(2024, 01, 01, 0, 0, 0, DateTimeKind.Utc);
         var second = new DateTime(2024, 02, 01, 0, 0, 0, DateTimeKind.Utc);
 
-        var result = await ScanDuplicatesAsync(new VersionInfo("1.0.0", first), new VersionInfo("1.0.0", second));
+        var result = await ScanDetectedAsync(new VersionInfo("1.0.0", first), new VersionInfo("1.0.0", second));
 
         await Assert.That(result.Versions.Single().ReleaseDate).IsEqualTo(first);
     }
@@ -67,12 +70,23 @@ public sealed class IntegrationScannerServiceDetectionTests
     {
         var dated = new DateTime(2024, 02, 01, 0, 0, 0, DateTimeKind.Utc);
 
-        var result = await ScanDuplicatesAsync(new VersionInfo("1.0.0", null), new VersionInfo("1.0.0", dated));
+        var result = await ScanDetectedAsync(new VersionInfo("1.0.0", null), new VersionInfo("1.0.0", dated));
 
         await Assert.That(result.Versions.Single().ReleaseDate).IsEqualTo(dated);
     }
 
-    private Task<ScanResult> ScanDuplicatesAsync(params VersionInfo[] versions)
+    [Test]
+    public async Task ScanAsync_AVersionOverTheLengthLimit_IsSkippedAndTheRestAreKept()
+    {
+        var longest = "1.0.0-" + new string('a', VersionBounds.MaxVersionLength - "1.0.0-".Length);
+
+        var result = await ScanDetectedAsync(new VersionInfo(longest, null), new VersionInfo(longest + "a", null));
+
+        await Assert.That(result.Versions.Select(v => v.VersionString)).IsEquivalentTo([longest]);
+        await Assert.That(_logger.Warnings).Count().IsEqualTo(1);
+    }
+
+    private Task<ScanResult> ScanDetectedAsync(params VersionInfo[] versions)
     {
         var detector = Substitute.For<IVersionDetector>();
         detector.DetectVersionsAsync(Arg.Any<SourceDescriptor>(), Arg.Any<ScanContext>(), Arg.Any<CancellationToken>())
