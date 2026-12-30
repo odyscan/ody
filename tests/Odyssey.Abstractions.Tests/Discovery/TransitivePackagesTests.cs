@@ -150,6 +150,19 @@ public sealed class TransitivePackagesTests
     }
 
     [Test]
+    public async Task Of_ACentralMinimumVersion_IgnoresAProjectWithItsOwnVersion()
+    {
+        var result = Of(
+            [Integration("nuget", "Newtonsoft.Json", "13.0.3")],
+            [Snap("Newtonsoft.Json", "nuget", "13.0.3", "a/packages.lock.json")],
+            Decl("Newtonsoft.Json", "13.0.1", "Directory.Packages.props"),
+            Decl("Newtonsoft.Json", null, "a/a.csproj"),
+            Decl("Newtonsoft.Json", "12.0.1", "b/b.csproj"));
+
+        await Assert.That(result.Select(p => p.Version)).IsEquivalentTo(["12.0.1"]);
+    }
+
+    [Test]
     public async Task Of_AVersionBothLockedAndDeclared_NamesBothFiles()
     {
         var result = Of(

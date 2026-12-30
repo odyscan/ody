@@ -27,7 +27,7 @@ public static class TransitivePackages
     /// <summary>The versions no integration covers, ordered by ecosystem, identifier and version.</summary>
     /// <remarks>
     /// A declared minimum version is left out when the lock file beside its project resolves the package, since the
-    /// lock says what really runs there. A shared props file needs that of every project below that uses the package. An exact pin always counts.
+    /// lock says what really runs there. A shared props file needs that of every project below that takes its version. An exact pin always counts.
     /// </remarks>
     internal static IReadOnlyList<TransitivePackage> Of(
         IReadOnlyList<ConsolidatedIntegration> integrations,
@@ -46,11 +46,13 @@ public static class TransitivePackages
             .Select(i => (i.Ecosystem, i.Identifier, i.ResolvedVersion!))
             .ToHashSet(keyComparer);
 
-        var manifestsByIdentifier = declarations.ToLookup(d => d.Identifier, d => d.SourceFilePath, identifierComparer);
+        var versionlessByIdentifier = declarations
+            .Where(d => string.IsNullOrEmpty(d.Version))
+            .ToLookup(d => d.Identifier, d => d.SourceFilePath, identifierComparer);
         var lockFilesByIdentifier = snapshots.ToLookup(s => s.Identifier, s => s.SourceFilePath, identifierComparer);
 
         return snapshots
-            .Concat(declarations.Where(d => d.IsFrozen || !IsLocked(d, manifestsByIdentifier, lockFilesByIdentifier)))
+            .Concat(declarations.Where(d => d.IsFrozen || !IsLocked(d, versionlessByIdentifier, lockFilesByIdentifier)))
             .Where(s => !string.IsNullOrEmpty(s.Identifier) && !string.IsNullOrEmpty(s.Version))
             .GroupBy(s => (s.Ecosystem, s.Identifier, s.Version!), keyComparer)
             .Where(pair => !covered.Contains(pair.Key))
@@ -67,7 +69,7 @@ public static class TransitivePackages
 
     private static bool IsLocked(
         DiscoveredIntegration declaration,
-        ILookup<string, string> manifestsByIdentifier,
+        ILookup<string, string> versionlessByIdentifier,
         ILookup<string, string> lockFilesByIdentifier)
     {
         var folder = Folder(declaration.SourceFilePath);
@@ -77,7 +79,7 @@ public static class TransitivePackages
             return lockFolders.Contains(folder);
         }
 
-        var projectsBelow = manifestsByIdentifier[declaration.Identifier]
+        var projectsBelow = versionlessByIdentifier[declaration.Identifier]
             .Where(path => !IsSharedBySubfolders(path) && path.StartsWith(folder, StringComparison.Ordinal));
         return lockFolders.Any(lockFolder => lockFolder.StartsWith(folder, StringComparison.Ordinal))
             && projectsBelow.All(path => lockFolders.Contains(Folder(path)));

@@ -25,6 +25,25 @@ public sealed class NuGetEcosystemDiscovererOtherVersionTests
     }
 
     [Test]
+    [Arguments("""<PackageReference Include="Newtonsoft.Json" VersionOverride="12.0.1" />""")]
+    [Arguments("""<PackageReference Include="Newtonsoft.Json"><VersionOverride>12.0.1</VersionOverride></PackageReference>""")]
+    [Arguments("""<PackageReference Include="Newtonsoft.Json" Version="" VersionOverride="12.0.1" />""")]
+    [Arguments("""<PackageReference Include="Newtonsoft.Json" Version="12.0.1" VersionOverride="13.0.3" />""")]
+    public async Task DiscoverAsync_AVersionOverride_IsTheProjectsVersion(string reference)
+    {
+        var others = await OtherVersionsAsync(new()
+        {
+            ["Directory.Packages.props"] =
+                """<Project><ItemGroup><PackageVersion Include="Newtonsoft.Json" Version="13.0.3" /></ItemGroup></Project>""",
+            ["a/a.csproj"] = Project("""<PackageReference Include="Newtonsoft.Json" />"""),
+            ["b/b.csproj"] = Project(reference),
+        });
+
+        await Assert.That(others).IsEquivalentTo(["12.0.1 in b/b.csproj"])
+            .Because("NuGet ignores the override in a project that may set Version itself");
+    }
+
+    [Test]
     public async Task DiscoverAsync_AnUnreadableLockFile_LeavesOnlyExactPins()
     {
         var others = await OtherVersionsAsync(new()
