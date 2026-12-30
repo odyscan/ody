@@ -44,6 +44,20 @@ public sealed class OccurrenceConsolidatorTests
     }
 
     [Test]
+    public async Task Consolidate_NamesEachLockFileThatResolvesThePackage()
+    {
+        var result = Consolidate(
+            [Decl("Pkg", "nuget", "1.2.3", "src/App.csproj")],
+            [
+                Snap("Pkg", "nuget", "1.2.3", "b/packages.lock.json"),
+                Snap("Pkg", "nuget", "1.0.0", "a/packages.lock.json"),
+                Snap("Other", "nuget", "1.0.0", "c/packages.lock.json"),
+            ]);
+
+        await Assert.That(result[0].LockFiles).IsEquivalentTo(["a/packages.lock.json", "b/packages.lock.json"]);
+    }
+
+    [Test]
     public async Task Consolidate_LockFile_OutranksFloor()
     {
         var result = Consolidate(

@@ -66,6 +66,29 @@ public sealed class FeedResolverTests
     }
 
     [Test]
+    public async Task ResolveUncovered_APackageOnlyALockFileShowsAsPrivate_IsPrivate()
+    {
+        var files = new FakeFileSystem(new Dictionary<string, string>
+        {
+            ["repo/services/nuget.config"] = NuGetConfig("https://nuget.acme.test/v3/index.json"),
+        });
+        var discovery = new RepositoryDiscovery(
+            [
+                new ConsolidatedIntegration("nuget", "Acme.Internal", "2.0.0",
+                    [new IntegrationOccurrence("a/a.csproj", null, "2.0.0", IsFrozen: false)])
+                {
+                    LockFiles = ["services/packages.lock.json"],
+                },
+            ],
+            [new TransitivePackage("nuget", "Acme.Internal", "1.0.0", ["tools/t.csproj"])],
+            ["nuget"]);
+
+        var feeds = Resolver(files).ResolveUncovered(discovery);
+
+        await Assert.That(feeds.Single().FeedUrl).IsEqualTo("https://nuget.acme.test/v3/index.json");
+    }
+
+    [Test]
     public async Task Resolve_NoConfig_ReturnsTheEcosystemDefault()
     {
         var resolver = Resolver(new FakeFileSystem(new Dictionary<string, string>()));
