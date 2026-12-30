@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.Abstractions.Scanner;
+using Odyssey.Tests.Common;
 using Odyssey.Tests.Common.Orchestration;
 
 namespace Odyssey.Orchestration.Scanning.Tests;
@@ -32,7 +33,7 @@ internal sealed class FakeScannerRegistrations : IKeyedServiceProvider
         ISavedAnswerStore? savedAnswers = null) =>
         new(new VersionSourceFactory(this, NullLogger<VersionSourceFactory>.Instance),
             logger ?? NullLogger<IntegrationScannerService>.Instance,
-            timeProvider ?? TimeProvider.System,
+            timeProvider ?? new FakeTimeProvider(DateTimeOffset.UtcNow) { SkipsWaits = true },
             [],
             BuiltInEcosystems.Facts,
             savedAnswers ?? new NoSavedAnswerStore());

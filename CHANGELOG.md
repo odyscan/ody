@@ -145,6 +145,10 @@ below, so add each change under Unreleased as it lands.
   does not say, such as a deprecated version, or an advisory on a package without an upgrade.
 - A package pinned to an exact version with a security advisory also shows its deprecated or delisted notice. Before, the
   notice was hidden with a note that there was no advisory. `scan` now counts such a package as one security override.
+- When a source of release notes fails for a few seconds, `ody scan` waits up to 10 seconds and then asks again, so
+  versions keep their notes. Each source gets one such wait per package. Before, it asked again at once, and after two
+  such versions it skipped the source for the rest of the scan. A package whose source stays down takes about 6 seconds
+  longer.
 - With the npm package, Ctrl+C no longer returns to the prompt while `ody` is still finishing, and `kill` on the `ody`
   command stops the program behind it too. Before, that program kept running.
 - `install.ps1` removes its download when it is done, and fails when the installed `ody` does not run. Before, each run

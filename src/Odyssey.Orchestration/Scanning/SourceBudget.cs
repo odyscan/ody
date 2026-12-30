@@ -26,6 +26,15 @@ internal sealed class SourceBudget(TimeProvider clock, ILogger logger)
 
     private readonly ConcurrentDictionary<string, LoneStart> _starts = new();
 
+    private readonly ConcurrentDictionary<string, SourceRecovery> _recoveries = new();
+
+    /// <summary>The wait <paramref name="source"/> gets when it fails, and the turns of its retries.</summary>
+    public SourceRecovery RecoveryOf(ConfiguredSource source) =>
+        _recoveries.GetOrAdd(KeyFor(source), _ => new SourceRecovery(clock));
+
+    /// <summary>The time on the clock that waits are judged against.</summary>
+    public DateTimeOffset Now => clock.GetUtcNow();
+
     /// <summary>Where the first requests to <paramref name="source"/> take turns.</summary>
     public LoneStart StartOf(ConfiguredSource source) => _starts.GetOrAdd(KeyFor(source), _ => new LoneStart());
 
@@ -40,17 +49,15 @@ internal sealed class SourceBudget(TimeProvider clock, ILogger logger)
         _parked.TryGetValue(KeyFor(source), out var reason) ? reason : null;
 
     /// <summary>
-    /// Whether a transient failure gets its one immediate retry, parking the source and reporting it
-    /// when the answer is no. A source other versions parked meanwhile gets none.
+    /// Whether a request sent at <paramref name="askedAt"/> that failed gets its one retry, parking the source and reporting it when the answer is
+    /// no. A source other versions parked meanwhile gets none.
     /// </summary>
     /// <remarks>Deciding and announcing are one call so the <c>TryAdd</c> dedupe stays atomic.</remarks>
-    public bool TryClaimRetry(ConfiguredSource source, TransientHttpRequestException failure)
+    public bool TryClaimRetry(ConfiguredSource source, DateTimeOffset askedAt, TransientHttpRequestException failure)
     {
-        var key = KeyFor(source);
-
-        if (failure.RetryAfter is { } until && until > clock.GetUtcNow())
+        if (!RecoveryOf(source).TryAllowRetry(askedAt, failure.RetryAfter))
         {
-            if (_parked.TryAdd(key, EnrichmentEnding.RateLimited))
+            if (TryPark(source, EnrichmentEnding.RateLimited))
             {
                 logger.LogInformation(
                     "Enricher for {SourceType} at {SourceUrl} is unavailable until {RetryAfter:u} ({Reason}).",
@@ -63,10 +70,10 @@ internal sealed class SourceBudget(TimeProvider clock, ILogger logger)
             return false;
         }
 
-        if (_parked.ContainsKey(key))
+        if (!MayAsk(source))
             return false;
 
-        if (_retryAnnounced.TryAdd(key, 0))
+        if (_retryAnnounced.TryAdd(KeyFor(source), 0))
         {
             logger.LogInformation(
                 "Enricher for {SourceType} at {SourceUrl} hit a temporary error; retrying once ({Reason}).",
@@ -83,11 +90,9 @@ internal sealed class SourceBudget(TimeProvider clock, ILogger logger)
     /// </remarks>
     public void RecordFailure(ConfiguredSource source, Exception failure)
     {
-        var key = KeyFor(source);
+        var failedVersions = _failedVersions.AddOrUpdate(KeyFor(source), 1, (_, count) => count + 1);
 
-        var failedVersions = _failedVersions.AddOrUpdate(key, 1, (_, count) => count + 1);
-
-        if (failedVersions >= MaxFailedVersionsBeforeParking && _parked.TryAdd(key, EnrichmentEnding.Failing))
+        if (failedVersions >= MaxFailedVersionsBeforeParking && TryPark(source, EnrichmentEnding.Failing))
         {
             logger.LogWarning(
                 failure,
@@ -101,6 +106,16 @@ internal sealed class SourceBudget(TimeProvider clock, ILogger logger)
                 "Enricher for {SourceType} at {SourceUrl} failed; this version keeps the notes it has.",
                 source.Type.Word, source.SafeUrl);
         }
+    }
+
+    /// <summary>Whether this call parked the source, which also ends the wait for it.</summary>
+    private bool TryPark(ConfiguredSource source, EnrichmentEnding reason)
+    {
+        if (!_parked.TryAdd(KeyFor(source), reason))
+            return false;
+
+        RecoveryOf(source).GiveUp();
+        return true;
     }
 
     /// <summary>

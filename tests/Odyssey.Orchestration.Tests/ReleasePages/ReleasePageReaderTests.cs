@@ -1,5 +1,6 @@
 using System.Net;
 using Odyssey.Abstractions.Security.CredentialTrust;
+using Odyssey.Orchestration.Scanning;
 using Odyssey.Tests.Common;
 
 namespace Odyssey.Orchestration.ReleasePages.Tests;
@@ -10,11 +11,11 @@ public sealed class ReleasePageReaderTests
 
     private static readonly Uri Page = new("https://example.com/releases#1-0");
 
-    private static (ReleasePageReader Reader, FakeHttpMessageHandler Handler) CreateReader()
+    private static (ReleasePageReader Reader, FakeHttpMessageHandler Handler) CreateReader(TimeProvider? clock = null)
     {
         var handler = new FakeHttpMessageHandler();
         var reader = new ReleasePageReader(
-            new SingleClientHttpClientFactory(new HttpClient(handler)), new CapturingLogger<ReleasePageReader>(), TimeProvider.System);
+            new SingleClientHttpClientFactory(new HttpClient(handler)), new CapturingLogger<ReleasePageReader>(), clock ?? TimeProvider.System);
         return (reader, handler);
     }
 
@@ -59,6 +60,37 @@ public sealed class ReleasePageReaderTests
 
         await Assert.That(answer.MayAnswerLater).IsTrue();
         await Assert.That(handler.SentRequests).Count().IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task ReadAsync_AFewSecondsAfterAFailure_GetsThePage()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UnixEpoch);
+        var (reader, handler) = CreateReader(clock);
+        handler.AddResponse("example.com/releases", HttpStatusCode.BadGateway, "");
+        await reader.ReadAsync(Page, CancellationToken.None);
+        handler.AddResponse("example.com/releases", Html);
+
+        clock.Advance(SourceRecovery.UnstatedWait);
+        var answer = await reader.ReadAsync(Page, CancellationToken.None);
+
+        await Assert.That(answer.Page?.Text).IsEqualTo("Notes");
+    }
+
+    [Test]
+    public async Task ReadAsync_HostThatStaysDown_IsAskedOnlyTwice()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UnixEpoch);
+        var (reader, handler) = CreateReader(clock);
+        handler.ThrowFor("example.com/releases", new HttpRequestException("no route"));
+
+        for (var read = 0; read < 5; read++)
+        {
+            await reader.ReadAsync(Page, CancellationToken.None);
+            clock.Advance(SourceRecovery.UnstatedWait);
+        }
+
+        await Assert.That(handler.SentRequests).Count().IsEqualTo(2);
     }
 
     [Test]

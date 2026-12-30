@@ -46,35 +46,46 @@ internal sealed class SourceAsker(IReadOnlyList<EnricherBinding> enrichers, Sour
         EnricherBinding binding, string versionString, DateTime? releasedAt, CancellationToken cancellationToken)
     {
         var source = binding.Source;
+        var recovery = budget.RecoveryOf(source);
+        await recovery.WaitForRetriesAsync(cancellationToken);
 
         if (!budget.MayAsk(source))
-            return SourceAnswer.Ended(source, budget.ParkedReason(source)!);
+            return Parked(source);
 
         var attempt = await TryEnrichAsync(binding, versionString, releasedAt, cancellationToken);
-        var transient = attempt.Failure as TransientHttpRequestException;
-        if (transient is not null)
-        {
-            if (!budget.TryClaimRetry(source, transient))
-                return SourceAnswer.Ended(source, budget.ParkedReason(source)!);
+        if (attempt.Failure is not TransientHttpRequestException transient)
+            return Settle(source, attempt);
 
-            attempt = await TryEnrichAsync(binding, versionString, releasedAt, cancellationToken);
-            var again = attempt.Failure as TransientHttpRequestException;
-            if (again is not null && !budget.TryClaimRetry(source, again))
-                return SourceAnswer.Ended(source, budget.ParkedReason(source)!);
-        }
+        return budget.TryClaimRetry(source, attempt.AskedAt, transient)
+            ? await recovery.RetryAsync(
+                () => AskAgainAsync(binding, versionString, releasedAt, cancellationToken), cancellationToken)
+            : Parked(source);
+    }
 
-        return Settle(source, attempt.Enrichment, attempt.Failure);
+    private async Task<SourceAnswer> AskAgainAsync(
+        EnricherBinding binding, string versionString, DateTime? releasedAt, CancellationToken cancellationToken)
+    {
+        var source = binding.Source;
+
+        if (!budget.MayAsk(source))
+            return Parked(source);
+
+        var attempt = await TryEnrichAsync(binding, versionString, releasedAt, cancellationToken);
+        return attempt.Failure is TransientHttpRequestException again && !budget.TryClaimRetry(source, attempt.AskedAt, again)
+            ? Parked(source)
+            : Settle(source, attempt);
     }
 
     /// <summary>Records what the source's last attempt came to, and answers with it.</summary>
-    private SourceAnswer Settle(ConfiguredSource source, VersionEnrichment? enrichment, Exception? failure)
+    private SourceAnswer Settle(ConfiguredSource source, Attempt attempt)
     {
-        if (failure is null)
+        if (attempt.Failure is not { } failure)
         {
+            budget.RecoveryOf(source).RecordAnswer(attempt.AskedAt);
             Outcomes.Answered(source);
-            return enrichment is null
+            return attempt.Enrichment is null
                 ? SourceAnswer.Ended(source, EnrichmentEnding.ReturnedNothing)
-                : SourceAnswer.WithNotes(source, enrichment);
+                : SourceAnswer.WithNotes(source, attempt.Enrichment);
         }
 
         budget.RecordFailure(source, failure);
@@ -82,21 +93,26 @@ internal sealed class SourceAsker(IReadOnlyList<EnricherBinding> enrichers, Sour
         return SourceAnswer.Ended(source, EnrichmentEnding.Unreachable);
     }
 
+    private SourceAnswer Parked(ConfiguredSource source) => SourceAnswer.Ended(source, budget.ParkedReason(source)!);
+
     /// <summary>One call to the enricher, with any failure returned instead of thrown.</summary>
     /// <remarks>
     /// Cancellation of the scan still throws: caught, it would record every version as having no notes.
     /// </remarks>
-    private static async Task<(VersionEnrichment? Enrichment, Exception? Failure)> TryEnrichAsync(
+    private async Task<Attempt> TryEnrichAsync(
         EnricherBinding binding, string versionString, DateTime? releasedAt, CancellationToken cancellationToken)
     {
+        var askedAt = budget.Now;
         try
         {
-            return (await binding.Enricher.EnrichVersionAsync(
+            return new Attempt(askedAt, await binding.Enricher.EnrichVersionAsync(
                 binding.Descriptor, versionString, releasedAt, cancellationToken), null);
         }
         catch (Exception ex) when (ex.IsFailureNotCancellation(cancellationToken))
         {
-            return (null, ex);
+            return new Attempt(askedAt, null, ex);
         }
     }
+
+    private readonly record struct Attempt(DateTimeOffset AskedAt, VersionEnrichment? Enrichment, Exception? Failure);
 }
