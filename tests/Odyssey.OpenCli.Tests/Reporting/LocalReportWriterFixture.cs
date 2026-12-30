@@ -10,6 +10,7 @@ using Odyssey.Orchestration.Scanning.Models;
 using Odyssey.Tests.Common;
 using Odyssey.Reporting.Generators;
 using Odyssey.Reporting.Models;
+using Odyssey.Tests.Common.Orchestration;
 using static Odyssey.OpenCli.Tests.Reporting.LocalReportWriterSetup;
 
 namespace Odyssey.OpenCli.Tests.Reporting;
@@ -91,7 +92,7 @@ internal sealed class LocalReportWriterFixture : IDisposable
                 advisory ? [new SecurityAdvisory("GHSA-stale", "HIGH", null, "stale", "", "")] : []),
         }, [], CancellationToken.None);
 
-    public TransitivePackageStore OtherVersions => new(Connection);
+    public TransitivePackageStore OtherVersions => new(Connection, BuiltInEcosystems.Facts);
 
     public Task<IReadOnlyList<ChangeReportRecord>> RowsAsync(Guid integrationId) =>
         Reports.ListAsync(integrationId, CancellationToken.None);

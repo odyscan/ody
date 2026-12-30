@@ -32,7 +32,7 @@ internal sealed class DiscoverCommandHandlerFixture : IDisposable
         Workspace = _temp.Workspace;
         var connection = new SqliteWorkspaceConnection(Workspace);
         Store = new SqliteLocalStore(connection);
-        TransitivePackages = new TransitivePackageStore(connection);
+        TransitivePackages = new TransitivePackageStore(connection, BuiltInEcosystems.Facts);
     }
 
     public void Dispose() => _temp.Dispose();

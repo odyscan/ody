@@ -174,17 +174,6 @@ public sealed class TransitivePackagesTests
     }
 
     [Test]
-    [Arguments("b/b.csproj", "b/b.csproj", true)]
-    [Arguments("b/b.csproj", "a/a.csproj", false)]
-    [Arguments("src/b/b.csproj", "src/Directory.Build.props", true)]
-    [Arguments("src/b/b.csproj", "tests/Directory.Build.props", false)]
-    [Arguments("b/packages.lock.json", "Directory.Build.props", false)]
-    public async Task MayStillBeDeclared_IsTrueForAnUnreadFileThatCanHoldTheVersion(string file, string unread, bool expected)
-    {
-        await Assert.That(TransitivePackages.MayStillBeDeclared([file], [unread])).IsEqualTo(expected);
-    }
-
-    [Test]
     public async Task Of_AnExactPin_IsCheckedWhateverTheLockFileResolves()
     {
         var result = Of(

@@ -1,5 +1,7 @@
 using Odyssey.Abstractions.Discovery;
+using Odyssey.NuGet;
 using Odyssey.OpenCli.Store;
+using Odyssey.Tests.Common.Orchestration;
 using TUnit.Assertions.Enums;
 
 namespace Odyssey.OpenCli.Tests.Store;
@@ -12,7 +14,7 @@ public sealed class TransitivePackageStoreTests : IDisposable
     public TransitivePackageStoreTests()
     {
         _temp = TempWorkspace.Create("odyssey-transitive");
-        _store = new TransitivePackageStore(new SqliteWorkspaceConnection(_temp.Workspace));
+        _store = new TransitivePackageStore(new SqliteWorkspaceConnection(_temp.Workspace), BuiltInEcosystems.Facts);
     }
 
     public void Dispose() => _temp.Dispose();
@@ -86,6 +88,74 @@ public sealed class TransitivePackageStoreTests : IDisposable
         var read = await _store.ListAsync(CancellationToken.None);
         await Assert.That(read.Select(p => p.Identifier)).IsEquivalentTo(["Newtonsoft.Json"])
             .Because("a file that can't be read says nothing about its own packages, and nothing about the others'");
+    }
+
+    [Test]
+    public async Task Replace_AVersionStillFoundElsewhere_RemembersTheFailedManifest()
+    {
+        var both = Package("nuget", "Newtonsoft.Json", "12.0.3") with { Files = ["a/a.csproj", "b/b.csproj"] };
+        var unread = new UnreadSources([], ["b/b.csproj"]);
+        await _store.ReplaceAsync(DiscoveryFilter.None, [both], [], UnreadSources.None, CancellationToken.None);
+
+        await _store.ReplaceAsync(
+            DiscoveryFilter.None, [both with { Files = ["a/a.csproj"] }], [], unread, CancellationToken.None);
+        await _store.ReplaceAsync(DiscoveryFilter.None, [], [], unread, CancellationToken.None);
+
+        await Assert.That((await _store.ListAsync(CancellationToken.None)).Single().Files).IsEquivalentTo(["b/b.csproj"]);
+    }
+
+    [Test]
+    [Arguments("1.0.0")]
+    [Arguments("2.0.0")]
+    public async Task Replace_APackageAnUnreadFileGetsFromAPrivateFeed_StaysPrivateAtEveryVersion(string storedVersion)
+    {
+        const string privateFeed = "https://feeds.example.com/v3/index.json";
+        var stored = Package("nuget", "Contoso.Internal", storedVersion) with { Files = ["b/b.csproj"], SourceFeedUrl = privateFeed };
+        var found = Package("nuget", "contoso.internal") with { Files = ["a/a.csproj"], SourceFeedUrl = NuGetEcosystem.DefaultRegistryUrl };
+        var unread = new UnreadSources([], ["b/b.csproj"]);
+        await _store.ReplaceAsync(DiscoveryFilter.None, [stored], [], UnreadSources.None, CancellationToken.None);
+
+        await _store.ReplaceAsync(DiscoveryFilter.None, [found], [], unread, CancellationToken.None);
+        var merged = await _store.ListAsync(CancellationToken.None);
+        await _store.ReplaceAsync(DiscoveryFilter.None, [], [], unread, CancellationToken.None);
+        var kept = await _store.ListAsync(CancellationToken.None);
+
+        await Assert.That(merged.Concat(kept).Select(p => p.SourceFeedUrl).Distinct()).IsEquivalentTo([privateFeed])
+            .Because("a public feed would send the name to the public advisory service");
+    }
+
+    [Test]
+    public async Task Replace_APrivatePackageWhoseFilesWereAllRead_TakesTheFeedFoundNow()
+    {
+        var stored = Package("npm", "minimist") with { SourceFeedUrl = "https://npm.example.com/" };
+        await _store.ReplaceAsync(DiscoveryFilter.None, [stored], [], UnreadSources.None, CancellationToken.None);
+
+        await _store.ReplaceAsync(
+            DiscoveryFilter.None, [Package("npm", "minimist")], [], new UnreadSources([], ["c/package.json"]), CancellationToken.None);
+
+        await Assert.That((await _store.ListAsync(CancellationToken.None)).Single().SourceFeedUrl)
+            .IsEqualTo("https://registry.npmjs.org/");
+    }
+
+    [Test]
+    public async Task Replace_ScopedWithAnUnreadManifest_KeepsWhatItMayDeclareAndEverythingOutsideTheScope()
+    {
+        await _store.ReplaceAsync(
+            DiscoveryFilter.None,
+            [
+                Package("nuget", "Serilog", "2.12.0") with { Files = ["b/b.csproj"] },
+                Package("nuget", "Polly", "7.0.0") with { Files = ["a/a.csproj"] },
+                Package("npm", "minimist"),
+            ],
+            [],
+            UnreadSources.None,
+            CancellationToken.None);
+
+        await _store.ReplaceAsync(
+            new DiscoveryFilter(["nuget"], null), [], [], new UnreadSources([], ["b/b.csproj"]), CancellationToken.None);
+
+        await Assert.That((await _store.ListAsync(CancellationToken.None)).Select(p => p.Identifier))
+            .IsEquivalentTo(["Serilog", "minimist"]);
     }
 
     [Test]
