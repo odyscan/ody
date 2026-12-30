@@ -49,23 +49,27 @@ New-Item -ItemType Directory -Path $Tmp | Out-Null
 Write-Host "==> installing ody $Version (win-$Arch)"
 
 try {
-    Invoke-WebRequest -Uri "$Base/$Asset" -OutFile (Join-Path $Tmp $Asset)
-    Invoke-WebRequest -Uri "$Base/$Asset.sha256" -OutFile (Join-Path $Tmp "$Asset.sha256")
-} catch {
-    throw "ody installer: download failed from $Base ($($_.Exception.Message))"
+    try {
+        Invoke-WebRequest -UseBasicParsing -Uri "$Base/$Asset" -OutFile (Join-Path $Tmp $Asset)
+        Invoke-WebRequest -UseBasicParsing -Uri "$Base/$Asset.sha256" -OutFile (Join-Path $Tmp "$Asset.sha256")
+    } catch {
+        throw "ody installer: download failed from $Base ($($_.Exception.Message))"
+    }
+
+    $expected = (Get-Content (Join-Path $Tmp "$Asset.sha256") -Raw).Trim().Split()[0]
+    $actual = (Get-FileHash (Join-Path $Tmp $Asset) -Algorithm SHA256).Hash.ToLower()
+    if ($actual -ne $expected) { throw "ody installer: checksum mismatch: expected $expected, got $actual" }
+
+    Expand-Archive -Path (Join-Path $Tmp $Asset) -DestinationPath $Tmp -Force
+    if (-not (Test-Path (Join-Path $Tmp 'ody.exe'))) {
+        throw "ody installer: archive did not contain 'ody.exe'"
+    }
+
+    New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
+    Move-Item -Path (Join-Path $Tmp 'ody.exe') -Destination (Join-Path $InstallDir 'ody.exe') -Force
+} finally {
+    Remove-Item -Path $Tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
-
-$expected = (Get-Content (Join-Path $Tmp "$Asset.sha256") -Raw).Trim().Split()[0]
-$actual = (Get-FileHash (Join-Path $Tmp $Asset) -Algorithm SHA256).Hash.ToLower()
-if ($actual -ne $expected) { throw "ody installer: checksum mismatch: expected $expected, got $actual" }
-
-Expand-Archive -Path (Join-Path $Tmp $Asset) -DestinationPath $Tmp -Force
-if (-not (Test-Path (Join-Path $Tmp 'ody.exe'))) {
-    throw "ody installer: archive did not contain 'ody.exe'"
-}
-
-New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
-Move-Item -Path (Join-Path $Tmp 'ody.exe') -Destination (Join-Path $InstallDir 'ody.exe') -Force
 
 $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
 if (($userPath -split ';') -notcontains $InstallDir) {
@@ -76,4 +80,5 @@ if (($userPath -split ';') -notcontains $InstallDir) {
 }
 
 & (Join-Path $InstallDir 'ody.exe') --version
+if ($LASTEXITCODE -ne 0) { throw "ody installer: 'ody --version' failed with exit code $LASTEXITCODE" }
 Write-Host "==> ody $Version installed to $(Join-Path $InstallDir 'ody.exe')"

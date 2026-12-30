@@ -147,6 +147,8 @@ below, so add each change under Unreleased as it lands.
   notice was hidden with a note that there was no advisory. `scan` now counts such a package as one security override.
 - With the npm package, Ctrl+C no longer returns to the prompt while `ody` is still finishing, and `kill` on the `ody`
   command stops the program behind it too. Before, that program kept running.
+- `install.ps1` removes its download when it is done, and fails when the installed `ody` does not run. Before, each run
+  left the archive in the temp folder, and the script said `ody` was installed either way.
 
 ## [0.3.0] - 2026-12-24
 
