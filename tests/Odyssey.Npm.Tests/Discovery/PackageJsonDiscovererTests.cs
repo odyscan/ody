@@ -50,6 +50,26 @@ public sealed class PackageJsonDiscovererTests
     }
 
     [Test]
+    [Arguments("4.17.15", "4.17.21", "4.17.15,4.17.21")]
+    [Arguments("^4.17.15", "4.17.21", "^4.17.15,4.17.21")]
+    [Arguments("4.17.15", "4.17.15", "4.17.15")]
+    [Arguments("4.17.15", ">=4", "4.17.15")]
+    public async Task DiscoverAsync_PackageInTwoSections_KeepsEachExactVersion(string first, string second, string expected)
+    {
+        var content = $$"""
+            {
+              "devDependencies": { "lodash": "{{first}}" },
+              "peerDependencies": { "lodash": "{{second}}" }
+            }
+            """;
+
+        var result = await CreateDiscoverer().DiscoverAsync(content, "package.json", CancellationToken.None);
+
+        await Assert.That(string.Join(',', result.Integrations.Select(i => i.Version ?? i.Constraint))).IsEqualTo(expected)
+            .Because("a range beside an exact version names no version to check, and must not unfreeze the package");
+    }
+
+    [Test]
     [Arguments("package.json", true)]
     [Arguments("PACKAGE.JSON", true)]
     [Arguments("subdir/package.json", true)]
