@@ -153,10 +153,10 @@ internal sealed class ScanCommandHandler(
     {
         var covered = inventory
             .Where(e => e.IsTracked && !string.IsNullOrEmpty(e.ResolvedVersion))
-            .Select(e => (e.Ecosystem, e.Identifier, e.ResolvedVersion!))
-            .ToHashSet(TransitivePackages.KeyComparer(ecosystems.IdentifierComparer));
+            .Select(e => ecosystems.VersionOf(e.Ecosystem, e.Identifier, e.ResolvedVersion!))
+            .ToHashSet();
 
-        return [.. all.Where(p => filter.Matches(p.Ecosystem, p.Identifier) && !covered.Contains((p.Ecosystem, p.Identifier, p.Version)))];
+        return [.. all.Where(p => filter.Matches(p.Ecosystem, p.Identifier) && !covered.Contains(ecosystems.VersionOf(p.Ecosystem, p.Identifier, p.Version)))];
     }
 
     private static void WriteResult(OutputContext context, ScanOutcome outcome)

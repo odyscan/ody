@@ -153,20 +153,19 @@ internal sealed class TransitivePackageStore(SqliteWorkspaceConnection connectio
     private List<TransitivePackageRecord> MergeUnread(
         IReadOnlyList<TransitivePackageRecord> found, IReadOnlyList<TransitivePackageRecord> replaced, UnreadSources unread)
     {
-        var keyComparer = TransitivePackages.KeyComparer(ecosystems.IdentifierComparer);
-        var keptKeys = unread.MergeStored([], [.. replaced.Select(WithoutFeed)], ecosystems.IdentifierComparer)
-            .Select(p => (p.Ecosystem, p.Identifier, p.Version))
-            .ToHashSet(keyComparer);
+        var kept = unread.MergeStored([], [.. replaced.Select(WithoutFeed)], ecosystems.IdentifierComparer)
+            .Select(p => ecosystems.VersionOf(p.Ecosystem, p.Identifier, p.Version))
+            .ToHashSet();
         var sources = found
-            .Concat(replaced.Where(p => keptKeys.Contains((p.Ecosystem, p.Identifier, p.Version))))
+            .Concat(replaced.Where(p => kept.Contains(VersionOf(p))))
             .ToList();
         var feeds = sources
-            .GroupBy(p => (p.Ecosystem, p.Identifier, p.Version), keyComparer)
-            .ToDictionary(same => same.Key, same => same.First().SourceFeedUrl, keyComparer);
+            .GroupBy(VersionOf)
+            .ToDictionary(same => same.Key, same => same.First().SourceFeedUrl);
         var privateFeeds = sources
             .Where(p => !ecosystems.IsPublicFeed(p.Ecosystem, p.SourceFeedUrl))
-            .GroupBy(p => (p.Ecosystem, p.Identifier, string.Empty), keyComparer)
-            .ToDictionary(same => same.Key, same => same.First().SourceFeedUrl, keyComparer);
+            .GroupBy(p => ecosystems.VersionOf(p.Ecosystem, p.Identifier, string.Empty))
+            .ToDictionary(same => same.Key, same => same.First().SourceFeedUrl);
 
         return
         [
@@ -176,9 +175,11 @@ internal sealed class TransitivePackageStore(SqliteWorkspaceConnection connectio
                     p.Identifier,
                     p.Version,
                     p.Files,
-                    privateFeeds.GetValueOrDefault((p.Ecosystem, p.Identifier, string.Empty))
-                        ?? feeds[(p.Ecosystem, p.Identifier, p.Version)])),
+                    privateFeeds.GetValueOrDefault(ecosystems.VersionOf(p.Ecosystem, p.Identifier, string.Empty))
+                        ?? feeds[ecosystems.VersionOf(p.Ecosystem, p.Identifier, p.Version)])),
         ];
+
+        PackageVersion VersionOf(TransitivePackageRecord p) => ecosystems.VersionOf(p.Ecosystem, p.Identifier, p.Version);
 
         static TransitivePackage WithoutFeed(TransitivePackageRecord p) => new(p.Ecosystem, p.Identifier, p.Version, p.Files);
     }
