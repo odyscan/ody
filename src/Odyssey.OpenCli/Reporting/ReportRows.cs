@@ -34,7 +34,7 @@ internal static class ReportRows
                 inputs.Entry.Ecosystem,
                 inputs.Entry.Identifier,
                 version,
-                new CurrentVersionContent(summary, severity, inputs.ManifestPaths, advisories)
+                new CurrentVersionContent(summary, severity, inputs.CurrentVersionPaths, advisories)
                 {
                     Standing = standing,
                     Deprecation = verdict.Deprecation,

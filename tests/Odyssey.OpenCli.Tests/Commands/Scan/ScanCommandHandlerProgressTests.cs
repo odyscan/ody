@@ -177,7 +177,7 @@ public sealed class ScanCommandHandlerProgressTests
     }
 
     private static Task SeedTransitiveAsync(ScanCommandHandlerFixture fixture) =>
-        fixture.TransitivePackages.ReplaceAsync(DiscoveryFilter.None, [Minimist], ["npm"], [], CancellationToken.None);
+        fixture.TransitivePackages.ReplaceAsync(DiscoveryFilter.None, [Minimist], ["npm"], UnreadSources.None, CancellationToken.None);
 
     private static string Lines(string stderr) =>
         string.Join('\n', stderr.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));

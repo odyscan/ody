@@ -1,8 +1,10 @@
+using Odyssey.Abstractions.Advisories;
+
 namespace Odyssey.Abstractions.Discovery;
 
 /// <summary>
-/// Finds the <see cref="TransitivePackage"/>s: every version the lock files resolve, less the ones the
-/// integrations resolve to.
+/// Finds the <see cref="TransitivePackage"/>s: every version the lock files resolve or the manifests declare, less
+/// the ones the integrations resolve to.
 /// </summary>
 public static class TransitivePackages
 {
@@ -13,13 +15,28 @@ public static class TransitivePackages
     public static IEqualityComparer<(string Ecosystem, string Identifier, string Version)> KeyComparer(
         Func<string, StringComparer> identifierComparer) => new PackageVersionComparer(identifierComparer);
 
-    /// <summary>The resolved versions no integration covers, ordered by ecosystem, identifier and version.</summary>
+    /// <summary>
+    /// Whether a manifest in <paramref name="unread"/> may still declare a version stored with <paramref name="files"/>:
+    /// it is one of them, or a shared props file above one, which may hold the version.
+    /// </summary>
+    public static bool MayStillBeDeclared(IReadOnlyList<string> files, IReadOnlyList<string> unread) =>
+        files.Where(file => !TransitiveFix.IsLockFile(file)).Any(file => unread.Any(manifest =>
+            manifest == file
+            || (IsSharedBySubfolders(manifest) && file.StartsWith(Folder(manifest), StringComparison.Ordinal))));
+
+    /// <summary>The versions no integration covers, ordered by ecosystem, identifier and version.</summary>
+    /// <remarks>
+    /// A declared minimum version is left out when the lock file beside its project resolves the package, since the
+    /// lock says what really runs there. A shared props file needs that of every project below that uses the package. An exact pin always counts.
+    /// </remarks>
     internal static IReadOnlyList<TransitivePackage> Of(
         IReadOnlyList<ConsolidatedIntegration> integrations,
+        IReadOnlyList<DiscoveredIntegration> declarations,
         IReadOnlyList<DiscoveredIntegration> snapshots,
         StringComparer identifierComparer)
     {
         ArgumentNullException.ThrowIfNull(integrations);
+        ArgumentNullException.ThrowIfNull(declarations);
         ArgumentNullException.ThrowIfNull(snapshots);
         ArgumentNullException.ThrowIfNull(identifierComparer);
 
@@ -29,7 +46,11 @@ public static class TransitivePackages
             .Select(i => (i.Ecosystem, i.Identifier, i.ResolvedVersion!))
             .ToHashSet(keyComparer);
 
+        var manifestsByIdentifier = declarations.ToLookup(d => d.Identifier, d => d.SourceFilePath, identifierComparer);
+        var lockFilesByIdentifier = snapshots.ToLookup(s => s.Identifier, s => s.SourceFilePath, identifierComparer);
+
         return snapshots
+            .Concat(declarations.Where(d => d.IsFrozen || !IsLocked(d, manifestsByIdentifier, lockFilesByIdentifier)))
             .Where(s => !string.IsNullOrEmpty(s.Identifier) && !string.IsNullOrEmpty(s.Version))
             .GroupBy(s => (s.Ecosystem, s.Identifier, s.Version!), keyComparer)
             .Where(pair => !covered.Contains(pair.Key))
@@ -43,6 +64,29 @@ public static class TransitivePackages
             .ThenBy(p => p.Version, StringComparer.Ordinal)
             .ToList();
     }
+
+    private static bool IsLocked(
+        DiscoveredIntegration declaration,
+        ILookup<string, string> manifestsByIdentifier,
+        ILookup<string, string> lockFilesByIdentifier)
+    {
+        var folder = Folder(declaration.SourceFilePath);
+        var lockFolders = lockFilesByIdentifier[declaration.Identifier].Select(Folder).ToHashSet(StringComparer.Ordinal);
+        if (!IsSharedBySubfolders(declaration.SourceFilePath))
+        {
+            return lockFolders.Contains(folder);
+        }
+
+        var projectsBelow = manifestsByIdentifier[declaration.Identifier]
+            .Where(path => !IsSharedBySubfolders(path) && path.StartsWith(folder, StringComparison.Ordinal));
+        return lockFolders.Any(lockFolder => lockFolder.StartsWith(folder, StringComparison.Ordinal))
+            && projectsBelow.All(path => lockFolders.Contains(Folder(path)));
+    }
+
+    private static bool IsSharedBySubfolders(string manifest) =>
+        manifest.EndsWith(".props", StringComparison.OrdinalIgnoreCase);
+
+    private static string Folder(string path) => path[..(path.LastIndexOfAny(['/', '\\']) + 1)];
 
     private sealed class PackageVersionComparer(Func<string, StringComparer> identifierComparer)
         : IEqualityComparer<(string Ecosystem, string Identifier, string Version)>

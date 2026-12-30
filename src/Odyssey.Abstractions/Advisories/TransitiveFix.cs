@@ -18,10 +18,16 @@ public sealed record TransitiveFix(string Reresolve, string Override, string Why
                 "dotnet nuget why {0}"),
         };
 
-    /// <summary>The fixes for the package managers that wrote <paramref name="lockFiles"/>, one each.</summary>
-    public static IReadOnlyList<TransitiveFix> For(IEnumerable<string> lockFiles) =>
+    /// <summary>Whether no manifest is among <paramref name="files"/>, so only resolving again changes the version.</summary>
+    public static bool AreAllLockFiles(IEnumerable<string> files) =>
+        files.All(IsLockFile);
+
+    public static bool IsLockFile(string path) => ByLockFileName.ContainsKey(Path.GetFileName(path));
+
+    /// <summary>The fixes for the package managers that wrote the lock files among <paramref name="files"/>, one each.</summary>
+    public static IReadOnlyList<TransitiveFix> For(IEnumerable<string> files) =>
     [
-        .. lockFiles
+        .. files
             .Select(path => ByLockFileName.GetValueOrDefault(Path.GetFileName(path)))
             .OfType<TransitiveFix>()
             .Distinct(),

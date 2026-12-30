@@ -20,7 +20,7 @@ internal sealed partial record ChangeReportRecord
         "advisory check unavailable — not vuln-checked; held out of routine update reports";
     internal const string FreezeNoteNoAdvisory = "no security advisory — held out of routine update reports";
 
-    /// <summary>The integration the report is about, or <c>null</c> for a transitive report.</summary>
+    /// <summary>The integration the report is about, or <c>null</c> for one on a version no integration covers.</summary>
     public required Guid? IntegrationId { get; init; }
 
     public required string Ecosystem { get; init; }
@@ -72,8 +72,13 @@ internal sealed partial record ChangeReportRecord
     /// <summary>The report has a security advisory, so it is a finding, not a routine update.</summary>
     public bool CarriesAdvisory => Content.SecurityAdvisories.Count > 0;
 
-    /// <summary>A report on a package the lock files resolve that no integration covers.</summary>
-    public bool IsTransitive => IntegrationId is null;
+    /// <summary>
+    /// A report on a version no integration covers: a transitive package, or another declared version of one.
+    /// </summary>
+    public bool IsOnUncoveredVersion => IntegrationId is null;
+
+    /// <summary>A report on a version only the lock files name, so no manifest can be edited to change it.</summary>
+    public bool IsTransitive => IsOnUncoveredVersion && TransitiveFix.AreAllLockFiles(Content.ManifestPaths ?? []);
 
     /// <summary>The report states a registry standing that is a finding in its own right.</summary>
     public bool CarriesStanding => RegistryStandingGrade.IsFinding(Content.Standing);

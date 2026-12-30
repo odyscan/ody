@@ -102,12 +102,7 @@ internal static class MarkdownReportFormatter
         {
             sb.Append("Public API not compared: ").Append(content.PublicApiNotCompared.EscapeMarkdownInline()).AppendLine(".");
         }
-        if (content.ManifestPaths is { Count: > 0 })
-        {
-            sb.Append(row.IsTransitive ? "**Resolved in:** " : "**Declared in:** ")
-              .Append(string.Join(", ", content.ManifestPaths.Select(path => path.EscapeMarkdownInline())))
-              .AppendLine();
-        }
+        AppendFiles(sb, content.ManifestPaths ?? []);
         if (!string.IsNullOrEmpty(row.FreezeNote))
         {
             sb.Append("**Frozen:** ").Append(row.FreezeNote.EscapeMarkdownInline()).AppendLine();
@@ -120,12 +115,12 @@ internal static class MarkdownReportFormatter
         sb.AppendLine();
 
         var sectionLevel = headingLevel + 1;
-        AppendSecurityAdvisorySection(sb, sectionLevel, content.SecurityAdvisories, row.IsTransitive);
+        AppendSecurityAdvisorySection(sb, sectionLevel, content.SecurityAdvisories, overridesFreeze: !row.IsOnUncoveredVersion);
         AppendRegistryStandingSection(sb, sectionLevel, content.Standing, row.FromVersion);
 
         sb.AppendLine(report.Summary.EscapeMarkdownInline());
 
-        if (row.IsTransitive)
+        if (row.IsOnUncoveredVersion)
         {
             AppendTransitiveFixSection(sb, sectionLevel, row);
         }
@@ -133,6 +128,18 @@ internal static class MarkdownReportFormatter
         AppendBulletSection(sb, sectionLevel, "Migration guides", content.MigrationGuides, guide => guide.ToMarkdown());
 
         return sb;
+    }
+
+    private static void AppendFiles(StringBuilder sb, IReadOnlyList<string> paths)
+    {
+        var byKind = paths.ToLookup(TransitiveFix.IsLockFile, path => path.EscapeMarkdownInline());
+        foreach (var (label, isLockFile) in new[] { ("**Declared in:** ", false), ("**Resolved in:** ", true) })
+        {
+            if (byKind[isLockFile].Any())
+            {
+                sb.Append(label).AppendJoin(", ", byKind[isLockFile]).AppendLine();
+            }
+        }
     }
 
     private static void AppendTransitiveFixSection(StringBuilder sb, int level, ChangeReportRecord row)
@@ -156,7 +163,9 @@ internal static class MarkdownReportFormatter
         string Each(Func<TransitiveFix, string> step) =>
             string.Join("; ", fixes.Select(fix => string.Format(CultureInfo.InvariantCulture, step(fix), name)));
 
-        sb.AppendLine("No manifest names this version; it changes when the lock file is resolved again. In order:");
+        sb.AppendLine(row.IsTransitive
+            ? "No manifest names this version; it changes when the lock file is resolved again. In order:"
+            : "Change the version in the manifests above. For the lock files, in order:");
         sb.AppendLine();
         sb.Append("1. Resolve the lock file again within the current ranges: ").Append(Each(f => f.Reresolve)).AppendLine(".");
         sb.Append("2. If the fixed version is outside those ranges, pin it: ").Append(Each(f => f.Override)).AppendLine(".");
@@ -193,14 +202,14 @@ internal static class MarkdownReportFormatter
     }
 
     private static void AppendSecurityAdvisorySection(
-        StringBuilder sb, int level, IReadOnlyList<SecurityAdvisory>? advisories, bool transitive)
+        StringBuilder sb, int level, IReadOnlyList<SecurityAdvisory>? advisories, bool overridesFreeze)
     {
         if (advisories is null || advisories.Count == 0)
         {
             return;
         }
 
-        sb.Append(Heading(level)).AppendLine(transitive ? "⚠ Security advisory" : "⚠ Security advisory — overrides the freeze");
+        sb.Append(Heading(level)).AppendLine(overridesFreeze ? "⚠ Security advisory — overrides the freeze" : "⚠ Security advisory");
         sb.AppendLine();
         foreach (var advisory in advisories)
         {

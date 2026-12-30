@@ -91,6 +91,8 @@ internal sealed class LocalReportWriterFixture : IDisposable
                 advisory ? [new SecurityAdvisory("GHSA-stale", "HIGH", null, "stale", "", "")] : []),
         }, [], CancellationToken.None);
 
+    public TransitivePackageStore OtherVersions => new(Connection);
+
     public Task<IReadOnlyList<ChangeReportRecord>> RowsAsync(Guid integrationId) =>
         Reports.ListAsync(integrationId, CancellationToken.None);
 
@@ -101,7 +103,7 @@ internal sealed class LocalReportWriterFixture : IDisposable
     {
         var advisories = new IntegrationAdvisoryCheck(
             AdvisoriesFrom(advisoryProvider), advisoryLogger ?? NullLogger<IntegrationAdvisoryCheck>.Instance);
-        var reader = new ReportInputsReader(LocalStore, Reports, Versions, advisories, Comparers);
+        var reader = new ReportInputsReader(LocalStore, OtherVersions, Reports, Versions, advisories, Comparers);
         var logger = NullLogger<LocalReportWriter>.Instance;
         var publicApi = new PublicApiLookup([PublicApis], new PublicApiStore(Connection), NullLogger<PublicApiLookup>.Instance);
         var facts = new UpdateFactsLookup(OfflineMigrationGuides(), CompareLinks, publicApi, new PrereleaseNotesLookup(PrereleaseNotes));

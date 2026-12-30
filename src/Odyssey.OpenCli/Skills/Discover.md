@@ -20,7 +20,8 @@ integrations into the local workspace database at `.ody/ody.db`.
 | npm | `package.json`, `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml` |
 
 Lock files never add a tracked integration. They supply resolved versions, and every other package
-they resolve is recorded as a **transitive package** for `scan` to vuln-check.
+they resolve is recorded as a **transitive package** for `scan` to vuln-check. When projects declare a
+package at different versions, the other versions are recorded for that check too.
 
 ## Commands
 

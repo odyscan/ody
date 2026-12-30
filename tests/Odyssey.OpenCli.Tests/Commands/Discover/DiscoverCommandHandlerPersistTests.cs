@@ -163,7 +163,7 @@ public sealed class DiscoverCommandHandlerPersistTests : IDisposable
             ("@acme/internal", "https://npm.acme.internal/"),
             ("minimist", NpmEcosystem.DefaultRegistryUrl),
         ]).Because("the .npmrc sits beside the lock file only, so the feed is resolved from the lock's directory");
-        await Assert.That(packages[1].LockFiles).IsEquivalentTo(["web/package-lock.json"]);
+        await Assert.That(packages[1].Files).IsEquivalentTo(["web/package-lock.json"]);
         await Assert.That(await _fixture.TransitivePackages.ListLockedEcosystemsAsync(CancellationToken.None)).IsEquivalentTo(["npm"]);
     }
 
@@ -197,7 +197,7 @@ public sealed class DiscoverCommandHandlerPersistTests : IDisposable
             DiscoveryFilter.None,
             [new TransitivePackageRecord("nuget", "System.Text.Json", "8.0.0", ["packages.lock.json"], string.Empty)],
             ["nuget"],
-            [],
+            UnreadSources.None,
             CancellationToken.None);
         var engine = new FakeDiscoveryEngine(new RepositoryDiscovery(
             [], [new TransitivePackage("npm", "minimist", "1.2.5", ["package-lock.json"])], ["npm"]));
@@ -215,7 +215,7 @@ public sealed class DiscoverCommandHandlerPersistTests : IDisposable
             DiscoveryFilter.None,
             [new TransitivePackageRecord("npm", "minimist", "1.2.5", ["package-lock.json"], string.Empty)],
             ["npm"],
-            [],
+            UnreadSources.None,
             CancellationToken.None);
         var engine = new FakeDiscoveryEngine(new RepositoryDiscovery([], [], ["npm"]) { FailedLockEcosystems = ["npm"] });
 
@@ -223,6 +223,23 @@ public sealed class DiscoverCommandHandlerPersistTests : IDisposable
 
         var packages = await _fixture.TransitivePackages.ListAsync(CancellationToken.None);
         await Assert.That(packages.Select(p => p.Identifier)).IsEquivalentTo(["minimist"]);
+    }
+
+    [Test]
+    public async Task RunAsync_ManifestFailed_KeepsTheOtherVersionsItDeclared()
+    {
+        await _fixture.TransitivePackages.ReplaceAsync(
+            DiscoveryFilter.None,
+            [new TransitivePackageRecord("nuget", "Newtonsoft.Json", "12.0.3", ["b/b.csproj"], string.Empty)],
+            [],
+            UnreadSources.None,
+            CancellationToken.None);
+        var engine = new FakeDiscoveryEngine(new RepositoryDiscovery([], [], []) { FailedManifests = ["b/b.csproj"] });
+
+        await RunAsync(engine);
+
+        var packages = await _fixture.TransitivePackages.ListAsync(CancellationToken.None);
+        await Assert.That(packages.Select(p => p.Version)).IsEquivalentTo(["12.0.3"]);
     }
 
     [Test]

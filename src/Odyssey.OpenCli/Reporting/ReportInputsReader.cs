@@ -9,6 +9,7 @@ namespace Odyssey.OpenCli.Reporting;
 /// <summary>Reads what both report paths grade an integration by, in the order they have always read it.</summary>
 internal sealed class ReportInputsReader(
     ILocalStore localStore,
+    TransitivePackageStore otherVersions,
     ChangeReportStore reports,
     IntegrationVersionStore versions,
     IntegrationAdvisoryCheck advisories,
@@ -32,6 +33,7 @@ internal sealed class ReportInputsReader(
 
         var occurrences = await localStore.ListOccurrencesAsync(integrationId, ct).ConfigureAwait(false);
         var (found, unavailable) = await advisories.CheckAsync(entry, version, checkAdvisories, ct).ConfigureAwait(false);
+        var others = await otherVersions.ListAsync(entry.Ecosystem, entry.Identifier, ct).ConfigureAwait(false);
         var existing = await reports.ListAsync(entry.Id, ct).ConfigureAwait(false);
 
         return new ReportInputs(
@@ -40,7 +42,10 @@ internal sealed class ReportInputsReader(
             occurrences.Select(o => o.IsFrozen).ToFrozenState(),
             found,
             unavailable,
-            existing);
+            existing)
+        {
+            CurrentVersionPaths = DistinctManifestPaths(occurrences.Where(o => !IsAnotherVersion(o, others))),
+        };
     }
 
     /// <summary>
@@ -61,6 +66,11 @@ internal sealed class ReportInputsReader(
         _metadataComparers.TryGetValue(entry.Ecosystem, out var comparer)
             ? comparer.DeprecationNote(new VersionMetadata(version, metadata)) ?? string.Empty
             : string.Empty;
+
+    private static bool IsAnotherVersion(OccurrenceRecord occurrence, IReadOnlyList<TransitivePackageRecord> others) =>
+        others.Any(other =>
+            string.Equals(other.Version, occurrence.ResolvedVersion, StringComparison.OrdinalIgnoreCase)
+            && other.Files.Contains(occurrence.ManifestPath, StringComparer.Ordinal));
 
     private static List<string> DistinctManifestPaths(IEnumerable<OccurrenceRecord> occurrences) =>
         occurrences

@@ -25,11 +25,11 @@ public sealed class TransitivePackageStoreTests : IDisposable
     {
         var package = Package("npm", "minimist", "1.2.5");
 
-        await _store.ReplaceAsync(DiscoveryFilter.None, [package], ["npm"], [], CancellationToken.None);
+        await _store.ReplaceAsync(DiscoveryFilter.None, [package], ["npm"], UnreadSources.None, CancellationToken.None);
 
         var read = (await _store.ListAsync(CancellationToken.None)).Single();
-        await Assert.That(read with { LockFiles = package.LockFiles }).IsEqualTo(package);
-        await Assert.That(read.LockFiles).IsEquivalentTo(package.LockFiles, CollectionOrdering.Matching);
+        await Assert.That(read with { Files = package.Files }).IsEqualTo(package);
+        await Assert.That(read.Files).IsEquivalentTo(package.Files, CollectionOrdering.Matching);
         await Assert.That(await _store.ListLockedEcosystemsAsync(CancellationToken.None)).IsEquivalentTo(["npm"]);
     }
 
@@ -37,10 +37,10 @@ public sealed class TransitivePackageStoreTests : IDisposable
     public async Task Replace_DropsWhatTheNewRunNoLongerResolves()
     {
         await _store.ReplaceAsync(
-            DiscoveryFilter.None, [Package("npm", "minimist", "1.2.5")], ["npm", "nuget"], [], CancellationToken.None);
+            DiscoveryFilter.None, [Package("npm", "minimist", "1.2.5")], ["npm", "nuget"], UnreadSources.None, CancellationToken.None);
 
         await _store.ReplaceAsync(
-            DiscoveryFilter.None, [Package("npm", "minimist", "1.2.8")], ["npm"], [], CancellationToken.None);
+            DiscoveryFilter.None, [Package("npm", "minimist", "1.2.8")], ["npm"], UnreadSources.None, CancellationToken.None);
 
         var read = await _store.ListAsync(CancellationToken.None);
         await Assert.That(read.Select(p => p.Version)).IsEquivalentTo(["1.2.8"]);
@@ -54,16 +54,38 @@ public sealed class TransitivePackageStoreTests : IDisposable
             DiscoveryFilter.None,
             [Package("npm", "minimist"), Package("nuget", "System.Text.Json")],
             ["npm", "nuget"],
-            [],
+            UnreadSources.None,
             CancellationToken.None);
 
         await _store.ReplaceAsync(
-            DiscoveryFilter.None, [Package("npm", "debug")], [], ["npm"], CancellationToken.None);
+            DiscoveryFilter.None, [Package("npm", "debug")], [], new UnreadSources(["npm"], []), CancellationToken.None);
 
         var read = await _store.ListAsync(CancellationToken.None);
         await Assert.That(read.Select(p => p.Identifier)).IsEquivalentTo(["debug", "minimist"])
             .Because("a lock that failed to parse is no evidence its packages went away");
         await Assert.That(await _store.ListLockedEcosystemsAsync(CancellationToken.None)).IsEquivalentTo(["npm"]);
+    }
+
+    [Test]
+    public async Task Replace_KeepsOnlyTheRowsAFailedManifestDeclared()
+    {
+        await _store.ReplaceAsync(
+            DiscoveryFilter.None,
+            [
+                Package("nuget", "Newtonsoft.Json", "12.0.3") with { Files = ["b/b.csproj"] },
+                Package("nuget", "Serilog", "2.12.0") with { Files = ["c/c.csproj"] },
+                Package("nuget", "System.Text.Json", "8.0.0") with { Files = ["a/packages.lock.json"] },
+            ],
+            ["nuget"],
+            UnreadSources.None,
+            CancellationToken.None);
+
+        await _store.ReplaceAsync(
+            DiscoveryFilter.None, [], ["nuget"], new UnreadSources([], ["b/b.csproj"]), CancellationToken.None);
+
+        var read = await _store.ListAsync(CancellationToken.None);
+        await Assert.That(read.Select(p => p.Identifier)).IsEquivalentTo(["Newtonsoft.Json"])
+            .Because("a file that can't be read says nothing about its own packages, and nothing about the others'");
     }
 
     [Test]
@@ -73,11 +95,11 @@ public sealed class TransitivePackageStoreTests : IDisposable
             DiscoveryFilter.None,
             [Package("npm", "minimist"), Package("nuget", "System.Text.Json")],
             ["npm", "nuget"],
-            [],
+            UnreadSources.None,
             CancellationToken.None);
 
         await _store.ReplaceAsync(
-            new DiscoveryFilter(["NPM"], null), [Package("npm", "debug")], [], [], CancellationToken.None);
+            new DiscoveryFilter(["NPM"], null), [Package("npm", "debug")], [], UnreadSources.None, CancellationToken.None);
 
         var read = await _store.ListAsync(CancellationToken.None);
         await Assert.That(read.Select(p => p.Identifier)).IsEquivalentTo(["debug", "System.Text.Json"]);
@@ -91,11 +113,11 @@ public sealed class TransitivePackageStoreTests : IDisposable
             DiscoveryFilter.None,
             [Package("npm", "minimist"), Package("npm", "debug"), Package("nuget", "System.Text.Json")],
             ["npm", "nuget"],
-            [],
+            UnreadSources.None,
             CancellationToken.None);
 
         await _store.ReplaceAsync(
-            new DiscoveryFilter(["npm"], "mini*"), [], [], [], CancellationToken.None);
+            new DiscoveryFilter(["npm"], "mini*"), [], [], UnreadSources.None, CancellationToken.None);
 
         var read = await _store.ListAsync(CancellationToken.None);
         await Assert.That(read.Select(p => p.Identifier)).IsEquivalentTo(["debug", "System.Text.Json"])
@@ -110,11 +132,11 @@ public sealed class TransitivePackageStoreTests : IDisposable
             DiscoveryFilter.None,
             [Package("npm", "minimist"), Package("npm", "debug"), Package("npm", "chalk")],
             ["npm"],
-            [],
+            UnreadSources.None,
             CancellationToken.None);
 
         await _store.ReplaceAsync(
-            new DiscoveryFilter(["npm"], "mini*", "DEBUG"), [], [], [], CancellationToken.None);
+            new DiscoveryFilter(["npm"], "mini*", "DEBUG"), [], [], UnreadSources.None, CancellationToken.None);
 
         var read = await _store.ListAsync(CancellationToken.None);
         await Assert.That(read.Select(p => p.Identifier)).IsEquivalentTo(["chalk"]);

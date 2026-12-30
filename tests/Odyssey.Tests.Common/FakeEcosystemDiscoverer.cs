@@ -12,7 +12,7 @@ public sealed class FakeEcosystemDiscoverer(
     IReadOnlyList<TransitivePackage>? transitive = null,
     bool hasLockFile = false,
     bool lockFileFailed = false,
-    bool manifestFailed = false,
+    IReadOnlyList<string>? failedManifests = null,
     Action? onDiscover = null) : IEcosystemDiscoverer
 {
     public int InvocationCount { get; private set; }
@@ -29,7 +29,9 @@ public sealed class FakeEcosystemDiscoverer(
         InvocationCount++;
         ReceivedFiles = fileKeys;
         onDiscover?.Invoke();
-        return Task.FromResult(new EcosystemDiscovery(
-            result ?? [], transitive ?? [], hasLockFile, lockFileFailed, manifestFailed));
+        return Task.FromResult(new EcosystemDiscovery(result ?? [], transitive ?? [], hasLockFile, lockFileFailed)
+        {
+            FailedManifests = failedManifests ?? [],
+        });
     }
 }

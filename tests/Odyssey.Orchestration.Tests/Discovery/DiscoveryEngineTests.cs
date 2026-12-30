@@ -128,7 +128,7 @@ public sealed class DiscoveryEngineTests
     public async Task DiscoverAsync_NamesTheEcosystemsWhoseManifestFailed()
     {
         var provider = new CountingProvider([]);
-        var npm = new FakeEcosystemDiscoverer("npm", [], manifestFailed: true);
+        var npm = new FakeEcosystemDiscoverer("npm", [], failedManifests: ["package.json"]);
         var nuget = new FakeEcosystemDiscoverer("nuget", [Integration("nuget", "Polly")]);
         var engine = new DiscoveryEngine(
             [new FakeResolver(canResolve: true, provider)],

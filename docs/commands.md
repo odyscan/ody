@@ -102,6 +102,15 @@ updates the open report and prints how many it updated (`summary.reportsUpdated`
 advisory is added to the open report and counted the same way. A compare link found later is added without being
 counted. Held-back reports of frozen packages are updated too, but not counted.
 
+When projects declare a package at different versions, `scan` looks for upgrades from one of them and checks every
+declared version for security advisories. An advisory on another declared version gets its own report, which names the
+files that declare it. `transitive` in `scan --json` counts these versions together with the transitive packages.
+
+A minimum version, such as NuGet's `13.0.1`, is skipped when a lock file in the project's folder resolves the package,
+since the lock file says which version runs. A version in `Directory.Packages.props` is skipped when every project that
+uses the package has such a lock file. An exact version, such as `[13.0.1]` or npm's `1.2.5`, is always checked, even
+when `overrides` in `package.json` replaces it.
+
 - `--no-enrichment` skips the security advisory checks, for direct and transitive packages, and does not look
   online for missing release-note sources, migration guides, compare links or public API changes. Release-note
   sources found earlier are still used. Leave it off when you need advisories.

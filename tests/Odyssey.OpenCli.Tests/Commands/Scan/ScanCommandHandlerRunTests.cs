@@ -227,7 +227,7 @@ public sealed class ScanCommandHandlerRunTests : IDisposable
             DiscoveryFilter.None,
             [new TransitivePackageRecord("npm", "minimist", "1.2.5", ["package-lock.json"], "https://registry.npmjs.org/")],
             ["npm"],
-            [],
+            UnreadSources.None,
             CancellationToken.None);
 
         await InvokeAsync(OutputFormat.Text);

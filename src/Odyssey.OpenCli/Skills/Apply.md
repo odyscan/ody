@@ -63,6 +63,11 @@ ody scan            # record change reports (see ody-scan skill)
    re-resolve the lock, else pin the fixed version with the package manager's override, else upgrade the
    dependency that pulls it in. The fixed version is in the advisory.
 
+   A report whose **from** and **to** are the same version, with **Declared in** manifests, has no upgrade to adopt:
+   that version itself has the problem. Never use its **to** version as the target. For a security advisory, move each
+   listed manifest to the version after **Fixed in**, or to the version the other projects use when that one is newer.
+   If it also has **Resolved in** lock files, follow its **How to fix** section for those.
+
 3. **Verify the upgrade** before opening the PR — the report's breaking-change notes tell you where
    the risk is.
    - Restore/build: `dotnet build` / `npm run build`.

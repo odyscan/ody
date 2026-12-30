@@ -81,6 +81,42 @@ public sealed class MarkdownReportFormatterSectionTests
     }
 
     [Test]
+    public async Task ToMarkdown_AVersionBothDeclaredAndLocked_SaysHowToChangeEachKindOfFile()
+    {
+        var content = new ChangeReportContent(
+            DateTime.MinValue,
+            new ChangeReportResult("Summary.", Severity.High, new ChangeReportMetadata([], [], [], [])),
+            [],
+            ["b/b.csproj", "c/packages.lock.json"],
+            [new SecurityAdvisory("GHSA-1", "HIGH", null, "DoS.", "13.0.2", "https://osv.dev/GHSA-1")]);
+        var report = Row("nuget", "Newtonsoft.Json", "13.0.1", "13.0.1", content) with { IntegrationId = null };
+
+        var markdown = report.ToMarkdown();
+
+        await Assert.That(markdown).Contains("**Declared in:** b/b.csproj\n**Resolved in:** c/packages.lock.json\n");
+        await Assert.That(markdown).Contains("Change the version in the manifests above.");
+        await Assert.That(markdown).Contains("dotnet restore --force-evaluate");
+        await Assert.That(markdown).Contains("Fixed in: 13.0.2");
+        await Assert.That(markdown).DoesNotContain("overrides the freeze");
+    }
+
+    [Test]
+    public async Task ToMarkdown_AnotherDeclaredVersionWithNoLockFile_GivesNoLockFileSteps()
+    {
+        var content = new ChangeReportContent(
+            DateTime.MinValue,
+            new ChangeReportResult("Summary.", Severity.High, new ChangeReportMetadata([], [], [], [])),
+            [],
+            ["b/b.csproj"],
+            []);
+
+        var markdown = (Row("nuget", "Newtonsoft.Json", "13.0.1", "13.0.1", content) with { IntegrationId = null }).ToMarkdown();
+
+        await Assert.That(markdown).Contains("**Declared in:** b/b.csproj");
+        await Assert.That(markdown).DoesNotContain("How to fix").And.DoesNotContain("Resolved in");
+    }
+
+    [Test]
     public async Task ToMarkdown_ATransitiveReportWithAnUnsafeName_GivesNoFixCommand()
     {
         var content = new ChangeReportContent(

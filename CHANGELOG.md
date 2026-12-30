@@ -107,6 +107,10 @@ below, so add each change under Unreleased as it lands.
   its history and stays untracked if you chose that.
 - An npm package that another one brings in is checked for advisories even when a direct dependency has the same name in
   another letter case and the same version, such as `jsonstream` next to `JSONStream`.
+- When projects declare a package at different versions, `ody scan` checks each of them for security advisories. Before,
+  without a lock file only one version was checked. An advisory on another declared version gets its own report, which
+  names the files to edit. Run `ody discover` once to pick these versions up. The scan summary counts them with the
+  transitive packages.
 - The help for `ody scan --no-enrichment` says that it also skips the security advisory checks.
 - `report show --full` lists the migration guides, as the digest does. Before, the longer report left them out.
 - When GitHub refuses to list a repository, such as at a rate limit, a report keeps the migration guide it had, and a
