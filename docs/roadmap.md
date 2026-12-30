@@ -37,7 +37,7 @@ In 0.3.0, migration guides, and fewer breaking changes missed:
   that covers many.
 - Reports and `handoff` styled for reading on a terminal, and package names completed with Tab in the shell.
 
-Not in a release yet:
+In 0.4.0, breaking changes the notes leave out, and faster scans:
 
 - **A compare link** on each report, to the code changes between the two versions (odyscan/ody#56).
 - **Breaking changes the notes miss**: from changes in the package's metadata and public API

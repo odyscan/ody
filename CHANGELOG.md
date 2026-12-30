@@ -6,6 +6,8 @@ below, so add each change under Unreleased as it lands.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-31
+
 ### Breaking
 
 - The first `ody` command after the update empties the workspace database, `.ody/ody.db`, because its format changed.
@@ -372,7 +374,8 @@ below, so add each change under Unreleased as it lands.
 - `ody skills install` writes guides for coding agents.
 - Install scripts for macOS, Linux and Windows, plus Homebrew, WinGet, npm, the .NET tool and mise.
 
-[Unreleased]: https://github.com/odyscan/ody/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/odyscan/ody/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/odyscan/ody/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/odyscan/ody/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/odyscan/ody/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/odyscan/ody/compare/v0.1.0...v0.1.1
