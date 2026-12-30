@@ -11,10 +11,14 @@ public sealed class TransitivePackagesTests
     private static DiscoveredIntegration Snap(string name, string ecosystem, string? version, string lockFile) =>
         new(name, version, ecosystem, string.Empty, lockFile);
 
+    private static IReadOnlyList<TransitivePackage> Of(
+        IReadOnlyList<ConsolidatedIntegration> integrations, IReadOnlyList<DiscoveredIntegration> snapshots) =>
+        TransitivePackages.Of(integrations, snapshots, StringComparer.OrdinalIgnoreCase);
+
     [Test]
     public async Task Of_AResolvedPackageNoIntegrationCovers_IsTransitive()
     {
-        var result = TransitivePackages.Of(
+        var result = Of(
             [Integration("npm", "react", "18.3.1")],
             [Snap("react", "npm", "18.3.1", "package-lock.json"), Snap("minimist", "npm", "1.2.5", "package-lock.json")]);
 
@@ -28,7 +32,7 @@ public sealed class TransitivePackagesTests
     [Test]
     public async Task Of_ADeclaredPackageResolvedAtASecondVersion_IsTransitive()
     {
-        var result = TransitivePackages.Of(
+        var result = Of(
             [Integration("npm", "lodash", "4.17.21")],
             [Snap("lodash", "npm", "4.17.21", "a/package-lock.json"), Snap("lodash", "npm", "4.17.15", "b/package-lock.json")]);
 
@@ -39,7 +43,7 @@ public sealed class TransitivePackagesTests
     [Test]
     public async Task Of_ThePairInSeveralLockFiles_IsOnePackageNamingEach()
     {
-        var result = TransitivePackages.Of(
+        var result = Of(
             [],
             [Snap("minimist", "npm", "1.2.5", "b/package-lock.json"), Snap("minimist", "npm", "1.2.5", "a/package-lock.json")]);
 
@@ -50,7 +54,7 @@ public sealed class TransitivePackagesTests
     [Test]
     public async Task Of_NuGetCasing_DoesNotMakeACoveredPairTransitive()
     {
-        var result = TransitivePackages.Of(
+        var result = Of(
             [Integration("nuget", "newtonsoft.json", "13.0.1-Beta")],
             [Snap("Newtonsoft.Json", "nuget", "13.0.1-beta", "packages.lock.json")]);
 
@@ -61,7 +65,7 @@ public sealed class TransitivePackagesTests
     [Test]
     public async Task Of_ARowWithoutAVersion_IsSkipped()
     {
-        var result = TransitivePackages.Of(
+        var result = Of(
             [],
             [Snap(string.Empty, "npm", null, "package-lock.json"), Snap("MyLib", "nuget", null, "packages.lock.json")]);
 
@@ -72,7 +76,7 @@ public sealed class TransitivePackagesTests
     [Test]
     public async Task Of_IsOrderedByEcosystemIdentifierAndVersion()
     {
-        var result = TransitivePackages.Of(
+        var result = Of(
             [],
             [
                 Snap("b", "npm", "1.0.0", "package-lock.json"),

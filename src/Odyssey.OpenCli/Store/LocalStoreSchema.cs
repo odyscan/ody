@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using Odyssey.NuGet;
 
 namespace Odyssey.OpenCli.Store;
 
@@ -240,8 +241,8 @@ internal static class LocalStoreSchema
     }
 
     /// <summary>
-    /// The untracked integrations to keep across a reset. A missing <c>integrations</c> table, or one older than these
-    /// columns, keeps none instead of failing.
+    /// The untracked integrations to keep across a reset, less the NuGet ones also tracked in another letter case. A
+    /// missing <c>integrations</c> table, or one older than these columns, keeps none instead of failing.
     /// </summary>
     private static async Task<IReadOnlyList<(string Ecosystem, string Identifier)>> ReadUntrackedIntentAsync(
         SqliteConnection connection, SqliteTransaction transaction, CancellationToken cancellationToken)
@@ -258,7 +259,16 @@ internal static class LocalStoreSchema
 
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = "SELECT ecosystem, identifier FROM integrations WHERE is_tracked = 0;";
+        command.CommandText = """
+            SELECT ecosystem, identifier FROM integrations AS untracked
+            WHERE is_tracked = 0
+              AND NOT (ecosystem = $nuget AND EXISTS (
+                SELECT 1 FROM integrations AS tracked
+                WHERE tracked.is_tracked = 1
+                  AND tracked.ecosystem = untracked.ecosystem
+                  AND tracked.identifier = untracked.identifier COLLATE NOCASE));
+            """;
+        command.Parameters.AddWithValue("$nuget", NuGetEcosystem.Key);
         var pairs = new List<(string Ecosystem, string Identifier)>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))

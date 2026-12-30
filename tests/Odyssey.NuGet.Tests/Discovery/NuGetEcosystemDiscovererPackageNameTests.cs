@@ -104,6 +104,50 @@ public sealed class NuGetEcosystemDiscovererPackageNameTests
         await Assert.That(result.ManifestFailed).IsTrue().Because("a prune would delete the package the file names");
     }
 
+    [Test]
+    public async Task DiscoverAsync_NamesThatDifferOnlyInLetterCase_AreOnePackageInTheFirstSpelling()
+    {
+        var files = new Dictionary<string, string>
+        {
+            ["a/a.csproj"] = """
+                <Project><ItemGroup><PackageReference Include="newtonsoft.json" Version="13.0.3" /></ItemGroup></Project>
+                """,
+            ["b/b.csproj"] = """
+                <Project><ItemGroup><PackageReference Include="Newtonsoft.Json" Version="13.0.1" /></ItemGroup></Project>
+                """
+        };
+
+        var result = await DiscoverAsync(files);
+
+        await Assert.That(result.Select(i => i.Identifier)).IsEquivalentTo(["newtonsoft.json"]);
+        await Assert.That(result[0].Occurrences.Select(o => o.ManifestPath)).IsEquivalentTo(["a/a.csproj", "b/b.csproj"]);
+    }
+
+    [Test]
+    public async Task DiscoverAsync_LockFileSpellsTheNameInAnotherLetterCase_TakesItsVersion()
+    {
+        var files = new Dictionary<string, string>
+        {
+            ["src/App.csproj"] = """
+                <Project><ItemGroup><PackageReference Include="polly" Version="8.0.0" /></ItemGroup></Project>
+                """,
+            ["src/packages.lock.json"] = """
+                {
+                  "version": 1,
+                  "dependencies": {
+                    "net10.0": {
+                      "Polly": { "type": "Direct", "requested": "[8.0.0, )", "resolved": "8.4.2" }
+                    }
+                  }
+                }
+                """
+        };
+
+        var result = await DiscoverAsync(files);
+
+        await Assert.That(result.Single().ResolvedVersion).IsEqualTo("8.4.2");
+    }
+
     private static async Task<IReadOnlyList<string>> DiscoverNamesAsync(params (string Path, string ProjectBody)[] files)
     {
         var result = await DiscoverAsync(files.ToDictionary(f => f.Path, f => $"<Project>{f.ProjectBody}</Project>"));

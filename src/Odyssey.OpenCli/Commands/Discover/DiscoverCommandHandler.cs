@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Logging;
+using Odyssey.Abstractions;
 using Odyssey.Abstractions.Discovery.Tracking;
 using Odyssey.Abstractions.Discovery;
 using Odyssey.ConsoleUi.Discovery;
@@ -23,7 +24,8 @@ internal sealed class DiscoverCommandHandler(
     IDiscoveryEngine engine,
     IEnumerable<IEcosystemDiscoverer> ecosystemDiscoverers,
     TrackingReviewPresenter presenter,
-    DiscoveryPersistence persistence)
+    DiscoveryPersistence persistence,
+    Ecosystems ecosystems)
 {
     public async Task<int> RunAsync(
         DiscoverOptions options,
@@ -72,7 +74,7 @@ internal sealed class DiscoverCommandHandler(
     }
 
     private async Task<int> SaveAndReviewAsync(
-        DiscoverRun run, RepositoryDiscovery discovery, CancellationToken cancellationToken)
+        DiscoverRun run, RepositoryDiscovery found, CancellationToken cancellationToken)
     {
         var baselineStep = await run.Steps.TryStoreAsync(
             workspace, "read local store", ct => store.LoadBaselineAsync(run.Filter, ct), cancellationToken)
@@ -82,6 +84,7 @@ internal sealed class DiscoverCommandHandler(
             return baselineExitCode;
         }
 
+        var discovery = found with { Integrations = found.Integrations.InStoredSpelling(baselineStep.Value, ecosystems) };
         var saved = await persistence.SaveAsync(run.Steps, discovery, run.Filter, run.Stamp, cancellationToken)
             .ConfigureAwait(false);
         if (saved.Failed(out var savedExitCode))

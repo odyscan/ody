@@ -7,27 +7,31 @@ namespace Odyssey.Abstractions.Discovery;
 public static class TransitivePackages
 {
     /// <summary>
-    /// Compares <c>(ecosystem, identifier, version)</c> ignoring case, as NuGet ids and versions compare.
+    /// Compares <c>(ecosystem, identifier, version)</c>: identifiers with the ecosystem's
+    /// <paramref name="identifierComparer"/>, the rest ignoring case.
     /// </summary>
-    public static IEqualityComparer<(string Ecosystem, string Identifier, string Version)> KeyComparer { get; } =
-        new IgnoreCaseKeyComparer();
+    public static IEqualityComparer<(string Ecosystem, string Identifier, string Version)> KeyComparer(
+        Func<string, StringComparer> identifierComparer) => new PackageVersionComparer(identifierComparer);
 
     /// <summary>The resolved versions no integration covers, ordered by ecosystem, identifier and version.</summary>
     internal static IReadOnlyList<TransitivePackage> Of(
         IReadOnlyList<ConsolidatedIntegration> integrations,
-        IReadOnlyList<DiscoveredIntegration> snapshots)
+        IReadOnlyList<DiscoveredIntegration> snapshots,
+        StringComparer identifierComparer)
     {
         ArgumentNullException.ThrowIfNull(integrations);
         ArgumentNullException.ThrowIfNull(snapshots);
+        ArgumentNullException.ThrowIfNull(identifierComparer);
 
+        var keyComparer = KeyComparer(_ => identifierComparer);
         var covered = integrations
             .Where(i => !string.IsNullOrEmpty(i.ResolvedVersion))
             .Select(i => (i.Ecosystem, i.Identifier, i.ResolvedVersion!))
-            .ToHashSet(KeyComparer);
+            .ToHashSet(keyComparer);
 
         return snapshots
             .Where(s => !string.IsNullOrEmpty(s.Identifier) && !string.IsNullOrEmpty(s.Version))
-            .GroupBy(s => (s.Ecosystem, s.Identifier, s.Version!), KeyComparer)
+            .GroupBy(s => (s.Ecosystem, s.Identifier, s.Version!), keyComparer)
             .Where(pair => !covered.Contains(pair.Key))
             .Select(pair => new TransitivePackage(
                 pair.First().Ecosystem,
@@ -40,14 +44,20 @@ public static class TransitivePackages
             .ToList();
     }
 
-    private sealed class IgnoreCaseKeyComparer : IEqualityComparer<(string Ecosystem, string Identifier, string Version)>
+    private sealed class PackageVersionComparer(Func<string, StringComparer> identifierComparer)
+        : IEqualityComparer<(string Ecosystem, string Identifier, string Version)>
     {
         private static readonly StringComparer Ignore = StringComparer.OrdinalIgnoreCase;
 
         public bool Equals((string Ecosystem, string Identifier, string Version) x, (string Ecosystem, string Identifier, string Version) y) =>
-            Ignore.Equals(x.Ecosystem, y.Ecosystem) && Ignore.Equals(x.Identifier, y.Identifier) && Ignore.Equals(x.Version, y.Version);
+            Ignore.Equals(x.Ecosystem, y.Ecosystem)
+            && identifierComparer(x.Ecosystem).Equals(x.Identifier, y.Identifier)
+            && Ignore.Equals(x.Version, y.Version);
 
         public int GetHashCode((string Ecosystem, string Identifier, string Version) key) =>
-            HashCode.Combine(Ignore.GetHashCode(key.Ecosystem), Ignore.GetHashCode(key.Identifier), Ignore.GetHashCode(key.Version));
+            HashCode.Combine(
+                Ignore.GetHashCode(key.Ecosystem),
+                identifierComparer(key.Ecosystem).GetHashCode(key.Identifier),
+                Ignore.GetHashCode(key.Version));
     }
 }

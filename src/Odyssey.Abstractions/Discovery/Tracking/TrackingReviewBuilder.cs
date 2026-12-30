@@ -2,8 +2,9 @@ namespace Odyssey.Abstractions.Discovery.Tracking;
 
 /// <summary>Builds a <see cref="TrackingReview"/> by merging a new discovery with the stored baseline.</summary>
 /// <remarks>
-/// Identity is the exact, case-sensitive <c>(ecosystem, identifier)</c>, as in the store. "Updated" means
-/// the resolved version changed. A new integration starts tracked; an existing one keeps its value.
+/// Identity is the exact, case-sensitive <c>(ecosystem, identifier)</c>, so the caller first gives discovered
+/// packages their stored spelling. "Updated" means the resolved version changed. A new integration starts tracked;
+/// an existing one keeps its value.
 /// </remarks>
 public static class TrackingReviewBuilder
 {

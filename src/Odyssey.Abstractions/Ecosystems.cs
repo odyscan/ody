@@ -28,6 +28,13 @@ public sealed class Ecosystems(IEnumerable<IEcosystem> ecosystems)
     public StringComparer VersionComparer(string ecosystem) =>
         _byKey.GetValueOrDefault(ecosystem)?.VersionComparer ?? StringComparer.Ordinal;
 
+    /// <summary>
+    /// The comparer that decides whether two spellings of an <paramref name="ecosystem"/> identifier name the
+    /// same package. Exact for an ecosystem nothing registered.
+    /// </summary>
+    public StringComparer IdentifierComparer(string ecosystem) =>
+        _byKey.GetValueOrDefault(ecosystem)?.IdentifierComparer ?? StringComparer.Ordinal;
+
     /// <summary>The keys of the ecosystems OSV indexes.</summary>
     public IReadOnlyCollection<string> OsvIndexed { get; } =
         [.. ecosystems.Where(facts => facts.OsvName is not null).Select(facts => facts.Ecosystem)];

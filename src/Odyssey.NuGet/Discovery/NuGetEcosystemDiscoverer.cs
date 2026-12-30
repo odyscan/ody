@@ -18,6 +18,8 @@ internal sealed class NuGetEcosystemDiscoverer(
 
     public override string Ecosystem => NuGetEcosystem.Key;
 
+    protected override StringComparer IdentifierComparer => NuGetEcosystem.IdentifierComparer;
+
     /// <inheritdoc />
     protected override IReadOnlyList<DiscoveredIntegration> ResolveDeclarations(
         IReadOnlyList<DiscoveredIntegration> declarations,

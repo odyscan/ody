@@ -23,4 +23,7 @@ public interface IEcosystem : IEcosystemKeyed
 
     /// <summary>The comparer that decides whether two spellings of a version are the same version.</summary>
     StringComparer VersionComparer { get; }
+
+    /// <summary>The comparer that decides whether two spellings of an identifier name the same package.</summary>
+    StringComparer IdentifierComparer { get; }
 }

@@ -391,4 +391,56 @@ public sealed class NpmEcosystemDiscovererTests
 
         await Assert.That(result).IsEmpty();
     }
+
+    [Test]
+    public async Task DiscoverAsync_NamesThatDifferOnlyInLetterCase_AreSeparatePackages()
+    {
+        var files = new Dictionary<string, string>
+        {
+            ["package.json"] = """
+                { "dependencies": { "JSONStream": "^1.0.0", "jsonstream": "^1.0.0" } }
+                """,
+            ["package-lock.json"] = """
+                {
+                  "lockfileVersion": 3,
+                  "packages": {
+                    "node_modules/JSONStream": { "version": "1.3.5" },
+                    "node_modules/jsonstream": { "version": "1.0.3" }
+                  }
+                }
+                """
+        };
+
+        var result = await DiscoverAsync(files);
+
+        await Assert.That(result.Select(i => $"{i.Identifier} {i.ResolvedVersion}"))
+            .IsEquivalentTo(["JSONStream 1.3.5", "jsonstream 1.0.3"])
+            .Because("some old npm packages have capital letters, so npm names are case-sensitive");
+    }
+
+    [Test]
+    public async Task DiscoverAsync_TransitivePackageNamedLikeADirectOneInAnotherLetterCase_IsListed()
+    {
+        var files = new Dictionary<string, string>
+        {
+            ["package.json"] = """
+                { "dependencies": { "JSONStream": "1.0.3" } }
+                """,
+            ["package-lock.json"] = """
+                {
+                  "lockfileVersion": 3,
+                  "packages": {
+                    "node_modules/JSONStream": { "version": "1.0.3" },
+                    "node_modules/jsonstream": { "version": "1.0.3" }
+                  }
+                }
+                """
+        };
+
+        var result = await CreateDiscoverer().DiscoverAsync(
+            [.. files.Keys], new FakeDiscoveryFileProvider(files), CancellationToken.None);
+
+        await Assert.That(result.TransitivePackages.Select(p => p.Identifier)).IsEquivalentTo(["jsonstream"])
+            .Because("they are two npm packages, and a hidden one gets no advisory check");
+    }
 }
