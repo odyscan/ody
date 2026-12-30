@@ -111,6 +111,8 @@ below, so add each change under Unreleased as it lands.
   without a lock file only one version was checked. An advisory on another declared version gets its own report, which
   names the files to edit. Run `ody discover` once to pick these versions up. The scan summary counts them with the
   transitive packages.
+- A project's `VersionOverride` is read as its version, in place of the one in `Directory.Packages.props`. Before,
+  ody ignored it, so that version was not checked for security advisories.
 - The help for `ody scan --no-enrichment` says that it also skips the security advisory checks.
 - `report show --full` lists the migration guides, as the digest does. Before, the longer report left them out.
 - When GitHub refuses to list a repository, such as at a rate limit, a report keeps the migration guide it had, and a

@@ -46,13 +46,19 @@ internal sealed class SdkProjectFileDiscoverer(ILogger<SdkProjectFileDiscoverer>
             var id = (string?)el.Attribute("Include") ?? (string?)el.Attribute("Update");
             if (string.IsNullOrWhiteSpace(id)) continue;
 
-            var rawVersion = (string?)el.Attribute("Version") ?? (string?)el.Element("Version");
+            var rawVersion = Metadata(el, "Version") ?? Metadata(el, "VersionOverride");
             var (resolvedVersion, constraint, isFrozen) = VersionRangeResolver.Resolve(rawVersion);
 
             packages.Add(new DiscoveredPackage(id, resolvedVersion, tfms, constraint, isFrozen));
         }
 
         return packages;
+    }
+
+    private static string? Metadata(XElement reference, string name)
+    {
+        var value = (string?)reference.Attribute(name) ?? (string?)reference.Element(name);
+        return string.IsNullOrWhiteSpace(value) ? null : value;
     }
 
     private static DiscoveredIntegration ToIntegration(DiscoveredPackage pkg, string filePath, JsonObject? metadata) =>
