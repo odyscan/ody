@@ -1,5 +1,3 @@
-using Odyssey.Abstractions.Advisories;
-
 namespace Odyssey.Abstractions.Discovery;
 
 /// <summary>
@@ -15,19 +13,11 @@ public static class TransitivePackages
     public static IEqualityComparer<(string Ecosystem, string Identifier, string Version)> KeyComparer(
         Func<string, StringComparer> identifierComparer) => new PackageVersionComparer(identifierComparer);
 
-    /// <summary>
-    /// Whether a manifest in <paramref name="unread"/> may still declare a version stored with <paramref name="files"/>:
-    /// it is one of them, or a shared props file above one, which may hold the version.
-    /// </summary>
-    public static bool MayStillBeDeclared(IReadOnlyList<string> files, IReadOnlyList<string> unread) =>
-        files.Where(file => !TransitiveFix.IsLockFile(file)).Any(file => unread.Any(manifest =>
-            manifest == file
-            || (IsSharedBySubfolders(manifest) && file.StartsWith(Folder(manifest), StringComparison.Ordinal))));
-
     /// <summary>The versions no integration covers, ordered by ecosystem, identifier and version.</summary>
     /// <remarks>
     /// A declared minimum version is left out when the lock file beside its project resolves the package, since the
-    /// lock says what really runs there. A shared props file needs that of every project below that takes its version. An exact pin always counts.
+    /// lock says what really runs there. A shared props file needs that of every project below that takes its
+    /// version. An exact pin always counts.
     /// </remarks>
     internal static IReadOnlyList<TransitivePackage> Of(
         IReadOnlyList<ConsolidatedIntegration> integrations,
@@ -72,23 +62,18 @@ public static class TransitivePackages
         ILookup<string, string> versionlessByIdentifier,
         ILookup<string, string> lockFilesByIdentifier)
     {
-        var folder = Folder(declaration.SourceFilePath);
-        var lockFolders = lockFilesByIdentifier[declaration.Identifier].Select(Folder).ToHashSet(StringComparer.Ordinal);
-        if (!IsSharedBySubfolders(declaration.SourceFilePath))
+        var folder = ManifestPath.Folder(declaration.SourceFilePath);
+        var lockFolders = lockFilesByIdentifier[declaration.Identifier].Select(ManifestPath.Folder).ToHashSet(StringComparer.Ordinal);
+        if (!ManifestPath.IsSharedBySubfolders(declaration.SourceFilePath))
         {
             return lockFolders.Contains(folder);
         }
 
         var projectsBelow = versionlessByIdentifier[declaration.Identifier]
-            .Where(path => !IsSharedBySubfolders(path) && path.StartsWith(folder, StringComparison.Ordinal));
+            .Where(path => !ManifestPath.IsSharedBySubfolders(path) && path.StartsWith(folder, StringComparison.Ordinal));
         return lockFolders.Any(lockFolder => lockFolder.StartsWith(folder, StringComparison.Ordinal))
-            && projectsBelow.All(path => lockFolders.Contains(Folder(path)));
+            && projectsBelow.All(path => lockFolders.Contains(ManifestPath.Folder(path)));
     }
-
-    private static bool IsSharedBySubfolders(string manifest) =>
-        manifest.EndsWith(".props", StringComparison.OrdinalIgnoreCase);
-
-    private static string Folder(string path) => path[..(path.LastIndexOfAny(['/', '\\']) + 1)];
 
     private sealed class PackageVersionComparer(Func<string, StringComparer> identifierComparer)
         : IEqualityComparer<(string Ecosystem, string Identifier, string Version)>

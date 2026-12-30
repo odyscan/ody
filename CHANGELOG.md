@@ -118,6 +118,9 @@ below, so add each change under Unreleased as it lands.
 - A security report on a transitive NuGet package stays when only the letter case of its name changes in the lock file.
   Before, `ody scan` counted it as a new report, and dropped it when the advisory check could not run, such as with
   `--no-enrichment`.
+- When `ody discover` can't read a file, the package versions stored from it stay listed with that file as a source, and
+  a package it gets from a private feed stays private. Before, another file that named the same version replaced both,
+  and `ody scan` could then look the private name up in the public advisory database.
 - The help for `ody scan --no-enrichment` says that it also skips the security advisory checks.
 - `report show --full` lists the migration guides, as the digest does. Before, the longer report left them out.
 - When GitHub refuses to list a repository, such as at a rate limit, a report keeps the migration guide it had, and a

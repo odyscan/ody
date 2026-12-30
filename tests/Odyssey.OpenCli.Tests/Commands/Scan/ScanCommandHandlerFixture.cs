@@ -58,7 +58,7 @@ internal sealed class ScanCommandHandlerFixture : IDisposable
         var connection = new SqliteWorkspaceConnection(Workspace);
         LocalStore = new SqliteLocalStore(connection);
         ChangeReports = new ChangeReportStore(connection);
-        TransitivePackages = new TransitivePackageStore(connection);
+        TransitivePackages = new TransitivePackageStore(connection, BuiltInEcosystems.Facts);
         Scanner = new FakeIntegrationScanner();
 
         var services = new ServiceCollection();

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
+using Odyssey.Abstractions;
 using Odyssey.Abstractions.Discovery;
 
 namespace Odyssey.OpenCli.Store;
@@ -8,7 +9,7 @@ namespace Odyssey.OpenCli.Store;
 /// The <c>transitive_packages</c> and <c>locked_ecosystems</c> rows <c>discover</c> writes and <c>scan</c> reads.
 /// Keyed by package, not integration id: a transitive package is never tracked.
 /// </summary>
-internal sealed class TransitivePackageStore(SqliteWorkspaceConnection connection)
+internal sealed class TransitivePackageStore(SqliteWorkspaceConnection connection, Ecosystems ecosystems)
 {
     private const string SelectPackages =
         "SELECT ecosystem, identifier, version, lock_files, source_feed_url FROM transitive_packages";
@@ -16,7 +17,7 @@ internal sealed class TransitivePackageStore(SqliteWorkspaceConnection connectio
     /// <summary>
     /// Replaces the transitive packages and locked ecosystems inside <paramref name="scope"/> with this
     /// discover's, in one transaction. Rows outside the scope are kept: a scoped run saw only its slice.
-    /// So are the rows of an ecosystem or a manifest in <paramref name="unread"/>.
+    /// So are the versions a file in <paramref name="unread"/> may still name.
     /// </summary>
     public async Task ReplaceAsync(
         DiscoveryFilter scope,
@@ -35,15 +36,9 @@ internal sealed class TransitivePackageStore(SqliteWorkspaceConnection connectio
         await using var db = await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = (SqliteTransaction)await db.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
 
-        if (scope.IdentifierPatterns.Count == 0 && unread.Manifests.Count == 0)
-        {
-            await DeleteReplacedAsync(db, transaction, "transitive_packages", scope, unread.LockEcosystems, cancellationToken)
-                .ConfigureAwait(false);
-        }
-        else
-        {
-            await DeleteMatchesAsync(db, transaction, scope, unread, cancellationToken).ConfigureAwait(false);
-        }
+        var stored = await ReadPackagesAsync(db, transaction, cancellationToken).ConfigureAwait(false);
+        var replaced = stored.Where(p => scope.Matches(p.Ecosystem, p.Identifier)).ToList();
+        await DeleteAsync(db, transaction, replaced, cancellationToken).ConfigureAwait(false);
 
         await using (var insert = db.CreateCommand())
         {
@@ -60,14 +55,14 @@ internal sealed class TransitivePackageStore(SqliteWorkspaceConnection connectio
             var v = insert.Parameters.Add("$v", SqliteType.Text);
             var lockFiles = insert.Parameters.Add("$lock_files", SqliteType.Text);
             var feed = insert.Parameters.Add("$feed", SqliteType.Text);
-            await insert.ExecutePerRowAsync(packages, package =>
+            await insert.ExecutePerRowAsync(MergeUnread(packages, replaced, unread), package =>
             {
                 (e.Value, i.Value, v.Value, feed.Value) = (package.Ecosystem, package.Identifier, package.Version, package.SourceFeedUrl);
                 lockFiles.Value = JsonSerializer.Serialize(package.Files, StoreJson.Options);
             }, cancellationToken).ConfigureAwait(false);
         }
 
-        await DeleteReplacedAsync(db, transaction, "locked_ecosystems", scope,
+        await DeleteLockedEcosystemsAsync(db, transaction, scope,
             unread.LockEcosystems, cancellationToken).ConfigureAwait(false);
 
         await using (var insert = db.CreateCommand())
@@ -125,13 +120,12 @@ internal sealed class TransitivePackageStore(SqliteWorkspaceConnection connectio
     }
 
     /// <summary>
-    /// Deletes the scope's ecosystems from <paramref name="table"/>, minus those whose lock failed to read, in one
-    /// statement. Ecosystems match case-insensitively, as <see cref="DiscoveryFilter"/> matches them.
+    /// Deletes the scope's locked ecosystems, minus those whose lock failed to read, in one statement. Ecosystems
+    /// match case-insensitively, as <see cref="DiscoveryFilter"/> matches them.
     /// </summary>
-    private static async Task DeleteReplacedAsync(
+    private static async Task DeleteLockedEcosystemsAsync(
         SqliteConnection db,
         SqliteTransaction transaction,
-        string table,
         DiscoveryFilter scope,
         IReadOnlyList<string> failedLockEcosystems,
         CancellationToken cancellationToken)
@@ -148,39 +142,63 @@ internal sealed class TransitivePackageStore(SqliteWorkspaceConnection connectio
             conditions.Add($"ecosystem COLLATE NOCASE NOT IN ({command.BindInList("$out", [.. failedLockEcosystems])})");
         }
         var where = conditions.Count > 0 ? " WHERE " + string.Join(" AND ", conditions) : string.Empty;
-        command.CommandText = $"DELETE FROM {table}{where};";
+        command.CommandText = $"DELETE FROM locked_ecosystems{where};";
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// Deletes the transitive packages the scope matches, minus those a lock or manifest in <paramref name="unread"/>
-    /// may still name. SQL cannot apply a glob, so the rows are matched here by the rule the engine applied.
+    /// The packages to store: those found, and the replaced ones an unread file may still name. When any of them
+    /// has a private feed, every version of that package gets it, so its name is never sent to OSV.
     /// </summary>
-    private static async Task DeleteMatchesAsync(
+    private List<TransitivePackageRecord> MergeUnread(
+        IReadOnlyList<TransitivePackageRecord> found, IReadOnlyList<TransitivePackageRecord> replaced, UnreadSources unread)
+    {
+        var keyComparer = TransitivePackages.KeyComparer(ecosystems.IdentifierComparer);
+        var keptKeys = unread.MergeStored([], [.. replaced.Select(WithoutFeed)], ecosystems.IdentifierComparer)
+            .Select(p => (p.Ecosystem, p.Identifier, p.Version))
+            .ToHashSet(keyComparer);
+        var sources = found
+            .Concat(replaced.Where(p => keptKeys.Contains((p.Ecosystem, p.Identifier, p.Version))))
+            .ToList();
+        var feeds = sources
+            .GroupBy(p => (p.Ecosystem, p.Identifier, p.Version), keyComparer)
+            .ToDictionary(same => same.Key, same => same.First().SourceFeedUrl, keyComparer);
+        var privateFeeds = sources
+            .Where(p => !ecosystems.IsPublicFeed(p.Ecosystem, p.SourceFeedUrl))
+            .GroupBy(p => (p.Ecosystem, p.Identifier, string.Empty), keyComparer)
+            .ToDictionary(same => same.Key, same => same.First().SourceFeedUrl, keyComparer);
+
+        return
+        [
+            .. unread.MergeStored([.. found.Select(WithoutFeed)], [.. replaced.Select(WithoutFeed)], ecosystems.IdentifierComparer)
+                .Select(p => new TransitivePackageRecord(
+                    p.Ecosystem,
+                    p.Identifier,
+                    p.Version,
+                    p.Files,
+                    privateFeeds.GetValueOrDefault((p.Ecosystem, p.Identifier, string.Empty))
+                        ?? feeds[(p.Ecosystem, p.Identifier, p.Version)])),
+        ];
+
+        static TransitivePackage WithoutFeed(TransitivePackageRecord p) => new(p.Ecosystem, p.Identifier, p.Version, p.Files);
+    }
+
+    private static async Task DeleteAsync(
         SqliteConnection db,
         SqliteTransaction transaction,
-        DiscoveryFilter scope,
-        UnreadSources unread,
+        IReadOnlyList<TransitivePackageRecord> packages,
         CancellationToken cancellationToken)
     {
-        var packages = await ReadPackagesAsync(db, transaction, cancellationToken).ConfigureAwait(false);
-
         await using var delete = db.CreateCommand();
         delete.Transaction = transaction;
         delete.CommandText = "DELETE FROM transitive_packages WHERE ecosystem = $e AND identifier = $i AND version = $v;";
         var e = delete.Parameters.Add("$e", SqliteType.Text);
         var i = delete.Parameters.Add("$i", SqliteType.Text);
         var v = delete.Parameters.Add("$v", SqliteType.Text);
-        foreach (var package in packages)
-        {
-            if (scope.Matches(package.Ecosystem, package.Identifier)
-                && !unread.LockEcosystems.Contains(package.Ecosystem, StringComparer.OrdinalIgnoreCase)
-                && !TransitivePackages.MayStillBeDeclared(package.Files, unread.Manifests))
-            {
-                (e.Value, i.Value, v.Value) = (package.Ecosystem, package.Identifier, package.Version);
-                await delete.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
-            }
-        }
+        await delete.ExecutePerRowAsync(
+            packages,
+            package => (e.Value, i.Value, v.Value) = (package.Ecosystem, package.Identifier, package.Version),
+            cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<IReadOnlyList<T>> ReadRowsAsync<T>(
