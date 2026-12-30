@@ -145,6 +145,8 @@ below, so add each change under Unreleased as it lands.
   does not say, such as a deprecated version, or an advisory on a package without an upgrade.
 - A package pinned to an exact version with a security advisory also shows its deprecated or delisted notice. Before, the
   notice was hidden with a note that there was no advisory. `scan` now counts such a package as one security override.
+- With the npm package, Ctrl+C no longer returns to the prompt while `ody` is still finishing, and `kill` on the `ody`
+  command stops the program behind it too. Before, that program kept running.
 
 ## [0.3.0] - 2026-12-24
 

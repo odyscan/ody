@@ -7,7 +7,17 @@ import { fileURLToPath } from 'node:url'
 import { buildPackages } from '../build-packages.mjs'
 
 const fixtures = join(dirname(fileURLToPath(import.meta.url)), 'fixtures')
-const script = '\necho "ody $*"\n[ "$1" = die ] && kill -TERM $$\n[ "$1" = exit ] && exit "$2"\nexit 0\n'
+const script = `
+stop () { kill $!; sleep 0.3; echo "stopped by $1"; exit 7; }
+if [ "$1" = wait ]; then
+  for signal in INT TERM HUP; do trap "stop $signal" $signal; done
+  sleep 5 & echo ready; wait
+fi
+echo "ody $*"
+[ "$1" = die ] && kill -TERM $$
+[ "$1" = exit ] && exit "$2"
+exit 0
+`
 
 export async function writeFakeArchives (dir) {
   await mkdir(dir, { recursive: true })
