@@ -87,9 +87,25 @@ internal sealed class IntegrationScannerService(
     /// Runs the resolvers over the detected versions, so versions that must stay apart are renamed before
     /// duplicates merge, then sorts them for the request.
     /// </summary>
-    private DetectedVersions SortDetected(IReadOnlyList<VersionInfo> detected, ScanRequest request) =>
-        DetectedVersions.From(
-            detectedVersionResolvers.Aggregate(detected, (current, resolver) => resolver.Resolve(current)), request);
+    private DetectedVersions SortDetected(IReadOnlyList<VersionInfo> detected, ScanRequest request)
+    {
+        var resolved = detectedVersionResolvers.Aggregate(detected, (current, resolver) => resolver.Resolve(current));
+        return DetectedVersions.From(WithoutOverlong(resolved, request), request);
+    }
+
+    /// <summary>Leaves out the versions a store may have no room for, so one of them can't fail the whole scan.</summary>
+    private IReadOnlyList<VersionInfo> WithoutOverlong(IReadOnlyList<VersionInfo> versions, ScanRequest request)
+    {
+        var kept = versions.Where(v => v.Version.Length <= VersionBounds.MaxVersionLength).ToList();
+        if (kept.Count < versions.Count)
+        {
+            logger.LogWarning(
+                "Skipped {Count} version(s) of integration {IntegrationId} that are longer than {MaxLength} characters.",
+                versions.Count - kept.Count, request.IntegrationId, VersionBounds.MaxVersionLength);
+        }
+
+        return kept;
+    }
 
     /// <summary>Tags the scan span with what the sort found, and logs the backports left for later scans.</summary>
     private void ReportSorted(DetectedVersions versions, ScanRequest request, Activity? activity)

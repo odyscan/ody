@@ -124,6 +124,7 @@ below, so add each change under Unreleased as it lands.
 - When a lock file gets a package from a private feed, its other declared versions count as private too, so `ody scan`
   does not look them up in the public advisory database. The version ody tracks is still looked up when the project files
   that declare it use a public feed.
+- `ody scan` skips a version longer than 256 characters and logs a warning. No known package has one that long.
 - The help for `ody scan --no-enrichment` says that it also skips the security advisory checks.
 - `report show --full` lists the migration guides, as the digest does. Before, the longer report left them out.
 - When GitHub refuses to list a repository, such as at a rate limit, a report keeps the migration guide it had, and a
