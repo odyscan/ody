@@ -36,7 +36,7 @@ public sealed record EnrichmentEnding
     internal static readonly EnrichmentEnding AfterLastVersion =
         new("after last version", string.Empty, countsAgainstParking: false);
 
-    /// <summary>Parked on a retry hint still in the future.</summary>
+    /// <summary>Parked on a stated wait too long for this scan, or on one stated after the source had its wait.</summary>
     public static readonly EnrichmentEnding RateLimited = new("rate-limited", string.Empty, countsAgainstParking: true);
 
     /// <summary>Parked after failing on two versions.</summary>

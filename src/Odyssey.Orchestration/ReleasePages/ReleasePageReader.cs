@@ -5,6 +5,7 @@ using Odyssey.Abstractions.Scanner;
 using Odyssey.Abstractions.Security.CredentialTrust;
 using Odyssey.Abstractions.Security.NetworkTrust;
 using Odyssey.Orchestration.Enrichers;
+using Odyssey.Orchestration.Scanning;
 
 namespace Odyssey.Orchestration.ReleasePages;
 
@@ -20,20 +21,32 @@ internal sealed class ReleasePageReader(
     /// <summary>Fits a page that lists every version of a long-lived project; Cypress's is close to 2 MB.</summary>
     internal const int MaxPageBytes = 4 * 1024 * 1024;
 
-    /// <summary>Failures are kept too, so a host that is down costs one wait and not one per version.</summary>
-    private readonly ExpiringCache<string, ReleasePageAnswer> _cache =
+    /// <summary>
+    /// How long a page that may answer later is left alone before its one retry. Shorter than
+    /// <see cref="SourceRecovery.UnstatedWait"/>, so the retry of a source reaches the page.
+    /// </summary>
+    private static readonly TimeSpan PauseBeforeRetry = TimeSpan.FromSeconds(5);
+
+    /// <summary>Failures are kept too, so a host that is down costs two waits and not one per version.</summary>
+    private readonly ExpiringCache<(string Url, bool IsRetry), (ReleasePageAnswer Answer, DateTimeOffset At)> _cache =
         new("release page", TimeSpan.FromMinutes(10), maxEntries: 20, logger, timeProvider);
 
     public async Task<ReleasePageAnswer> ReadAsync(Uri url, CancellationToken cancellationToken)
     {
-        var answer = await _cache.GetOrAddAsync(
-            url.GetLeftPart(UriPartial.Query),
-            async token => (await FetchAsync(url, token), true),
-            cancellationToken);
+        var (answer, at) = await ReadOnceAsync(url, isRetry: false, cancellationToken);
+        if (answer.MayAnswerLater && timeProvider.GetUtcNow() - at >= PauseBeforeRetry)
+            (answer, _) = await ReadOnceAsync(url, isRetry: true, cancellationToken);
         if (answer.MayAnswerLater)
             ReadGaps.Report();
         return answer;
     }
+
+    private Task<(ReleasePageAnswer Answer, DateTimeOffset At)> ReadOnceAsync(
+        Uri url, bool isRetry, CancellationToken cancellationToken) =>
+        _cache.GetOrAddAsync(
+            (url.GetLeftPart(UriPartial.Query), isRetry),
+            async token => ((await FetchAsync(url, token), timeProvider.GetUtcNow()), true),
+            cancellationToken);
 
     private async Task<ReleasePageAnswer> FetchAsync(Uri url, CancellationToken cancellationToken)
     {

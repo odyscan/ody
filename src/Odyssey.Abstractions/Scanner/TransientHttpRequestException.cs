@@ -13,8 +13,8 @@ public sealed class TransientHttpRequestException(
 {
     /// <summary>
     /// The earliest moment a retry may succeed, from a <c>Retry-After</c> or a quota reset; null means no hint, as for
-    /// a 5xx, which is worth retrying at once. It tells a blip from a quota: retrying GitHub while rate limited earns a
-    /// stricter abuse limit.
+    /// a 5xx, which is worth retrying within seconds. It tells a blip from a quota: retrying GitHub while rate limited
+    /// earns a stricter abuse limit.
     /// </summary>
     public DateTimeOffset? RetryAfter { get; } = retryAfter;
 }

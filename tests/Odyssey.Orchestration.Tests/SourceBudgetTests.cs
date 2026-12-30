@@ -39,7 +39,7 @@ public sealed class SourceBudgetTests
         var (budget, logger) = BudgetAt(Now);
         var failure = new TransientHttpRequestException("rate-limited", retryAfter: Now.AddMinutes(30));
 
-        await Assert.That(budget.TryClaimRetry(Source(), failure)).IsFalse();
+        await Assert.That(budget.TryClaimRetry(Source(), Now, failure)).IsFalse();
         await Assert.That(budget.MayAsk(Source())).IsFalse();
         await Assert.That(logger.Warnings.Count(w => w.Contains("is rate-limited"))).IsEqualTo(1);
     }
@@ -50,8 +50,8 @@ public sealed class SourceBudgetTests
         var (budget, logger) = BudgetAt(Now);
         var failure = new TransientHttpRequestException("rate-limited", retryAfter: Now.AddMinutes(30));
 
-        _ = budget.TryClaimRetry(Source("https://github.com/a/one"), failure);
-        _ = budget.TryClaimRetry(Source("https://github.com/b/two"), failure);
+        _ = budget.TryClaimRetry(Source("https://github.com/a/one"), Now, failure);
+        _ = budget.TryClaimRetry(Source("https://github.com/b/two"), Now, failure);
 
         await Assert.That(logger.Warnings.Distinct().Count()).IsEqualTo(1)
             .Because("a rate limit is the host's, and the run log shows a warning it has seen once");
@@ -63,9 +63,9 @@ public sealed class SourceBudgetTests
         var (budget, logger) = BudgetAt(Now);
 
         _ = budget.TryClaimRetry(
-            Source("https://github.com/a/one"), new TransientHttpRequestException("rate-limited", retryAfter: Now.AddMinutes(30)));
+            Source("https://github.com/a/one"), Now, new TransientHttpRequestException("rate-limited", retryAfter: Now.AddMinutes(30)));
         _ = budget.TryClaimRetry(
-            Source("https://github.com/b/two"), new TransientHttpRequestException("rate-limited", retryAfter: Now.AddMinutes(31)));
+            Source("https://github.com/b/two"), Now, new TransientHttpRequestException("rate-limited", retryAfter: Now.AddMinutes(31)));
 
         await Assert.That(logger.Warnings.Distinct().Count()).IsEqualTo(1)
             .Because("each response may name its own wait, and the user should still read the warning once");
@@ -91,7 +91,7 @@ public sealed class SourceBudgetTests
     {
         var (budget, logger) = BudgetAt(Now);
 
-        await Assert.That(budget.TryClaimRetry(Source(), new TransientHttpRequestException("bad gateway")))
+        await Assert.That(budget.TryClaimRetry(Source(), Now, new TransientHttpRequestException("bad gateway")))
             .IsTrue();
         await Assert.That(logger.Infos.Count(w => w.Contains("retrying once"))).IsEqualTo(1);
     }
@@ -103,7 +103,7 @@ public sealed class SourceBudgetTests
         budget.RecordFailure(Source(), new InvalidOperationException("malformed payload"));
         budget.RecordFailure(Source(), new InvalidOperationException("malformed payload"));
 
-        await Assert.That(budget.TryClaimRetry(Source(), new TransientHttpRequestException("bad gateway"))).IsFalse();
+        await Assert.That(budget.TryClaimRetry(Source(), Now, new TransientHttpRequestException("bad gateway"))).IsFalse();
     }
 
     [Test]
@@ -149,8 +149,8 @@ public sealed class SourceBudgetTests
         var (budget, logger) = BudgetAt(Now);
         var failure = new TransientHttpRequestException("rate-limited", retryAfter: Now.AddMinutes(30));
 
-        _ = budget.TryClaimRetry(Source(), failure);
-        _ = budget.TryClaimRetry(Source(), failure);
+        _ = budget.TryClaimRetry(Source(), Now, failure);
+        _ = budget.TryClaimRetry(Source(), Now, failure);
 
         await Assert.That(logger.Warnings.Count(w => w.Contains("is rate-limited"))).IsEqualTo(1);
     }
@@ -162,7 +162,7 @@ public sealed class SourceBudgetTests
         var releases = new ConfiguredSource(ScanSourceType.GitHubReleases, DefaultUrl) { Credential = AuthCredential.None };
         var failure = new TransientHttpRequestException("rate-limited", retryAfter: Now.AddMinutes(30));
 
-        _ = budget.TryClaimRetry(Source(), failure);
+        _ = budget.TryClaimRetry(Source(), Now, failure);
 
         await Assert.That(budget.MayAsk(Source())).IsFalse();
         await Assert.That(budget.MayAsk(releases)).IsTrue()
@@ -176,9 +176,35 @@ public sealed class SourceBudgetTests
         var other = Source("https://github.com/other/repo");
         var failure = new TransientHttpRequestException("rate-limited", retryAfter: Now.AddMinutes(30));
 
-        _ = budget.TryClaimRetry(Source(), failure);
+        _ = budget.TryClaimRetry(Source(), Now, failure);
 
         await Assert.That(budget.MayAsk(Source())).IsFalse();
         await Assert.That(budget.MayAsk(other)).IsTrue();
+    }
+
+    [Test]
+    public async Task TryClaimRetry_AfterAnotherSourcesWait_GivesThisSourceItsOwn()
+    {
+        var clock = new FakeTimeProvider(Now);
+        var budget = new SourceBudget(clock, new CapturingLogger());
+        _ = budget.TryClaimRetry(Source(), Now, new TransientHttpRequestException("bad gateway"));
+        clock.Advance(SourceRecovery.UnstatedWait);
+        var failure = new TransientHttpRequestException("busy", retryAfter: budget.Now.AddSeconds(8));
+
+        await Assert.That(budget.TryClaimRetry(Source("https://github.com/other/repo"), budget.Now, failure)).IsTrue();
+        await Assert.That(budget.TryClaimRetry(Source(), budget.Now, failure)).IsFalse();
+    }
+
+    [Test]
+    public async Task RecordFailure_ParkingASourceThatIsWaitedFor_EndsTheWait()
+    {
+        var (budget, _) = BudgetAt(Now);
+        _ = budget.TryClaimRetry(Source(), Now, new TransientHttpRequestException("bad gateway"));
+        var retry = budget.RecoveryOf(Source()).RetryAsync(() => Task.FromResult(true), CancellationToken.None);
+
+        budget.RecordFailure(Source(), new InvalidOperationException("malformed payload"));
+        budget.RecordFailure(Source(), new InvalidOperationException("malformed payload"));
+
+        await Assert.That(await retry.WaitAsync(TimeSpan.FromSeconds(3))).IsTrue();
     }
 }
