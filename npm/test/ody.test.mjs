@@ -2,7 +2,8 @@
 // in a node_modules folder.
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
+import { once } from 'node:events'
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -41,6 +42,36 @@ test('ody runs the binary of the platform package with its arguments and exit co
 test('ody exits with 1 when a signal ends the binary', async () => {
   assert.equal(runOdy(await install('ody', thisPlatformPackage), 'die').status, 1)
 })
+
+async function stopWaitingOdy (stop) {
+  const scope = await install('ody', thisPlatformPackage)
+  const launcher = spawn(process.execPath, [join(scope, 'ody', 'lib', 'ody.js'), 'wait'], { detached: true })
+  let output = ''
+  launcher.stdout.setEncoding('utf8').on('data', text => { output += text })
+  await once(launcher.stdout, 'data')
+  const exited = once(launcher, 'exit')
+  const closed = once(launcher, 'close')
+  stop(launcher.pid)
+  const [status] = await exited
+  const outputAtExit = output
+  await closed
+  return { status, outputAtExit }
+}
+
+test('ody waits for the binary to finish after Ctrl+C', async () => {
+  // A terminal sends the signal to the whole process group.
+  const { status, outputAtExit } = await stopWaitingOdy(pid => process.kill(-pid, 'SIGINT'))
+  assert.equal(status, 7)
+  assert.equal(outputAtExit, 'ready\nstopped by INT\n')
+})
+
+for (const signal of ['SIGTERM', 'SIGHUP']) {
+  test(`ody passes ${signal} on to the binary and waits for it`, { timeout: 10_000 }, async () => {
+    const { status, outputAtExit } = await stopWaitingOdy(pid => process.kill(pid, signal))
+    assert.equal(status, 7)
+    assert.equal(outputAtExit, `ready\nstopped by ${signal.slice(3)}\n`)
+  })
+}
 
 test('ody says how to reinstall when the platform package is missing', async () => {
   const result = runOdy(await install('ody'))
