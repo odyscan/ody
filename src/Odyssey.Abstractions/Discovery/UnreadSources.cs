@@ -29,7 +29,7 @@ public sealed record UnreadSources(IReadOnlyList<string> LockEcosystems, IReadOn
         return
         [
             .. found.Concat(kept)
-                .GroupBy(p => (p.Ecosystem, p.Identifier, p.Version), TransitivePackages.KeyComparer(identifierComparer))
+                .GroupBy(p => new PackageVersion(p.Ecosystem, p.Identifier, p.Version, identifierComparer(p.Ecosystem)))
                 .Select(same => same.First() with
                 {
                     Files = [.. same.SelectMany(p => p.Files).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],

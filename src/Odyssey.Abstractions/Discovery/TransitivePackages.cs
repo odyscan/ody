@@ -6,13 +6,6 @@ namespace Odyssey.Abstractions.Discovery;
 /// </summary>
 public static class TransitivePackages
 {
-    /// <summary>
-    /// Compares <c>(ecosystem, identifier, version)</c>: identifiers with the ecosystem's
-    /// <paramref name="identifierComparer"/>, the rest ignoring case.
-    /// </summary>
-    public static IEqualityComparer<(string Ecosystem, string Identifier, string Version)> KeyComparer(
-        Func<string, StringComparer> identifierComparer) => new PackageVersionComparer(identifierComparer);
-
     /// <summary>The versions no integration covers, ordered by ecosystem, identifier and version.</summary>
     /// <remarks>
     /// A declared minimum version is left out when the lock file beside its project resolves the package, since the
@@ -30,11 +23,10 @@ public static class TransitivePackages
         ArgumentNullException.ThrowIfNull(snapshots);
         ArgumentNullException.ThrowIfNull(identifierComparer);
 
-        var keyComparer = KeyComparer(_ => identifierComparer);
         var covered = integrations
             .Where(i => !string.IsNullOrEmpty(i.ResolvedVersion))
-            .Select(i => (i.Ecosystem, i.Identifier, i.ResolvedVersion!))
-            .ToHashSet(keyComparer);
+            .Select(i => new PackageVersion(i.Ecosystem, i.Identifier, i.ResolvedVersion!, identifierComparer))
+            .ToHashSet();
 
         var versionlessByIdentifier = declarations
             .Where(d => string.IsNullOrEmpty(d.Version))
@@ -44,7 +36,7 @@ public static class TransitivePackages
         return snapshots
             .Concat(declarations.Where(d => d.IsFrozen || !IsLocked(d, versionlessByIdentifier, lockFilesByIdentifier)))
             .Where(s => !string.IsNullOrEmpty(s.Identifier) && !string.IsNullOrEmpty(s.Version))
-            .GroupBy(s => (s.Ecosystem, s.Identifier, s.Version!), keyComparer)
+            .GroupBy(s => new PackageVersion(s.Ecosystem, s.Identifier, s.Version!, identifierComparer))
             .Where(pair => !covered.Contains(pair.Key))
             .Select(pair => new TransitivePackage(
                 pair.First().Ecosystem,
@@ -73,22 +65,5 @@ public static class TransitivePackages
             .Where(path => !ManifestPath.IsSharedBySubfolders(path) && path.StartsWith(folder, StringComparison.Ordinal));
         return lockFolders.Any(lockFolder => lockFolder.StartsWith(folder, StringComparison.Ordinal))
             && projectsBelow.All(path => lockFolders.Contains(ManifestPath.Folder(path)));
-    }
-
-    private sealed class PackageVersionComparer(Func<string, StringComparer> identifierComparer)
-        : IEqualityComparer<(string Ecosystem, string Identifier, string Version)>
-    {
-        private static readonly StringComparer Ignore = StringComparer.OrdinalIgnoreCase;
-
-        public bool Equals((string Ecosystem, string Identifier, string Version) x, (string Ecosystem, string Identifier, string Version) y) =>
-            Ignore.Equals(x.Ecosystem, y.Ecosystem)
-            && identifierComparer(x.Ecosystem).Equals(x.Identifier, y.Identifier)
-            && Ignore.Equals(x.Version, y.Version);
-
-        public int GetHashCode((string Ecosystem, string Identifier, string Version) key) =>
-            HashCode.Combine(
-                Ignore.GetHashCode(key.Ecosystem),
-                identifierComparer(key.Ecosystem).GetHashCode(key.Identifier),
-                Ignore.GetHashCode(key.Version));
     }
 }

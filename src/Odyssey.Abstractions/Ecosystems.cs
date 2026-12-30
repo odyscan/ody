@@ -1,3 +1,5 @@
+using Odyssey.Abstractions.Discovery;
+
 namespace Odyssey.Abstractions;
 
 /// <summary>
@@ -34,6 +36,10 @@ public sealed class Ecosystems(IEnumerable<IEcosystem> ecosystems)
     /// </summary>
     public StringComparer IdentifierComparer(string ecosystem) =>
         _byKey.GetValueOrDefault(ecosystem)?.IdentifierComparer ?? StringComparer.Ordinal;
+
+    /// <summary>One version of a package, compared by <paramref name="ecosystem"/>'s rule for its names.</summary>
+    public PackageVersion VersionOf(string ecosystem, string identifier, string version) =>
+        new(ecosystem, identifier, version, IdentifierComparer(ecosystem));
 
     /// <summary>The keys of the ecosystems OSV indexes.</summary>
     public IReadOnlyCollection<string> OsvIndexed { get; } =

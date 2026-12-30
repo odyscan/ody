@@ -53,12 +53,11 @@ internal sealed class TransitiveReportPass(
         activity?.SetTag("package.count", packages.Count);
 
         var stored = await ExistingReportsAsync(scope, cancellationToken).ConfigureAwait(false);
-        var keyComparer = TransitivePackages.KeyComparer(ecosystems.IdentifierComparer);
-        var resolved = packages.Select(p => (p.Ecosystem, p.Identifier, p.Version)).ToHashSet(keyComparer);
+        var resolved = packages.Select(VersionOf).ToHashSet();
         var existing = stored
-            .GroupBy(Key, keyComparer)
+            .GroupBy(r => ecosystems.VersionOf(r.Ecosystem, r.Identifier, r.FromVersion))
             .Where(sameVersion => resolved.Contains(sameVersion.Key))
-            .ToDictionary(sameVersion => sameVersion.Key, sameVersion => sameVersion.First(), keyComparer);
+            .ToDictionary(sameVersion => sameVersion.Key, sameVersion => sameVersion.First());
         var retire = stored.Except(existing.Values).ToList();
 
         var (write, cleared, result) = await SortAllAsync(packages, checkAdvisories, existing, cancellationToken)
@@ -79,8 +78,8 @@ internal sealed class TransitiveReportPass(
                 .Where(r => r.IsOnUncoveredVersion && scope.Matches(r.Ecosystem, r.Identifier)),
         ];
 
-    private static (string Ecosystem, string Identifier, string Version) Key(ChangeReportRecord report) =>
-        (report.Ecosystem, report.Identifier, report.FromVersion);
+    private PackageVersion VersionOf(TransitivePackageRecord package) =>
+        ecosystems.VersionOf(package.Ecosystem, package.Identifier, package.Version);
 
     /// <summary>
     /// Looks up each eligible package and sorts it: the reports to write, the standing reports a clean lookup
@@ -90,7 +89,7 @@ internal sealed class TransitiveReportPass(
         SortAllAsync(
             IReadOnlyList<TransitivePackageRecord> packages,
             bool checkAdvisories,
-            Dictionary<(string, string, string), ChangeReportRecord> existing,
+            Dictionary<PackageVersion, ChangeReportRecord> existing,
             CancellationToken cancellationToken)
     {
         List<ChangeReportRecord> write = [], cleared = [];
@@ -110,7 +109,7 @@ internal sealed class TransitiveReportPass(
             }
 
             checkedCount++;
-            var standing = existing.GetValueOrDefault((package.Ecosystem, package.Identifier, package.Version));
+            var standing = existing.GetValueOrDefault(VersionOf(package));
             created += Sort(package, lookup.Value, standing, write, cleared) ? 1 : 0;
         }
 
