@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using Microsoft.Extensions.Logging;
+using Odyssey.Abstractions;
 using Odyssey.Abstractions.Advisories;
 using Odyssey.Abstractions.Discovery;
 using Odyssey.OpenCli.Advisories;
@@ -18,6 +19,7 @@ namespace Odyssey.OpenCli.Commands.Scan;
 internal sealed class TransitiveReportPass(
     ChangeReportStore reports,
     OsvAdvisoryGate advisories,
+    Ecosystems ecosystems,
     ILogger<TransitiveReportPass> logger)
 {
     private static readonly Counter<long> VulnerableCounter =
@@ -50,9 +52,14 @@ internal sealed class TransitiveReportPass(
         using var activity = OpenCliTelemetry.Source.StartActivity("scan.transitive-reports");
         activity?.SetTag("package.count", packages.Count);
 
-        var existing = await ExistingReportsAsync(scope, cancellationToken).ConfigureAwait(false);
-        var resolved = packages.Select(p => (p.Ecosystem, p.Identifier, p.Version)).ToHashSet();
-        var retire = existing.Where(r => !resolved.Contains(r.Key)).Select(r => r.Value).ToList();
+        var stored = await ExistingReportsAsync(scope, cancellationToken).ConfigureAwait(false);
+        var keyComparer = TransitivePackages.KeyComparer(ecosystems.IdentifierComparer);
+        var resolved = packages.Select(p => (p.Ecosystem, p.Identifier, p.Version)).ToHashSet(keyComparer);
+        var existing = stored
+            .GroupBy(Key, keyComparer)
+            .Where(sameVersion => resolved.Contains(sameVersion.Key))
+            .ToDictionary(sameVersion => sameVersion.Key, sameVersion => sameVersion.First(), keyComparer);
+        var retire = stored.Except(existing.Values).ToList();
 
         var (write, cleared, result) = await SortAllAsync(packages, checkAdvisories, existing, cancellationToken)
             .ConfigureAwait(false);
@@ -64,12 +71,16 @@ internal sealed class TransitiveReportPass(
         return result;
     }
 
-    private async Task<Dictionary<(string, string, string), ChangeReportRecord>> ExistingReportsAsync(
+    private async Task<List<ChangeReportRecord>> ExistingReportsAsync(
         DiscoveryFilter scope,
         CancellationToken cancellationToken) =>
-        (await reports.ListAsync(cancellationToken).ConfigureAwait(false))
-            .Where(r => r.IsOnUncoveredVersion && scope.Matches(r.Ecosystem, r.Identifier))
-            .ToDictionary(r => (r.Ecosystem, r.Identifier, r.FromVersion));
+        [
+            .. (await reports.ListAsync(cancellationToken).ConfigureAwait(false))
+                .Where(r => r.IsOnUncoveredVersion && scope.Matches(r.Ecosystem, r.Identifier)),
+        ];
+
+    private static (string Ecosystem, string Identifier, string Version) Key(ChangeReportRecord report) =>
+        (report.Ecosystem, report.Identifier, report.FromVersion);
 
     /// <summary>
     /// Looks up each eligible package and sorts it: the reports to write, the standing reports a clean lookup
@@ -164,7 +175,10 @@ internal sealed class TransitiveReportPass(
             return false;
         }
 
-        write.Add(Report(package, lookup.Advisories));
+        var inStoredSpelling = standing is null
+            ? package
+            : package with { Identifier = standing.Identifier, Version = standing.FromVersion };
+        write.Add(Report(inStoredSpelling, lookup.Advisories));
         return standing is null;
     }
 
