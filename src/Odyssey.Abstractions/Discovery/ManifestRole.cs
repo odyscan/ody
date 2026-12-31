@@ -15,8 +15,8 @@ public enum ManifestRole
     ResolutionSnapshot = 1,
 
     /// <summary>
-    /// A file such as <c>.nvmrc</c> that gives one value to the occurrences below its directory. It yields
-    /// no integration.
+    /// A file that yields no integration but says something about those below its directory: one value, as
+    /// <c>.nvmrc</c> does, or properties, as <c>Directory.Build.props</c> does.
     /// </summary>
     EnvironmentContext = 2,
 }

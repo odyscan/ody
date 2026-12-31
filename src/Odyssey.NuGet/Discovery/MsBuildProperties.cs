@@ -50,9 +50,7 @@ internal static partial class MsBuildProperties
         if (!declarations.Any(NeedsResolving))
             return declarations;
 
-        var inherited = InheritedFilesStrongestLast
-            .Select(name => FilesByDirectory(propertiesByFile.Keys, name))
-            .ToList();
+        var propertiesSeenBy = PropertiesSeenBy(propertiesByFile);
         return declarations.GroupBy(d => d.SourceFilePath).SelectMany(ResolveFile).ToList();
 
         IEnumerable<DiscoveredIntegration> ResolveFile(IGrouping<string, DiscoveredIntegration> file)
@@ -60,17 +58,32 @@ internal static partial class MsBuildProperties
             if (!file.Any(NeedsResolving))
                 return file;
 
-            var values = Evaluate(inherited
-                .Select(files => NearestAncestorContextResolver.Resolve(files, file.Key))
-                .Append(file.Key)
-                .OfType<string>()
-                .Distinct()
-                .Select(propertiesByFile.GetValueOrDefault));
+            var values = Evaluate(propertiesSeenBy(file.Key));
             return file
                 .Select(d => HasExpression(d.Identifier) ? ResolveName(d, values, logger) : d)
                 .OfType<DiscoveredIntegration>()
                 .Select(d => HasReference(d.Constraint) ? ResolveVersion(d, values) : d);
         }
+    }
+
+    /// <summary>
+    /// Gives, for a file's path, the properties of each file it sees, its own last. A null entry could not be read.
+    /// </summary>
+    internal static Func<string, IReadOnlyList<IReadOnlyList<DeclaredProperty>?>> PropertiesSeenBy(
+        IReadOnlyDictionary<string, IReadOnlyList<DeclaredProperty>?> propertiesByFile)
+    {
+        var inherited = InheritedFilesStrongestLast
+            .Select(name => FilesByDirectory(propertiesByFile.Keys, name))
+            .ToList();
+        return path =>
+        [
+            .. inherited
+                .Select(files => NearestAncestorContextResolver.Resolve(files, path))
+                .Append(path)
+                .OfType<string>()
+                .Distinct()
+                .Select(propertiesByFile.GetValueOrDefault),
+        ];
     }
 
     private static bool NeedsResolving(DiscoveredIntegration declaration) =>
@@ -111,7 +124,7 @@ internal static partial class MsBuildProperties
     /// Each property's final value. As in MSBuild, a value sees only what was set before it. A null file could not be
     /// read and may have replaced anything, so it clears what came before.
     /// </summary>
-    private static Dictionary<string, string?> Evaluate(IEnumerable<IReadOnlyList<DeclaredProperty>?> files)
+    internal static Dictionary<string, string?> Evaluate(IEnumerable<IReadOnlyList<DeclaredProperty>?> files)
     {
         var values = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         foreach (var file in files)
@@ -126,18 +139,23 @@ internal static partial class MsBuildProperties
         return values;
     }
 
-    /// <summary>The text with its properties filled in; null when one is unknown or the text is too long.</summary>
+    /// <summary>The text with its properties filled in; null when one is unknown or makes the text too long.</summary>
     private static string? Expand(string text, IReadOnlyDictionary<string, string?> values)
     {
+        if (!HasReference(text))
+            return text;
+
         if (text.Length > MaxValueLength)
             return null;
 
         var allKnown = true;
         var expanded = PropertyReference().Replace(text, reference =>
         {
-            var value = values.GetValueOrDefault(reference.Groups["name"].Value);
-            allKnown &= value is not null;
-            return value ?? string.Empty;
+            if (values.GetValueOrDefault(reference.Groups["name"].Value) is { Length: <= MaxValueLength } value)
+                return value;
+
+            allKnown = false;
+            return string.Empty;
         });
 
         return allKnown && expanded.Length <= MaxValueLength && !HasReference(expanded) ? expanded : null;

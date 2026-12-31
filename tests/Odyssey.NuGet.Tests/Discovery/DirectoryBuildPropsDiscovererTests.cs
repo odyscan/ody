@@ -39,7 +39,7 @@ public sealed class DirectoryBuildPropsDiscovererTests
     }
 
     [Test]
-    public async Task DiscoverAsync_LiteralSingleTargetFramework_ProducesValueAndNoIntegrations()
+    public async Task DiscoverAsync_TargetFramework_IsReadAsAPropertyWithNoIntegrations()
     {
         const string content = "<Project><PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup></Project>";
 
@@ -47,53 +47,19 @@ public sealed class DirectoryBuildPropsDiscovererTests
 
         await Assert.That(result.IsSupported).IsTrue();
         await Assert.That(result.Integrations).IsEmpty();
-        await Assert.That(result.EnvironmentContextValue).IsEqualTo("net8.0");
+        await Assert.That(result.Properties!).IsEquivalentTo([new DeclaredProperty("TargetFramework", "net8.0")]);
     }
 
     [Test]
-    public async Task DiscoverAsync_MultiTargeting_JoinsMonikersWithSemicolon()
-    {
-        const string content =
-            "<Project><PropertyGroup><TargetFrameworks>net8.0;net9.0</TargetFrameworks></PropertyGroup></Project>";
-
-        var result = await Discoverer.DiscoverAsync(content, "Directory.Build.props", CancellationToken.None);
-
-        await Assert.That(result.EnvironmentContextValue).IsEqualTo("net8.0;net9.0");
-    }
-
-    [Test]
-    [Arguments("<Project><PropertyGroup><TargetFramework></TargetFramework></PropertyGroup></Project>")]
-    [Arguments("<Project><PropertyGroup><TargetFramework>$(DefaultTfm)</TargetFramework></PropertyGroup></Project>")]
-    [Arguments("<Project><PropertyGroup><TargetFramework>net$(Major).0</TargetFramework></PropertyGroup></Project>")]
-    [Arguments("<Project><PropertyGroup><PackageId>X</PackageId></PropertyGroup></Project>")]
-    public async Task DiscoverAsync_NoLiteralTargetFramework_IsBoundaryWithEmptyValue(string content)
+    [Arguments("", false)]
+    [Arguments("   ", false)]
+    [Arguments("not xml <<<", true)]
+    public async Task DiscoverAsync_EmptyOrMalformed_SetsNoProperties(string content, bool parseFailed)
     {
         var result = await Discoverer.DiscoverAsync(content, "Directory.Build.props", CancellationToken.None);
 
         await Assert.That(result.IsSupported).IsTrue();
-        await Assert.That(result.EnvironmentContextValue).IsEqualTo(string.Empty).Because("the empty string stops projects below from inheriting a farther ancestor's framework");
-    }
-
-    [Test]
-    [Arguments("<Project><PropertyGroup Condition=\"'$(IsTestProject)'=='true'\"><TargetFramework>net8.0</TargetFramework></PropertyGroup></Project>")]
-    [Arguments("<Project><PropertyGroup><TargetFramework Condition=\"'$(X)'=='y'\">net8.0</TargetFramework></PropertyGroup></Project>")]
-    [Arguments("<Project><PropertyGroup Condition=\"'$(X)'=='y'\"><TargetFrameworks>net8.0;net9.0</TargetFrameworks></PropertyGroup></Project>")]
-    public async Task DiscoverAsync_ConditionedTargetFramework_IsBoundaryWithEmptyValue(string content)
-    {
-        var result = await Discoverer.DiscoverAsync(content, "Directory.Build.props", CancellationToken.None);
-
-        await Assert.That(result.EnvironmentContextValue).IsEqualTo(string.Empty);
-    }
-
-    [Test]
-    [Arguments("")]
-    [Arguments("   ")]
-    [Arguments("not xml <<<")]
-    public async Task DiscoverAsync_EmptyOrMalformed_IsBoundaryWithEmptyValue(string content)
-    {
-        var result = await Discoverer.DiscoverAsync(content, "Directory.Build.props", CancellationToken.None);
-
-        await Assert.That(result.IsSupported).IsTrue();
-        await Assert.That(result.EnvironmentContextValue).IsEqualTo(string.Empty);
+        await Assert.That(result.ParseFailed).IsEqualTo(parseFailed);
+        await Assert.That(result.Properties).IsNull();
     }
 }
