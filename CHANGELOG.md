@@ -9,6 +9,8 @@ below, so add each change under Unreleased as it lands.
 ### Fixed
 
 - `ody discover` reads a NuGet project's target framework when it is kept in an MSBuild property.
+- A changelog that release notes link to, or that ships in an npm package, is asked for again after a short failure.
+- A jsDelivr rate limit is no longer reported as a GitHub one.
 
 ## [0.4.0] - 2026-12-31
 

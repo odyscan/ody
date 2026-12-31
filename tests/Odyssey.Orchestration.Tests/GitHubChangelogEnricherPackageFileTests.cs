@@ -1,3 +1,7 @@
+using System.Net;
+using Odyssey.Abstractions.Scanner;
+using Odyssey.Abstractions.Telemetry;
+using Odyssey.Tests.Common;
 using static Odyssey.Orchestration.Enrichers.Tests.GitHubChangelogEnricherSetup;
 
 namespace Odyssey.Orchestration.Enrichers.Tests;
@@ -30,6 +34,22 @@ public sealed class GitHubChangelogEnricherPackageFileTests
 
         await Assert.That(handler.SentRequests).Count().IsEqualTo(2)
             .Because("each version's file is read once, so caching it only pushes out repository changelogs");
+    }
+
+    [Test]
+    public async Task EnrichVersionAsync_JsDelivrLimitsTheRate_IsNotReportedAsGitHub()
+    {
+        using var outcomes = MeterOutcomeCapture.ForOutcomeTag(OdysseyMetrics.GitHubEnrichmentRateLimits);
+        var (enricher, handler, logger) = CreateEnricherWithLogger();
+        handler.AddResponse(PackageFile, HttpStatusCode.TooManyRequests, string.Empty);
+
+        var failure = await Assert.That(async () =>
+                await enricher.EnrichVersionAsync(MakeSource(url: PackageFile), "7.8.2", null, CancellationToken.None))
+            .Throws<TransientHttpRequestException>();
+
+        await Assert.That(failure!.Message).StartsWith("jsDelivr answered 429");
+        await Assert.That(logger.Warnings).IsEmpty().Because("a GitHub token would not help");
+        await Assert.That(outcomes).IsEmpty();
     }
 
     [Test]

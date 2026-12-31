@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging;
-using Odyssey.Abstractions;
 using Odyssey.Abstractions.Scanner;
 using Odyssey.Abstractions.Security.CredentialTrust;
 
@@ -13,6 +12,7 @@ namespace Odyssey.Orchestration.Scanning;
 internal sealed class PackageChangelogReader(
     IReadOnlyList<(SourceDescriptor RegistrySource, IPackageChangelogLocator Locator)> locators,
     IVersionEnricher? enricher,
+    TimeProvider clock,
     ILogger logger)
 {
     /// <summary>
@@ -21,7 +21,7 @@ internal sealed class PackageChangelogReader(
     /// </summary>
     internal const int MaxLookupsWithoutChangelog = 50;
 
-    private readonly FailedVersionLimit _failures = new("package changelogs", logger);
+    private readonly FallbackReads _reads = new("package changelogs", clock, logger);
 
     private int _lookupsWithoutChangelog;
 
@@ -48,7 +48,7 @@ internal sealed class PackageChangelogReader(
         return all;
     }
 
-    private int BatchSize(int alreadyRead) => alreadyRead < FailedVersionLimit.MaxFailedVersions
+    private int BatchSize(int alreadyRead) => alreadyRead < FallbackReads.MaxFailedVersions
         ? 1
         : Math.Clamp((MaxLookupsWithoutChangelog - _lookupsWithoutChangelog) / locators.Count, 1, EnrichmentRun.VersionsAtOnce);
 
@@ -59,7 +59,7 @@ internal sealed class PackageChangelogReader(
         return version with
         {
             Notes = notes,
-            MayHaveMissedNotes = version.MayHaveMissedNotes || _failures.MayHaveMissed(version.Version),
+            MayHaveMissedNotes = version.MayHaveMissedNotes || _reads.MayHaveMissed(version.Version),
             HasReadGap = version.HasReadGap || gaps.Any,
         };
     }
@@ -69,32 +69,39 @@ internal sealed class PackageChangelogReader(
     {
         foreach (var (registrySource, locator) in locators)
         {
-            if (_failures.IsReached || _lookupsWithoutChangelog >= MaxLookupsWithoutChangelog)
+            if (_reads.MayHaveMissed(versionString) || _lookupsWithoutChangelog >= MaxLookupsWithoutChangelog)
                 return notes;
 
-            try
-            {
-                if (await locator.FindAsync(registrySource, versionString, cancellationToken) is not { } url)
+            string? url = null;
+            var section = await _reads.ReadAsync(
+                $"The changelog in package {registrySource.PackageId}",
+                versionString,
+                async () =>
                 {
-                    Interlocked.Increment(ref _lookupsWithoutChangelog);
-                    continue;
-                }
-
-                var section = await enricher!.EnrichVersionAsync(
-                    new SourceDescriptor(ScanSourceType.Changelog, url, AuthCredential.None),
-                    versionString,
-                    releasedAt: null,
-                    cancellationToken);
-                if (section is not null)
-                    return [section, .. notes];
-            }
-            catch (Exception ex) when (ex.IsFailureNotCancellation(cancellationToken))
-            {
-                _failures.Record(ex, $"The changelog in package {registrySource.PackageId}", versionString);
-                return notes;
-            }
+                    url ??= await FindFileAsync(registrySource, locator, versionString, cancellationToken);
+                    return url is null ? null : await ReadFileAsync(url, versionString, cancellationToken);
+                },
+                cancellationToken);
+            if (section is not null)
+                return [section, .. notes];
         }
 
         return notes;
     }
+
+    private async Task<string?> FindFileAsync(
+        SourceDescriptor registrySource, IPackageChangelogLocator locator, string versionString, CancellationToken cancellationToken)
+    {
+        var url = await locator.FindAsync(registrySource, versionString, cancellationToken);
+        if (url is null)
+            Interlocked.Increment(ref _lookupsWithoutChangelog);
+        return url;
+    }
+
+    private Task<VersionEnrichment?> ReadFileAsync(string url, string versionString, CancellationToken cancellationToken) =>
+        enricher!.EnrichVersionAsync(
+            new SourceDescriptor(ScanSourceType.Changelog, url, AuthCredential.None),
+            versionString,
+            releasedAt: null,
+            cancellationToken);
 }
