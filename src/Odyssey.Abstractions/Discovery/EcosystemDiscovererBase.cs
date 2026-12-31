@@ -125,7 +125,7 @@ public abstract class EcosystemDiscovererBase : IEcosystemDiscoverer
     }
 
     /// <summary>
-    /// Fills in names and versions that use a property another file may set, before packages are merged.
+    /// Fills in names, versions and metadata that use a property another file may set, before packages are merged.
     /// <paramref name="propertiesByFile"/> is keyed by relative path; null for a file that could not be read.
     /// Returns the input unchanged by default.
     /// </summary>

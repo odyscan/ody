@@ -29,6 +29,9 @@ under a condition, or uses a property function. Two cases can give another versi
 A package name can use properties the same way, such as `$(JsonPackage)`. ody leaves the package out when it can't tell
 the name, as for a list of items such as `@(SharedPackages)`.
 
+A project's target frameworks can use properties the same way, such as `$(DefaultTfm)`. When one can't be resolved, ody
+stores no target framework for that project. A target framework set under a condition is ignored.
+
 ### npm (`npm`)
 
 | File | What ody takes from it |

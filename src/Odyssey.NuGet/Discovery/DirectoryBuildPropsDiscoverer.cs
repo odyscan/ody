@@ -4,12 +4,7 @@ using Odyssey.Abstractions.Discovery;
 
 namespace Odyssey.NuGet.Discovery;
 
-/// <summary>Reads what a project inherits from its nearest <c>Directory.Build.props</c>.</summary>
-/// <remarks>
-/// The target frameworks come as a <c>;</c>-joined list such as <c>net8.0;net9.0</c>. MSBuild imports only the
-/// nearest props, so one with no literal framework, or that cannot be parsed, yields the empty string and its
-/// projects inherit nothing from farther up.
-/// </remarks>
+/// <summary>Reads the properties and target frameworks that <c>Directory.Build.props</c> gives its projects.</summary>
 internal sealed class DirectoryBuildPropsDiscoverer(ILogger<DirectoryBuildPropsDiscoverer> logger) : ProjectFileDiscovererBase
 {
     private readonly ILogger<DirectoryBuildPropsDiscoverer> _logger = logger;
@@ -29,21 +24,17 @@ internal sealed class DirectoryBuildPropsDiscoverer(ILogger<DirectoryBuildPropsD
     private DiscoveryResult ReadInherited(string fileContent, string filePath)
     {
         if (string.IsNullOrWhiteSpace(fileContent))
-            return DiscoveryResult.ForEnvironmentContext(string.Empty);
+            return DiscoveryResult.Empty;
 
         try
         {
-            var doc = XDocument.Parse(fileContent);
-            return DiscoveryResult.ForEnvironmentContext(string.Join(';', doc.ExtractLiteralTargetFrameworks())) with
-            {
-                Properties = MsBuildProperties.Read(doc),
-            };
+            return DiscoveryResult.Empty with { Properties = MsBuildProperties.Read(XDocument.Parse(fileContent)) };
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex,
                 "Failed to parse '{FilePath}'; treating it as setting nothing for the projects below it.", filePath);
-            return DiscoveryResult.ForEnvironmentContext(string.Empty) with { ParseFailed = true };
+            return DiscoveryResult.Unparsed;
         }
     }
 }

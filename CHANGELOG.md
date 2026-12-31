@@ -6,6 +6,10 @@ below, so add each change under Unreleased as it lands.
 
 ## [Unreleased]
 
+### Fixed
+
+- `ody discover` reads a NuGet project's target framework when it is kept in an MSBuild property.
+
 ## [0.4.0] - 2026-12-31
 
 ### Breaking
