@@ -13,8 +13,12 @@ namespace Odyssey.Orchestration.Enrichers;
 /// link and no GitHub quota needed. Only packages on the public registry are looked up: jsDelivr serves no other,
 /// and a private package's name may belong to someone else's public one.
 /// </summary>
-internal sealed partial class NpmPackageChangelogLocator(IHttpClientFactory httpClientFactory) : IPackageChangelogLocator
+internal sealed partial class NpmPackageChangelogLocator(IHttpClientFactory httpClientFactory, TimeProvider timeProvider)
+    : IPackageChangelogLocator
 {
+    /// <summary>What messages call the host of package files and their listings.</summary>
+    internal const string HostName = "jsDelivr";
+
     /// <summary>A listing names every file in the package; a big one is a few hundred kilobytes.</summary>
     internal const int MaxListingBytes = 4 * 1024 * 1024;
 
@@ -52,10 +56,11 @@ internal sealed partial class NpmPackageChangelogLocator(IHttpClientFactory http
             HttpMethod.Get, $"https://data.jsdelivr.com/v1/packages/npm/{name}@{version}?structure=flat");
         request.WithMaxResponseBytes(MaxListingBytes);
         using var response = await httpClientFactory.CreateClient(GitHubChangelogEnricher.HttpClientName)
-            .SendAsync(request, cancellationToken);
+            .SendOrThrowOnWireFailureAsync(request, $"The jsDelivr file listing of {name} {version}", cancellationToken);
 
         if (IsNotServed(response.StatusCode))
             return [];
+        response.ThrowIfTransient(HostName, $"the file listing of {name} {version}", timeProvider);
         response.EnsureSuccessStatusCode();
 
         await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);

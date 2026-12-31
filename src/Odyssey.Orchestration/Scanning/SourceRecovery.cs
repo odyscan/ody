@@ -1,9 +1,9 @@
 namespace Odyssey.Orchestration.Scanning;
 
 /// <summary>
-/// The one wait a failing source gets per scan, shared by every version looked up meanwhile. Its retries then take turns
-/// until one gets an answer, because a circuit breaker, which the host app may add, lets one call through after its pause
-/// and refuses the rest.
+/// The one wait a failing source, or a kind of fallback read, gets per scan, shared by every version looked up
+/// meanwhile. Its retries then take turns until one gets an answer, because a circuit breaker, which the host app may
+/// add, lets one call through after its pause and refuses the rest.
 /// </summary>
 internal sealed class SourceRecovery(TimeProvider clock)
 {

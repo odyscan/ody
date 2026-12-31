@@ -180,7 +180,10 @@ internal sealed partial class GitHubChangelogEnricher
             using var response = await httpClient.SendOrThrowOnWireFailureAsync(
                 request, $"Changelog fetch for {safeUrl}", cancellationToken);
 
-            response.ThrowIfTransient(credential, logger, safeUrl, timeProvider);
+            if (IsPackageFile(url))
+                response.ThrowIfTransient(NpmPackageChangelogLocator.HostName, safeUrl, timeProvider);
+            else
+                response.ThrowIfTransient(credential, logger, safeUrl, timeProvider);
 
             if (response.IsSuccessStatusCode)
                 return (await response.Content.ReadAsStringAsync(cancellationToken), false);

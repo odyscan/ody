@@ -11,6 +11,8 @@ public sealed class NpmPackageChangelogLocatorTests
 {
     private const string Listing = "https://data.jsdelivr.com/v1/packages/npm/rxjs@7.8.2?structure=flat";
 
+    private static readonly DateTimeOffset Now = new(2026, 10, 2, 0, 0, 0, TimeSpan.Zero);
+
     private readonly FakeHttpMessageHandler _handler = new();
 
     [Test]
@@ -116,11 +118,30 @@ public sealed class NpmPackageChangelogLocatorTests
     [Test]
     [Arguments(HttpStatusCode.InternalServerError)]
     [Arguments(HttpStatusCode.TooManyRequests)]
-    public async Task FindAsync_ListingFails_Throws(HttpStatusCode status)
+    public async Task FindAsync_ListingFails_ThrowsATransientFailure(HttpStatusCode status)
     {
         _handler.AddResponse(Listing, status, string.Empty);
 
-        await Assert.That(() => Find("rxjs", "7.8.2")).Throws<HttpRequestException>();
+        await Assert.That(() => Find("rxjs", "7.8.2")).Throws<TransientHttpRequestException>();
+    }
+
+    [Test]
+    public async Task FindAsync_ListingStatesAWait_PassesItOn()
+    {
+        _handler.AddResponse(
+            Listing, HttpStatusCode.TooManyRequests, string.Empty, new Dictionary<string, string> { ["Retry-After"] = "120" });
+
+        var failure = await Assert.That(() => Find("rxjs", "7.8.2")).Throws<TransientHttpRequestException>();
+
+        await Assert.That(failure!.RetryAfter).IsEqualTo(Now.AddSeconds(120));
+    }
+
+    [Test]
+    public async Task FindAsync_ListingGetsNoAnswer_ThrowsATransientFailure()
+    {
+        _handler.ThrowFor(Listing, new HttpRequestException("connection reset"));
+
+        await Assert.That(() => Find("rxjs", "7.8.2")).Throws<TransientHttpRequestException>();
     }
 
     [Test]
@@ -146,7 +167,7 @@ public sealed class NpmPackageChangelogLocatorTests
 
     private Task<string?> Find(
         string name, string version, string registry = "https://registry.npmjs.org/", HttpMessageHandler? handler = null) =>
-        new NpmPackageChangelogLocator(new SingleClientHttpClientFactory(new HttpClient(handler ?? _handler)))
+        new NpmPackageChangelogLocator(new SingleClientHttpClientFactory(new HttpClient(handler ?? _handler)), new FakeTimeProvider(Now))
             .FindAsync(new SourceDescriptor(ScanSourceType.Npm, registry, AuthCredential.None, name), version, CancellationToken.None);
 
     private static string FilesJson(params string[] names) =>

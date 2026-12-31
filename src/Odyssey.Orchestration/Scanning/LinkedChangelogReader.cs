@@ -10,12 +10,12 @@ namespace Odyssey.Orchestration.Scanning;
 /// failure is logged and charged to no one.
 /// </summary>
 /// <remarks>One per scan.</remarks>
-internal sealed class LinkedChangelogReader(IVersionEnricher? enricher, string? packageId, ILogger logger)
+internal sealed class LinkedChangelogReader(IVersionEnricher? enricher, string? packageId, TimeProvider clock, ILogger logger)
 {
-    private readonly FailedVersionLimit _failures = new("linked changelogs", logger);
+    private readonly FallbackReads _reads = new("linked changelogs", clock, logger);
 
-    /// <inheritdoc cref="FailedVersionLimit.MayHaveMissed"/>
-    public bool MayHaveMissed(string version) => _failures.MayHaveMissed(version);
+    /// <inheritdoc cref="FallbackReads.MayHaveMissed"/>
+    public bool MayHaveMissed(string version) => _reads.MayHaveMissed(version);
 
     /// <summary>
     /// <paramref name="notes"/> with the linked changelog's section ahead of the rest, so it wins a tie,
@@ -24,29 +24,37 @@ internal sealed class LinkedChangelogReader(IVersionEnricher? enricher, string? 
     public async Task<List<VersionEnrichment>> AddToAsync(
         List<VersionEnrichment> notes, string versionString, CancellationToken cancellationToken)
     {
-        if (enricher is null || _failures.IsReached)
+        if (enricher is null || _reads.IsLimitReached)
             return notes;
 
-        var link = string.Empty;
-        try
-        {
-            link = GitHubUrl.FindLinkedChangelog(string.Join('\n', notes
-                .Where(n => n.Kind == EnrichmentKind.RegistryMetadata)
-                .Select(n => n.Url.Length > 0 ? n.Url : n.Text)));
-            if (link.Length == 0)
-                return notes;
+        var link = FindLink(notes, versionString, cancellationToken);
+        if (link.Length == 0)
+            return notes;
 
-            var section = await enricher.EnrichVersionAsync(
+        var section = await _reads.ReadAsync(
+            $"The linked changelog {link}",
+            versionString,
+            () => enricher.EnrichVersionAsync(
                 new SourceDescriptor(ScanSourceType.Changelog, link, AuthCredential.None, packageId),
                 versionString,
                 releasedAt: null,
-                cancellationToken);
-            return section is null ? notes : [section, .. notes.Where(n => !IsTheFile(n, link))];
+                cancellationToken),
+            cancellationToken);
+        return section is null ? notes : [section, .. notes.Where(n => !IsTheFile(n, link))];
+    }
+
+    private string FindLink(List<VersionEnrichment> notes, string versionString, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return GitHubUrl.FindLinkedChangelog(string.Join('\n', notes
+                .Where(n => n.Kind == EnrichmentKind.RegistryMetadata)
+                .Select(n => n.Url.Length > 0 ? n.Url : n.Text)));
         }
         catch (Exception ex) when (ex.IsFailureNotCancellation(cancellationToken))
         {
-            _failures.Record(ex, $"The linked changelog {link}", versionString);
-            return notes;
+            _reads.Record(ex, "The linked changelog", versionString);
+            return string.Empty;
         }
     }
 

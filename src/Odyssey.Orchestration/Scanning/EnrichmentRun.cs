@@ -59,8 +59,8 @@ internal sealed class EnrichmentRun(
         return new EnrichmentRun(
             enrichers,
             new SourceBudget(clock, logger),
-            new LinkedChangelogReader(changelogEnricher, OnlyPackageOf([.. enricherSources, .. detectorSources]), logger),
-            new PackageChangelogReader(PackageLocators(sourceFactory, detectorSources), changelogEnricher, logger),
+            new LinkedChangelogReader(changelogEnricher, OnlyPackageOf([.. enricherSources, .. detectorSources]), clock, logger),
+            new PackageChangelogReader(PackageLocators(sourceFactory, detectorSources), changelogEnricher, clock, logger),
             saved,
             logger);
     }

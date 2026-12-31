@@ -122,13 +122,19 @@ internal static class EnricherHttpExtensions
         internal void ThrowIfTransient(
             AuthCredential credential, ILogger logger, string subject, TimeProvider timeProvider)
         {
+            response.LogRateLimit(credential, logger, subject);
+            response.ThrowIfTransient("GitHub", subject, timeProvider);
+        }
+
+        /// <summary>The same for a <paramref name="host"/> other than GitHub, whose limits a GitHub token does not lift.</summary>
+        /// <exception cref="TransientHttpRequestException">The response was rate-limited or a 5xx.</exception>
+        internal void ThrowIfTransient(string host, string subject, TimeProvider timeProvider)
+        {
             if (!response.IsTransientFailure())
                 return;
 
-            response.LogRateLimit(credential, logger, subject);
-
             throw new TransientHttpRequestException(
-                $"GitHub answered {(int)response.StatusCode} for {subject}: rate-limited or a temporary error.",
+                $"{host} answered {(int)response.StatusCode} for {subject}: rate-limited or a temporary error.",
                 retryAfter: response.RetryAfterHint(timeProvider));
         }
 

@@ -153,6 +153,33 @@ public sealed class IntegrationScannerServicePackageChangelogTests
     }
 
     [Test]
+    public async Task ScanAsync_WhenOnlyThePackageFileFails_RetriesTheFileWithoutLookingItUpAgain()
+    {
+        _changelog.EnrichVersionAsync(Arg.Is<SourceDescriptor>(d => d.Url == PackageFile), "7.8.2", Arg.Any<DateTime?>(), Arg.Any<CancellationToken>())
+            .Returns(_ => throw new TransientHttpRequestException("bad gateway"), _ => PackageSection);
+
+        var result = await Scan();
+
+        await Assert.That(result.Versions.Single().Enrichments).IsEquivalentTo([PackageSection]);
+        await _locator.ReceivedWithAnyArgs(1).FindAsync(default!, default!, default);
+    }
+
+    [Test]
+    public async Task ScanAsync_WhenTheFirstPackagesLookupFails_DoesNotTryTheNextRegistrySource()
+    {
+        _locator.FindAsync(Arg.Is<SourceDescriptor>(d => d.PackageId == "rxjs"), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new HttpRequestException("down"));
+
+        var result = await Scan(otherPackage: "rxjs-compat");
+
+        await Assert.That(result.Versions.Single().Enrichments).IsEmpty()
+            .Because("the package that failed may have the version's own section");
+        await Assert.That(result.Versions.Single().HasUnansweredSource).IsTrue();
+        await _locator.DidNotReceive().FindAsync(
+            Arg.Is<SourceDescriptor>(d => d.PackageId == "rxjs-compat"), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
     public async Task ScanAsync_WhenManyVersionsShipNoChangelog_StopsLookingAtTheLimit()
     {
         _locator.FindAsync(Arg.Any<SourceDescriptor>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((string?)null);
@@ -213,7 +240,7 @@ public sealed class IntegrationScannerServicePackageChangelogTests
             VersionsAwaitingNotes = (awaitingNotes ?? []).ToDictionary(v => v, _ => (DateTime?)new DateTime(2026, 8, 1, 0, 0, 0, DateTimeKind.Utc)),
         };
 
-        return _registrations.CreateScanner(logger, new FakeTimeProvider(new DateTimeOffset(2026, 10, 2, 0, 0, 0, TimeSpan.Zero)))
+        return _registrations.CreateScanner(logger, new FakeTimeProvider(new DateTimeOffset(2026, 10, 2, 0, 0, 0, TimeSpan.Zero)) { SkipsWaits = true })
             .ScanAsync(request, CancellationToken.None);
     }
 }
