@@ -130,7 +130,9 @@ build/audit-commits.sh --messages origin/main HEAD
 - CI must pass: build, tests and the commit audit.
 - A maintainer reviews every PR. We merge by rebase, so each commit lands as you wrote it.
 - Say in the description what changed and why, and link the issue.
-- A change users will notice adds a line under `[Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md).
+- A change users will notice adds a line under `[Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md): one simple bullet,
+  about one line, that says what changed for the user. Leave out how it worked before, edge cases and how it works
+  inside. A breaking change may add a line that says what to do. The GitHub release notes are a copy of these bullets.
 
 ## Releases
 

@@ -7,6 +7,7 @@ Maintainers only. A release is one pushed tag; [`release.yml`](.github/workflows
 1. In [`CHANGELOG.md`](CHANGELOG.md), rename `[Unreleased]` to `[<version>] - <date>`, add a new empty
    `[Unreleased]` above it, and update the links at the bottom. The workflow takes the release notes from
    this section and stops before building if it is missing.
+   Read the whole section first and cut it down: one short bullet per change, small related fixes as one.
 2. Merge that change to `main`.
 3. Tag the merged commit `v<version>` and push the tag.
 
