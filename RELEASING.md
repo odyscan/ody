@@ -9,7 +9,9 @@ Maintainers only. A release is one pushed tag; [`release.yml`](.github/workflows
    this section and stops before building if it is missing.
    Read the whole section first and cut it down: one short bullet per change, small related fixes as one.
 2. Merge that change to `main`.
-3. Tag the merged commit `v<version>` and push the tag.
+3. Update the WinGet fork ([why](#winget-needs-an-up-to-date-fork)):
+   `gh repo sync odyscan/winget-pkgs --source microsoft/winget-pkgs --branch master`
+4. Tag the merged commit `v<version>` and push the tag.
 
 To try the build without releasing, run the workflow by hand (`workflow_dispatch`). It builds and
 smoke-tests every binary, builds the npm packages and publishes nothing.
@@ -42,8 +44,12 @@ The WinGet job submits updates only. The first version goes in by hand as a "New
 WinGet and the job has nothing to update. Once it merges, re-run the "Update the WinGet manifest" job of the
 latest release to submit that version; later releases go to WinGet on their own.
 
-`WINGET_TOKEN` is a classic personal access token with the `public_repo` scope, from the account whose fork of
-`winget-pkgs` opens the PRs.
+## WinGet needs an up-to-date fork
+
+The WinGet job opens its PRs from the `odyscan/winget-pkgs` fork, and updates the fork first. `WINGET_TOKEN` is a
+classic personal access token with only the `public_repo` scope, so GitHub refuses that update when it brings in a
+changed workflow file. The job then fails with "refusing to allow a Personal Access Token to create or update
+workflow". Update the fork with the command in [Cut a release](#cut-a-release), then re-run the job.
 
 ## A new npm package needs a first version
 
