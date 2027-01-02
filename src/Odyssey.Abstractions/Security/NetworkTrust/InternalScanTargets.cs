@@ -4,13 +4,11 @@ namespace Odyssey.Abstractions.Security.NetworkTrust;
 
 /// <summary>
 /// The internal ranges an operator declared their registries are on, so an on-prem install reaches its own Nexus
-/// without turning screening off. Read only at <see cref="ScreeningLevel.PublicOrListed"/>; a feed-named host is
-/// screened at <see cref="ScreeningLevel.PublicOnly"/>, which never reads it.
+/// without turning screening off. Opens an address only at <see cref="ScreeningLevel.PublicOrListed"/>; a feed-named
+/// host is screened at <see cref="ScreeningLevel.PublicOnly"/>, where the list changes nothing.
 /// </summary>
-public sealed class InternalScanTargets
+public sealed class InternalScanTargets : IInternalScanTargetsSource
 {
-    public const string ConfigurationKey = "Odyssey:InternalScanTargets";
-
     /// <summary>Nothing listed, so every internal address is refused.</summary>
     public static readonly InternalScanTargets None = new([]);
 
@@ -20,59 +18,48 @@ public sealed class InternalScanTargets
 
     private InternalScanTargets(IReadOnlyList<IPNetwork> ranges) => _ranges = ranges;
 
-    private const int NarrowestWideningPrefix = 24;
+    private const int HostBitsOfAWideRange = 8;
 
     public int Count => _ranges.Count;
 
-    /// <summary>The listed ranges as written, reported at startup.</summary>
+    InternalScanTargets IInternalScanTargetsSource.Current => this;
+
+    /// <summary>The listed ranges as written.</summary>
     public IReadOnlyList<IPNetwork> Ranges => _ranges;
 
-    /// <summary>Entries opening more than a /24, which startup calls out.</summary>
+    /// <summary>Entries opening more than 256 addresses, which a host should call out.</summary>
     public IEnumerable<IPNetwork> WideRanges =>
-        _ranges.Where(range => range.PrefixLength < NarrowestWideningPrefix);
+        _ranges.Where(range => AddressBits(range) - range.PrefixLength > HostBitsOfAWideRange);
 
-    /// <summary>Reads the entries, refusing anything but a CIDR range inside a range an organization can own.</summary>
-    /// <exception cref="ArgumentException">
-    /// An entry is not such a range. Thrown at startup, so a typo names itself instead of changing what is open.
-    /// </exception>
+    /// <exception cref="ArgumentException">An entry has a <see cref="ProblemWith"/>.</exception>
     public static InternalScanTargets Parse(IEnumerable<string>? entries)
     {
-        if (entries is null)
-            return None;
+        var listed = entries?.ToList() ?? [];
+        if (listed.Select(ProblemWith).FirstOrDefault(problem => problem is not null) is { } first)
+            throw new ArgumentException(first, nameof(entries));
 
-        var ranges = new List<IPNetwork>();
-
-        foreach (var entry in entries)
-        {
-            if (!IPNetwork.TryParse(entry, out var range))
-            {
-                throw new ArgumentException(
-                    $"{ConfigurationKey} entry '{entry}' is not a CIDR range, for example 10.20.0.5/32.",
-                    nameof(entries));
-            }
-
-            if (SetsBitsBelowPrefix(range, entry))
-            {
-                throw new ArgumentException(
-                    $"{ConfigurationKey} entry '{entry}' has bits set past its prefix, so it would quietly " +
-                    $"widen to {range}. Write {range} for the whole range, or a /32 for one host.",
-                    nameof(entries));
-            }
-
-            if (!Listable.Any(listable => listable.Contains(range.BaseAddress)
-                    && range.PrefixLength >= listable.PrefixLength))
-            {
-                throw new ArgumentException(
-                    $"{ConfigurationKey} entry '{entry}' is outside the ranges an organization can own " +
-                    $"({string.Join(", ", Listable)}).",
-                    nameof(entries));
-            }
-
-            ranges.Add(range);
-        }
-
-        return ranges.Count == 0 ? None : new InternalScanTargets(ranges);
+        return listed.Count == 0 ? None : new InternalScanTargets([.. listed.Select(entry => IPNetwork.Parse(entry))]);
     }
+
+    /// <summary>
+    /// Why <paramref name="entry"/> can't be listed and how to fix it, for a user to read. Null when it is a CIDR
+    /// range inside a range an organization can own.
+    /// </summary>
+    public static string? ProblemWith(string? entry)
+    {
+        if (entry is null || !IPNetwork.TryParse(entry, out var range))
+            return $"'{entry}' is not a CIDR range. Write an address and a prefix, for example 10.20.0.5/32.";
+
+        if (!Listable.Any(listable => listable.Contains(range.BaseAddress) && range.PrefixLength >= listable.PrefixLength))
+            return $"'{entry}' is not a private range. Use one inside {string.Join(", ", Listable)}.";
+
+        return SetsBitsBelowPrefix(range, entry)
+            ? $"'{entry}' has bits set past its prefix, so it would open all of {range}. "
+                + $"Write {range} for the whole range, or /{AddressBits(range)} for one host."
+            : null;
+    }
+
+    private static int AddressBits(IPNetwork range) => range.BaseAddress.GetAddressBytes().Length * 8;
 
     private static bool SetsBitsBelowPrefix(IPNetwork range, string entry) =>
         !range.BaseAddress.Equals(IPAddress.Parse(entry.AsSpan(..entry.LastIndexOf('/'))));
