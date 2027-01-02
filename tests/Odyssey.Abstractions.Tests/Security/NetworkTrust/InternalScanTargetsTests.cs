@@ -1,5 +1,4 @@
 using System.Net;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Odyssey.Abstractions.Security.CredentialTrust;
@@ -126,7 +125,7 @@ public sealed class InternalScanTargetsTests
     {
         using var provider = new ServiceCollection()
             .AddLogging()
-            .AddInternalScanTargets(["10.20.0.0/16"])
+            .AddSingleton<IInternalScanTargetsSource>(InternalScanTargets.Parse(["10.20.0.0/16"]))
             .AddPublicAddressGuard()
             .BuildServiceProvider();
 
@@ -134,6 +133,27 @@ public sealed class InternalScanTargetsTests
             .ScreenAsync("10.20.0.5", ScreeningLevel.PublicOrListed, CancellationToken.None);
 
         await Assert.That(verdict.Outcome).IsEqualTo(AddressScreeningOutcome.Allowed);
+    }
+
+    [Test]
+    public async Task ScreenAsync_TheListChanges_FollowsItForACachedHost()
+    {
+        var source = new ChangingSource { Current = InternalScanTargets.None };
+        var guard = new PublicAddressGuard(
+            NullLogger<PublicAddressGuard>.Instance, TimeProvider.System,
+            resolver: (_, _) => Task.FromResult<IPAddress[]>([IPAddress.Parse("10.20.0.5")]),
+            internalScanTargets: source);
+        async Task<AddressScreeningOutcome> ScreenAsync() => (await guard.ScreenAsync(
+            "nexus.corp.example", ScreeningLevel.PublicOrListed, CancellationToken.None)).Outcome;
+
+        var before = await ScreenAsync();
+        source.Current = InternalScanTargets.Parse(["10.20.0.0/16"]);
+        var listed = await ScreenAsync();
+        source.Current = InternalScanTargets.None;
+        var removed = await ScreenAsync();
+
+        await Assert.That((before, listed, removed)).IsEqualTo(
+            (AddressScreeningOutcome.Blocked, AddressScreeningOutcome.Allowed, AddressScreeningOutcome.Blocked));
     }
 
     [Test]
@@ -190,88 +210,35 @@ public sealed class InternalScanTargetsTests
     [Test]
     public async Task WideRanges_ReportsOnlyTheEntriesWiderThanASubnet()
     {
-        var targets = InternalScanTargets.Parse(["10.20.0.5/32", "192.168.40.0/24", "10.0.0.0/8"]);
+        var targets = InternalScanTargets.Parse(
+            ["10.20.0.5/32", "192.168.40.0/24", "192.168.40.0/23", "10.0.0.0/8", "fd12::1/128", "fd12::/120", "fd12::/64"]);
 
-        await Assert.That(targets.WideRanges.Select(range => range.ToString())).IsEquivalentTo(["10.0.0.0/8"]);
+        await Assert.That(targets.WideRanges.Select(range => range.ToString()))
+            .IsEquivalentTo(["192.168.40.0/23", "10.0.0.0/8", "fd12::/64"]);
     }
 
     [Test]
-    public async Task AddInternalScanTargets_TwiceWithDifferentRanges_Throws()
+    [Arguments("10.20.0.5", "10.20.0.5/32")]
+    [Arguments("10.20.0.5/16", "/32 for one host")]
+    [Arguments("fd12::1/64", "/128 for one host")]
+    [Arguments("8.8.8.8/32", "10.0.0.0/8")]
+    [Arguments("8.8.8.8/16", "is not a private range")]
+    [Arguments(null, "10.20.0.5/32")]
+    public async Task ProblemWith_AnEntryThatCannotBeListed_SaysHowToFixIt(string? entry, string fix)
     {
-        var services = new ServiceCollection().AddInternalScanTargets(["10.20.0.0/16"]);
-
-        await Assert.That(() => services.AddInternalScanTargets(["192.168.0.0/16"]))
-            .Throws<InvalidOperationException>()
-            .Because("registration order must not decide which list wins");
+        await Assert.That(InternalScanTargets.ProblemWith(entry)).Contains(fix);
     }
 
     [Test]
-    public async Task AddInternalScanTargets_TwiceWithTheSameRanges_Composes()
+    public async Task ProblemWith_AListableRange_IsNull()
     {
-        using var provider = new ServiceCollection()
-            .AddInternalScanTargets(["10.20.0.0/16"])
-            .AddInternalScanTargets(["10.20.0.0/16"])
-            .BuildServiceProvider();
-
-        await Assert.That(provider.GetRequiredService<InternalScanTargets>().Count).IsEqualTo(1);
+        await Assert.That(InternalScanTargets.ProblemWith("10.20.0.5/32")).IsNull();
     }
 
-    [Test]
-    public async Task AddInternalScanTargets_OneCommaSeparatedValue_ListsEachRange()
+    private sealed class ChangingSource : IInternalScanTargetsSource
     {
-        using var provider = new ServiceCollection()
-            .AddInternalScanTargets(Configuration("10.20.0.5/32, 192.168.40.0/24,"))
-            .BuildServiceProvider();
-
-        var targets = provider.GetRequiredService<InternalScanTargets>();
-
-        await Assert.That(targets.Ranges.Select(range => range.ToString()))
-            .IsEquivalentTo(["10.20.0.5/32", "192.168.40.0/24"]);
+        public required InternalScanTargets Current { get; set; }
     }
-
-    [Test]
-    public async Task AddInternalScanTargets_ACommaSeparatedEntryOutsideTheListableRanges_Throws()
-    {
-        var configuration = Configuration("10.20.0.5/32,8.8.8.8/32");
-
-        await Assert.That(() => new ServiceCollection().AddInternalScanTargets(configuration))
-            .Throws<ArgumentException>()
-            .Because("each entry of the one-line form gets the checks of a listed entry");
-    }
-
-    [Test]
-    public async Task AddInternalScanTargets_ABlankValue_ListsNothing()
-    {
-        using var provider = new ServiceCollection()
-            .AddInternalScanTargets(Configuration(" "))
-            .BuildServiceProvider();
-
-        await Assert.That(provider.GetRequiredService<InternalScanTargets>().Count).IsEqualTo(0);
-    }
-
-    [Test]
-    public async Task AddInternalScanTargets_BothAOneLineValueAndListedEntries_Throws()
-    {
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(
-            [
-                new(InternalScanTargets.ConfigurationKey, "10.20.0.5/32"),
-                new($"{InternalScanTargets.ConfigurationKey}:0", "192.168.40.0/24"),
-            ])
-            .Build();
-
-        var refusal = await Assert
-            .That(() => new ServiceCollection().AddInternalScanTargets(configuration))
-            .Throws<ArgumentException>()
-            .Because("two sources quietly combined would open ranges the operator may think they replaced");
-
-        await Assert.That(refusal!.Message).Contains("one form");
-    }
-
-    private static IConfiguration Configuration(string value) =>
-        new ConfigurationBuilder()
-            .AddInMemoryCollection([new(InternalScanTargets.ConfigurationKey, value)])
-            .Build();
 
     private static PublicAddressGuard Guard(
         string listed, Func<string, CancellationToken, Task<IPAddress[]>>? resolver = null) =>

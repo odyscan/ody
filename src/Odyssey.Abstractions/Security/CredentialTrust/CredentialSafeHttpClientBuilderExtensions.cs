@@ -19,6 +19,12 @@ public static class CredentialSafeHttpClientBuilderExtensions
     /// </summary>
     public const int DefaultMaxResponseBytes = 16 * 1024 * 1024;
 
+    /// <summary>
+    /// An address is checked only when a connection opens, so this is how long an open one can outlast a change to
+    /// the listed internal ranges.
+    /// </summary>
+    internal static readonly TimeSpan ConnectionReuseLimit = TimeSpan.FromSeconds(30);
+
     extension(IHttpClientBuilder builder)
     {
         /// <summary>
@@ -56,6 +62,8 @@ public static class CredentialSafeHttpClientBuilderExtensions
                         AllowAutoRedirect = false,
 
                         UseCookies = false,
+
+                        PooledConnectionLifetime = ConnectionReuseLimit,
                     };
 
                     var level = namedBy.ScreeningUnder(sp.ResolveTenancy());

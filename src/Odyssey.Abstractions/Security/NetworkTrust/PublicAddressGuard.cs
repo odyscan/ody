@@ -8,7 +8,7 @@ public sealed class PublicAddressGuard(
     ILogger<PublicAddressGuard> logger,
     TimeProvider timeProvider,
     Func<string, CancellationToken, Task<IPAddress[]>>? resolver = null,
-    InternalScanTargets? internalScanTargets = null) : IPublicAddressGuard
+    IInternalScanTargetsSource? internalScanTargets = null) : IPublicAddressGuard
 {
     private static readonly TimeSpan CacheDuration = TimeSpan.FromSeconds(60);
 
@@ -24,7 +24,7 @@ public sealed class PublicAddressGuard(
         "Address-screening", CacheDuration, MaxCacheEntries, logger, timeProvider, StringComparer.OrdinalIgnoreCase);
     private readonly Func<string, CancellationToken, Task<IPAddress[]>> _resolver =
         resolver ?? ((host, ct) => Dns.GetHostAddressesAsync(host, ct));
-    private readonly InternalScanTargets _internalScanTargets = internalScanTargets ?? InternalScanTargets.None;
+    private readonly IInternalScanTargetsSource _internalScanTargets = internalScanTargets ?? InternalScanTargets.None;
 
     /// <inheritdoc/>
     public async ValueTask<AddressScreeningVerdict> ScreenAsync(
@@ -86,7 +86,8 @@ public sealed class PublicAddressGuard(
             return new AddressScreeningVerdict(AddressScreeningOutcome.Blocked, NoAddresses);
         }
 
-        if (addresses.FirstOrDefault(ip => level.Refuses(ip, _internalScanTargets)) is { } refused)
+        var listed = _internalScanTargets.Current;
+        if (addresses.FirstOrDefault(ip => level.Refuses(ip, listed)) is { } refused)
         {
             if (refused.IsAlwaysRefused())
                 logger.LogWarning("Refusing '{Host}': it resolves to an address no deployment may reach.", host);
